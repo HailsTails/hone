@@ -10,12 +10,11 @@ import type {
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { mapFailureToFailures } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintPieceSettings } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
-import { type Outcome, pieceInvalid } from "../conformance/eslint-conform.ts";
+import { type Outcome, createPieceInvalid } from "../conformance/eslint-conform.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import {
@@ -23,9 +22,10 @@ import {
   type NamespacedRule,
   type NamespaceSources,
 } from "../pieces/namespace-sources.ts";
-import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
+import { type CoreInstall, readCoreInstall } from "../projection/core-install.ts";
 import { createNamespacePluginText } from "../projection/namespace-plugin-text.ts";
 import { pluginImportOf } from "../projection/projection.ts";
+import { repositoryDirectoryOf } from "./checks-paths.ts";
 import { createEslintRepository } from "./eslint-repository.ts";
 import { createConfigRoots, mapRootToSlicePath } from "./projection-slices.ts";
 import {
@@ -46,7 +46,10 @@ const parseRule = (request: { readonly input: ProjectionRuleInput }): Outcome<Se
   const { input } = request;
   const settings = createEslintPieceSettings({ settings: input.settings, edition: input.edition });
   if (settings.outcome === "failed") {
-    return pieceInvalid({ pieceRoot: input.pieceRoot, detail: settings.error });
+    return createPieceInvalid({
+      pieceRoot: input.pieceRoot,
+      fault: settings.error,
+    });
   }
   return { outcome: "ok", value: { input, settings: settings.value } };
 };
@@ -67,10 +70,9 @@ const createImportableRule = (request: {
     pluginModule: parsed.value.settings.pluginModule,
   });
   return pluginImport.placement === "piece-on-another-root"
-    ? pieceInvalid({
+    ? createPieceInvalid({
         pieceRoot: request.input.pieceRoot,
-        detail:
-          "the piece is on a different root from the repository, so the committed projection cannot import it by a relative path",
+        fault: { kind: "on-another-root" },
       })
     : parsed;
 };
@@ -99,9 +101,13 @@ const selectRules = (request: {
   const repeated = findRepeatedRule(mapSelectedToNamespacedRules({ selected: selected.value }));
   return repeated === undefined
     ? selected
-    : pieceInvalid({
+    : createPieceInvalid({
         pieceRoot: repeated.source.input.pieceRoot,
-        detail: `the rule ${repeated.namespace}/${repeated.rule} is already selected from another piece`,
+        fault: {
+          kind: "rule-selected-twice",
+          namespace: repeated.namespace,
+          rule: repeated.rule,
+        },
       });
 };
 
@@ -220,6 +226,16 @@ export const createNamespacePluginStatements = (request: {
     };
   });
 
+const createFileDirectory = (request: {
+  readonly repoRoot: AbsolutePath;
+  readonly file: RepoPath;
+}): AbsolutePath => {
+  const directory = repositoryDirectoryOf({ path: request.file });
+  return directory === "repo-root"
+    ? request.repoRoot
+    : createAbsolutePath({ root: request.repoRoot, file: directory });
+};
+
 const readNamespacePlugins = (request: {
   readonly request: NamespacePluginsRequest;
   readonly ports: StepPorts;
@@ -228,18 +244,7 @@ const readNamespacePlugins = (request: {
   if (plan.outcome === "failed") {
     return plan;
   }
-  const importingDirectory = request.ports.path.directoryOf({
-    path: createAbsolutePath({ root: request.request.repoRoot, file: request.request.file }),
-  });
-  if (!isAbsolutePath(importingDirectory)) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: `the folder of ${request.request.file} is not an absolute path`,
-      },
-    };
-  }
+  const importingDirectory = createFileDirectory(request.request);
   const namespaces = createNamespaceImports({
     rules: plan.value.rules,
     importingDirectory,
@@ -269,7 +274,7 @@ export const createProjectionSteps = (platform: ProjectionStepsPlatform): Projec
   const ports: StepPorts = {
     path: platform.path,
     platform,
-    coreInstall: ({ installRoot }) => coreInstallOf({ ...platform, installRoot }),
+    coreInstall: ({ installRoot }) => readCoreInstall({ ...platform, installRoot }),
   };
   return {
     readPlannedFiles: (request) =>

@@ -494,7 +494,15 @@ const LEFT_TO_ANOTHER_RUN: TouchedSet = { measured: "elsewhere" };
 
 const UNMEASURED: TouchedSet = {
   measured: "no",
-  base: { state: "git-failed", revision: "origin/main", gitMessage: "bad revision" },
+  base: {
+    state: "git-failed",
+    revision: "origin/main",
+    failure: {
+      kind: "git-failed",
+      command: "git diff",
+      fault: { kind: "parser-text", parser: "git", text: "bad revision" },
+    },
+  },
 };
 
 const MISCOUNTED = { reason: "miscounted", measured: "every-check" } satisfies Pick<
@@ -1795,7 +1803,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     expect(recorded).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", detail: { kind: "unconverted", text: "bad revision" } },
+      error: {
+        kind: "git-failed",
+        detail: {
+          kind: "git-failed",
+          command: "git diff",
+          fault: { kind: "parser-text", parser: "git", text: "bad revision" },
+        },
+      },
     });
     expect(apply).not.toHaveBeenCalled();
   });
@@ -2436,7 +2451,7 @@ describe("hone authorise over the person's arguments", () => {
               refusals: [
                 {
                   kind: "form-refused",
-                  issues: [{ path: ["whyChain", "rootCause"], message: "too short" }],
+                  faults: [{ kind: "root-cause-missing" }],
                 },
               ],
             },
@@ -2459,7 +2474,7 @@ describe("hone authorise over the person's arguments", () => {
           refusals: [
             {
               kind: "form-refused",
-              issues: [{ path: ["whyChain", "rootCause"], message: "too short" }],
+              faults: [{ kind: "root-cause-missing" }],
             },
           ],
         },

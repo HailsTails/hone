@@ -265,7 +265,11 @@ describe("createMovedImportsRewrite", () => {
       path: PATH,
       readSites: () => ({
         outcome: "failed",
-        error: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+        error: {
+          kind: "engine-invalid",
+          engine: "walker",
+          fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no readSites" },
+        },
       }),
     });
 
@@ -281,7 +285,11 @@ describe("createMovedImportsRewrite", () => {
       outcome: "failed",
       error: {
         reason: "sites-unread",
-        failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+        failure: {
+          kind: "engine-invalid",
+          engine: "walker",
+          fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no readSites" },
+        },
       },
     });
   });

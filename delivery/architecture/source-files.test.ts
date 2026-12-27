@@ -87,7 +87,7 @@ describe("listSourceFiles", () => {
     expect(files).toEqual({ outcome: "ok", value: ["src/hone.eslint.d.mts"] });
   });
 
-  it("fails naming a root it cannot list", () => {
+  it("fails with the listing failure of a root it cannot list", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
@@ -102,10 +102,16 @@ describe("listSourceFiles", () => {
       path: PATH,
     });
 
-    expect(files).toEqual({ outcome: "failed", error: "/repo: EACCES" });
+    expect(files).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "root-unlisted",
+        failure: { kind: "directory-unreadable", path: "/repo", detail: "EACCES" },
+      },
+    });
   });
 
-  it("fails naming a folder it cannot list", () => {
+  it("fails with the listing failure of a folder it cannot list", () => {
     const sourceFolder = createAbsoluteRoot("/repo/src");
     assert(sourceFolder.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
@@ -130,10 +136,16 @@ describe("listSourceFiles", () => {
       path: PATH,
     });
 
-    expect(files).toEqual({ outcome: "failed", error: "/repo/src: EACCES" });
+    expect(files).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "folder-unlisted",
+        failure: { kind: "directory-tree-unreadable", path: "/repo/src", detail: "EACCES" },
+      },
+    });
   });
 
-  it("fails naming a folder whose path resolves to nothing", () => {
+  it("fails with the resolution failure of a folder whose path resolves to nothing", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
@@ -154,6 +166,12 @@ describe("listSourceFiles", () => {
       },
     });
 
-    expect(files).toEqual({ outcome: "failed", error: "src: working-directory-unusable" });
+    expect(files).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "folder-unresolved",
+        failure: { kind: "working-directory-unusable", path: "src" },
+      },
+    });
   });
 });

@@ -24,7 +24,6 @@ import {
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -147,7 +146,6 @@ describe("the shipped walker runner conforms to its named examples", () => {
           fileText: createDefaultFileTextPort({}),
           path,
         }),
-        mapLoadFailureToDetail,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()
@@ -194,7 +192,6 @@ describe("the shipped walker runner conforms to its named examples on TypeScript
           fileText: createDefaultFileTextPort({}),
           path,
         }),
-        mapLoadFailureToDetail,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()

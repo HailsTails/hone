@@ -1,3 +1,8 @@
+import type {
+  CommandOption,
+  Subcommand,
+  ValueOption,
+} from "../../../domain/command-line/command-options.ts";
 import { RECORDS_FOLDER } from "../../../domain/records/hone-records/records-layout.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import { VERSION_TWO_REPORT_OUTPUTS } from "../../../domain/settings/report-output.ts";
@@ -5,7 +10,6 @@ import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import {
   AUTHORISE_COMMAND_OPTIONS,
   COMMANDS,
-  type CommandOption,
   EXPLAIN_SUBCOMMAND,
   FORFEITURE_OPTION,
   type CommandSpec,
@@ -14,10 +18,8 @@ import {
   PRE_PUSH_OPTION,
   REPOINT_OPTION,
   SPLIT_RECORDS_SUBCOMMAND,
-  type Subcommand,
   TARGET_OPTION,
   UPGRADE_SUBCOMMAND,
-  type ValueOption,
   VERSION_FLAG,
 } from "./command-line.ts";
 

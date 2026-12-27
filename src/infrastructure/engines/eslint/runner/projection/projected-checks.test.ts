@@ -350,18 +350,9 @@ describe("createProjectedNamedChecks", () => {
     });
   });
 
-  it.each([
-    {
-      pluginNamespace: "hone",
-      detail: "the plugin namespace hone is reserved for Hone's own rules",
-    },
-    {
-      pluginNamespace: "hone-core",
-      detail: "the plugin namespace hone-core is reserved for Hone's own rules",
-    },
-  ])(
-    "refuses a team’s piece in Hone’s plugin namespace $pluginNamespace",
-    ({ pluginNamespace, detail }) => {
+  it.each(["hone", "hone-core"])(
+    "refuses a team’s piece in Hone’s plugin namespace %s",
+    (pluginNamespace) => {
       const team = createRuleSetName("team");
       assert(team.outcome === "ok");
       const teamRuleSet: TeamRuleSet = { name: team.value };
@@ -396,7 +387,7 @@ describe("createProjectedNamedChecks", () => {
         error: {
           kind: "piece-invalid",
           pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot,
-          detail,
+          detail: { kind: "namespace-reserved", namespace: pluginNamespace },
         },
       });
     },
@@ -762,14 +753,18 @@ describe("mapProjectedChecksToReusedSources", () => {
 
 describe("mapProjectionFailureToRunnerFailure", () => {
   it("keeps a piece the projection refused as that piece's failure", () => {
-    const failure = { kind: "piece-invalid", pieceRoot: "/repo/team", detail: "no rule" } as const;
+    const failure = {
+      kind: "piece-invalid",
+      pieceRoot: "/repo/team",
+      detail: { kind: "unconverted", text: "no rule" },
+    } as const;
 
     const runnerFailure = mapProjectionFailureToRunnerFailure({ failure });
 
     expect(runnerFailure).toEqual({
       kind: "piece-invalid",
       pieceRoot: "/repo/team",
-      detail: "no rule",
+      detail: { kind: "unconverted", text: "no rule" },
     });
   });
 
@@ -780,7 +775,7 @@ describe("mapProjectionFailureToRunnerFailure", () => {
 
     expect(runnerFailure).toEqual({
       kind: "tool-failed",
-      detail: "team-only#max-params names no check that runs on ESLint",
+      detail: { kind: "check-not-on-eslint", address: "team-only#max-params" },
     });
   });
 });

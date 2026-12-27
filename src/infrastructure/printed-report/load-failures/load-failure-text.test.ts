@@ -30,21 +30,27 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "records-unsplittable",
         path: "discipline-exceptions.json",
-        detail: "exceptions[1] names no discipline",
+        fault: { kind: "keys-without-place", keys: ["notes"] },
       },
     });
 
-    expect(failureText).toBe(
-      "load failure: records-unsplittable discipline-exceptions.json exceptions[1] names no discipline\n",
+    expect(failureText).toMatch(
+      /^load failure: records-unsplittable discipline-exceptions\.json [^\n]*"notes"[^\n]*\n$/u,
     );
   });
 
   it("prints an untracked ESLint config root", () => {
     const root = createRepoPath("packages/Web");
     assert(root.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
 
     const failureText = mapLoadFailureToText({
-      failure: { kind: "config-root-untracked", root: root.value },
+      failure: {
+        kind: "config-root-untracked",
+        root: root.value,
+        settingsFile: settingsFile.value,
+      },
     });
 
     expect(failureText).toMatch(/^load failure: config-root-untracked packages\/Web: [^\n]+\n$/u);
@@ -53,7 +59,11 @@ describe("mapLoadFailureToText", () => {
     const failureText = mapLoadFailureToText({
       failure: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
       },
     });
 
@@ -137,6 +147,63 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe("load failure: runner-missing walker\n");
   });
 
+  it("prints a repository without its settings file in the settings' words", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "config-absent", repo: "/work/shop" },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: config-absent \/work\/shop holds no hone\.config\.json\b[^\n]*\n$/u,
+    );
+  });
+
+  it("prints engine-missing under the runner-missing kind it has always printed", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "engine-missing", engine: WALKER },
+    });
+
+    expect(failureText).toBe("load failure: runner-missing walker\n");
+  });
+
+  it("prints check-missing under the piece-missing kind it has always printed", () => {
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "check-missing", address: "loop-keyword#loops", engine: WALKER },
+    });
+
+    expect(failureText).toBe("load failure: piece-missing loop-keyword#loops walker\n");
+  });
+
+  it("prints engine-invalid under the runner-invalid kind, with its engine, the module and why it cannot be loaded", () => {
+    const failureText = mapLoadFailureToText({
+      failure: {
+        kind: "engine-invalid",
+        engine: WALKER,
+        fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "ENOENT" },
+      },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: runner-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bENOENT\n$/u,
+    );
+  });
+
+  it("prints each failure of an engine-failed on its own runner-failed line", () => {
+    const failureText = mapLoadFailureToText({
+      failure: {
+        kind: "engine-failed",
+        engine: WALKER,
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "line one\nline two" } },
+        ],
+      },
+    });
+
+    expect(failureText).toBe(
+      "load failure: runner-failed walker tool-failed the parser crashed\nload failure: runner-failed walker tool-failed line one\\nline two\n",
+    );
+  });
+
   it("prints the found version of an unsupported version as JSON", () => {
     const failureText = mapLoadFailureToText({
       failure: { kind: "unsupported-version", path: "/repo/disciplines.json", found: "1" },
@@ -171,7 +238,7 @@ describe("mapLoadFailureToText", () => {
         kind: "runner-failed",
         mechanism: WALKER,
         failures: [
-          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           { kind: "file-unparseable", file: file.value, detail: "unexpected token" },
         ],
       },
@@ -186,12 +253,20 @@ describe("mapLoadFailureToText", () => {
     const failureText = mapLoadFailureToText({
       failure: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: "refused path src/a\nb.ts\rverdict: pass" },
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: {
+            kind: "parser-text",
+            parser: "git",
+            text: "refused path src/a\nb.ts\rverdict: pass",
+          },
+        },
       },
     });
 
     expect(failureText).toBe(
-      "load failure: git-failed refused path src/a\\nb.ts\\rverdict: pass\n",
+      "load failure: git-failed git ls-files: refused path src/a\\nb.ts\\rverdict: pass\n",
     );
   });
 
@@ -200,7 +275,7 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "file-malformed",
         path: "/repo/a\nverdict: pass",
-        detail: { kind: "unconverted", text: "Unexpected end" },
+        detail: { kind: "parser-text", parser: "json", text: "Unexpected end" },
       },
     });
 
@@ -214,7 +289,7 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "install-root-unresolvable",
         url: "https://x/\nverdict: pass",
-        detail: "not a file: URL",
+        cause: { kind: "entry-unresolved", detail: "not a file: URL" },
       },
     });
 
@@ -228,7 +303,9 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "runner-failed",
         mechanism: WALKER,
-        failures: [{ kind: "tool-failed", detail: "crashed\nverdict: pass" }],
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed\nverdict: pass" } },
+        ],
       },
     });
 
@@ -321,15 +398,13 @@ describe("mapLoadFailureToDetail", () => {
   it("names the kind and its fields on one line, without the load failure prefix", () => {
     const failureDetail = mapLoadFailureToDetail({
       failure: {
-        kind: "rule-set-invalid",
+        kind: "file-malformed",
         path: "/repo/rules/ACME-2/discipline.json",
-        detail: "first\nsecond",
+        detail: { kind: "unconverted", text: "first\nsecond" },
       },
     });
 
-    expect(failureDetail).toBe(
-      "rule-set-invalid /repo/rules/ACME-2/discipline.json first\\nsecond",
-    );
+    expect(failureDetail).toBe("file-malformed /repo/rules/ACME-2/discipline.json first\\nsecond");
   });
 
   it("puts each failure of a runner-failed on its own line, one failure reading as it would alone", () => {
@@ -338,8 +413,11 @@ describe("mapLoadFailureToDetail", () => {
         kind: "runner-failed",
         mechanism: WALKER,
         failures: [
-          { kind: "tool-failed", detail: "the parser crashed" },
-          { kind: "plugin-conflict", detail: "two plugins named acme" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+          {
+            kind: "plugin-conflict",
+            detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+          },
         ],
       },
     });
@@ -371,8 +449,8 @@ describe("mapLoadFailureToLines", () => {
         kind: "runner-failed",
         mechanism: "eslint",
         failures: [
-          { kind: "tool-failed", detail: "first" },
-          { kind: "tool-failed", detail: "second" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "first" } },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "second" } },
         ],
       },
     });

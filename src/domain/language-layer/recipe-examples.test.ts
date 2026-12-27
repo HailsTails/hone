@@ -163,7 +163,7 @@ describe("findExampleFaults", () => {
 
     expect(found).toEqual([
       {
-        kind: "recipe-not-indicated",
+        kind: "example-not-indicated",
         recipe: "stub-with-vi-fn",
         example: "a-recorded-let",
         check: "rebinding#test-body",

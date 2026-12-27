@@ -29,7 +29,7 @@ export const runPathOf = (request: RunPathRequest): Result<RunPath, RunLoadFailu
     return {
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "settings",
         failure: { kind: "settings-in-both-versions", repo: request.repoRoot },
       },
     };

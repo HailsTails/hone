@@ -164,7 +164,7 @@ const resolveRules = async (request: {
   const resolved = await eslint.calculateConfigForFile({
     filePath: path.join({ segments: [request.scratch, request.file] }),
   });
-  const { rules } = resolvedConfigSchema.options[1].pick({ rules: true }).strip().parse(resolved);
+  const { rules } = resolvedConfigSchema.pick({ rules: true }).strip().parse(resolved);
   return rules;
 };
 

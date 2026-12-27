@@ -16,15 +16,17 @@ export const mapEditionToReach = (request: {
     ? "reached"
     : "not-reached";
 
-export const mapEditionsToOrder = (request: {
+export type EditionOrderBreak = { readonly index: number; readonly previous: Edition };
+
+export const mapEditionsToOrderBreaks = (request: {
   readonly editions: readonly Edition[];
-}): "ascending" | "unordered" =>
-  request.editions.every((edition, index) =>
-    request.editions
-      .slice(0, index)
-      .every(
-        (earlier) => mapEditionToOrdinal({ edition: earlier }) < mapEditionToOrdinal({ edition }),
-      ),
-  )
-    ? "ascending"
-    : "unordered";
+}): readonly EditionOrderBreak[] =>
+  request.editions.flatMap((edition, index) => {
+    const previous = request.editions[index - 1];
+    if (previous === undefined) {
+      return [];
+    }
+    return mapEditionToOrdinal({ edition: previous }) < mapEditionToOrdinal({ edition })
+      ? []
+      : [{ index, previous }];
+  });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { areRepoPaths, createRepoPaths } from "./repo-paths.ts";
+import { areRepoPaths } from "./repo-paths.ts";
 
 describe("areRepoPaths", () => {
   it("accepts settings and projection paths within the repository", () => {
@@ -23,23 +23,5 @@ describe("areRepoPaths", () => {
     const valid = areRepoPaths({});
 
     expect(valid).toBe(true);
-  });
-});
-
-describe("createRepoPaths", () => {
-  it("keeps the names of the files in the repository", () => {
-    const files = { settings: "hone.config.json", records: "hone-records" };
-
-    const paths = createRepoPaths(files);
-
-    expect(paths).toEqual({ outcome: "ok", value: files });
-  });
-
-  it("lists absolute and escaping paths in written order", () => {
-    const texts = { outside: "/a.ts", settings: "hone.config.json", parent: "../b.ts" } as const;
-
-    const failing = createRepoPaths(texts);
-
-    expect(failing).toEqual({ outcome: "failed", error: ["/a.ts", "../b.ts"] });
   });
 });

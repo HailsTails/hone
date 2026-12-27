@@ -1,13 +1,7 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createRepoPathsRefusalDetail } from "../../../../../domain/repository/repo-paths-refusal.ts";
-import { createRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
-import type { Result } from "../../../../../domain/result.ts";
-import {
-  createToolFailure,
-  type RunnerFailure,
-} from "../../../../../domain/runner/runner-failure.ts";
 import { PROJECTION_FILE_NAME } from "../../../../../domain/settings/settings-file.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 
 export type MjsChecksProjectionOutputs = {
   readonly kind: "mjs";
@@ -54,31 +48,23 @@ const TS_FILE_NAMES = [PROJECTION_FILES.tsConfiguration, PROJECTION_FILES.tsChec
 
 const TS_CHECKS_IMPORT = "hone.eslint.checks.js";
 
-export const createEslintProjectionFiles = (): Result<EslintProjectionFiles, RunnerFailure> => {
-  const files = createRepoPaths(PROJECTION_FILES);
-  if (files.outcome === "failed") {
-    return createToolFailure({
-      detail: createRepoPathsRefusalDetail({ invalidPaths: files.error }),
-    });
-  }
+export const createEslintProjectionFiles = (): EslintProjectionFiles => {
+  const checks = repoPathSchema.parse(PROJECTION_FILES.checks);
   return {
-    outcome: "ok",
-    value: {
-      checks: {
-        mjs: {
-          kind: "mjs",
-          configuration: files.value.configuration,
-          declaration: files.value.declaration,
-          checks: files.value.checks,
-          checksDeclaration: files.value.checksDeclaration,
-          checksImport: files.value.checks,
-        },
-        ts: {
-          kind: "ts",
-          configuration: files.value.tsConfiguration,
-          checks: files.value.tsChecks,
-          checksImport: TS_CHECKS_IMPORT,
-        },
+    checks: {
+      mjs: {
+        kind: "mjs",
+        configuration: repoPathSchema.parse(PROJECTION_FILES.configuration),
+        declaration: repoPathSchema.parse(PROJECTION_FILES.declaration),
+        checks,
+        checksDeclaration: repoPathSchema.parse(PROJECTION_FILES.checksDeclaration),
+        checksImport: checks,
+      },
+      ts: {
+        kind: "ts",
+        configuration: repoPathSchema.parse(PROJECTION_FILES.tsConfiguration),
+        checks: repoPathSchema.parse(PROJECTION_FILES.tsChecks),
+        checksImport: TS_CHECKS_IMPORT,
       },
     },
   };

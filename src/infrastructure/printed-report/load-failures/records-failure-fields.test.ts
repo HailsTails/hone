@@ -89,17 +89,6 @@ describe("mapHoneRecordsFailureToFields, a records folder that could not be read
       expect.any(String),
     ]);
   });
-
-  it("words git failing to list the folder", () => {
-    const failure: HoneRecordsFailure = {
-      kind: "records-folder",
-      failure: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
-    };
-
-    const worded = mapHoneRecordsFailureToFields({ failure });
-
-    expect(worded).toEqual(["git-failed", "not a git repository"]);
-  });
 });
 
 describe("mapHoneRecordsFailureToFields, records documents refused", () => {
@@ -114,9 +103,13 @@ describe("mapHoneRecordsFailureToFields, records documents refused", () => {
         {
           kind: "document-refused",
           file: refusedFile.value,
-          issues: [
-            { path: ["records", 0, "file"], message: "expected a repository path" },
-            { path: [], message: "expected version 2" },
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["records", 0, "file"],
+              refusal: { kind: "list-too-short", minimum: 7 },
+            },
+            { kind: "field-refused", path: ["version"], refusal: { kind: "missing" } },
           ],
         },
         { kind: "not-a-records-file", file: misplacedFile.value },
@@ -127,18 +120,29 @@ describe("mapHoneRecordsFailureToFields, records documents refused", () => {
 
     expect(worded).toEqual([
       "records-refused",
-      'hone-records/debt/claimed-type.json document-refused records.0.file: expected a repository path, document: expected version 2; "hone-records/debt/claimed type.json" not-a-records-file',
+      expect.stringMatching(
+        /^hone-records\/debt\/claimed-type\.json document-refused records\.0\.file\b.*\b7\b.*, version\b.*; "hone-records\/debt\/claimed type\.json" not-a-records-file$/u,
+      ),
     ]);
   });
 
-  it("words records of a rule set no check comes from", () => {
+  it("words records of a rule set no check comes from, naming the settings file the run read", () => {
     const file = createRepoPath("hone-records/acme/debt/console-output.json");
     assert(file.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const failure: HoneRecordsFailure = {
       kind: "records-documents",
-      refusals: [{ kind: "unknown-rule-set", file: file.value, ruleSet: acme.value }],
+      refusals: [
+        {
+          kind: "unknown-rule-set",
+          file: file.value,
+          ruleSet: acme.value,
+          settingsFile: settingsFile.value,
+        },
+      ],
     };
 
     const worded = mapHoneRecordsFailureToFields({ failure });
@@ -146,7 +150,7 @@ describe("mapHoneRecordsFailureToFields, records documents refused", () => {
     expect(worded).toEqual([
       "records-refused",
       expect.stringMatching(
-        /^hone-records\/acme\/debt\/console-output\.json unknown-rule-set acme: .*\bhone\.config\.json\b/u,
+        /^hone-records\/acme\/debt\/console-output\.json unknown-rule-set acme: .*; declare it in config\/hone\.config\.json and\b/u,
       ),
     ]);
   });

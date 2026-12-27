@@ -18,6 +18,7 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../domain/language-layer/symptom-catalogue.ts";
+import type { ExecutionFailure } from "../domain/process/execution-failure.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.ts";
 import { createCommit } from "../domain/repository/commit.ts";
@@ -233,6 +234,33 @@ describe("createToolPorts", () => {
         base: { measured: "no", base: { state: "not-given" } },
       },
     });
+  });
+
+  it("names the settings file it is given, and hands it to the records reader's refusals", () => {
+    const paths = {
+      settingsFile: "config/hone.config.json",
+      file: "hone-records/acme/debt/loop-keyword.json",
+    };
+    assert(areRepoPaths(paths));
+    const { settingsFile, file } = paths;
+    assert(areRepoPaths(TOOL_PATHS));
+    const ports = createToolPorts({ ...createNodePorts(TOOL_PATHS), settingsFile });
+
+    const reading = ports.recordsReader.recordsReadingOf({
+      documents: [{ file, document: { version: 2, records: [] } }],
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
+      base: { measured: "no", base: { state: "not-given" } },
+    });
+
+    expect([ports.settingsFile, reading]).toEqual([
+      settingsFile,
+      {
+        outcome: "failed",
+        error: [{ kind: "unknown-rule-set", file, ruleSet: "acme", settingsFile }],
+      },
+    ]);
   });
 
   it("hands on the version 1 paths it is given as the tool's own", () => {
@@ -651,17 +679,13 @@ describe("createToolPorts", () => {
     assert(areRepoPaths(TOOL_PATHS));
     const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
-    vi.mocked(node.measurementExecution.run).mockReturnValue({
-      outcome: "failed",
-      error: {
-        kind: "launch-failed",
-        detail: "launch refused",
-        stdout: "",
-        stderr: "",
-        code: "ENOENT",
-        signal: undefined,
-      },
-    });
+    const refused: ExecutionFailure = {
+      kind: "launch-failed",
+      parserText: { kind: "parser-text", parser: "node", text: "launch refused" },
+      stdout: "",
+      stderr: "",
+    };
+    vi.mocked(node.measurementExecution.run).mockReturnValue({ outcome: "failed", error: refused });
     const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });
     const stages = ports.childMeasuredStagesOver({
       ports,
@@ -689,11 +713,8 @@ describe("createToolPorts", () => {
     expect(measured).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
-        failure: {
-          kind: "unexpected-error",
-          detail: "the measurement process did not finish: launch refused",
-        },
+        context: "measurement",
+        failure: { kind: "measurement-unfinished", failure: refused },
       },
     });
     expect(node.path.join).toHaveBeenCalledExactlyOnceWith({

@@ -18,10 +18,7 @@ const PACKED_TARBALL_LINE = /^pack package: wrote (.+)$/m;
 
 const PNPM_SCRIPT_VARIABLE = "npm_execpath";
 
-const UNNAMED_PNPM: CommandFailure = {
-  kind: "unlaunched",
-  detail: `${PNPM_SCRIPT_VARIABLE} names no pnpm: run this through corepack pnpm run`,
-};
+const UNNAMED_PNPM: CommandFailure = { kind: "pnpm-unnamed", variable: PNPM_SCRIPT_VARIABLE };
 
 export const PNPM_POLICY: ExecutionPolicy<"captured", "none"> = {
   executable: "node",

@@ -1,4 +1,3 @@
-import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { VersionOneReadFailure } from "../../../application/ports/records/version-one-reading.ts";
 import type {
   ConfigImportRefusal,
@@ -13,6 +12,7 @@ import type {
   ProofRefusalBeforeRemoval,
   ProofWriteFailure,
   Unrestored,
+  UnrestoredDetail,
 } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { ProofRunFailure } from "../../../application/ports/upgrade/proof-runs.ts";
 import type { OracleFailure } from "../../../application/ports/upgrade/record-answer-oracle.ts";
@@ -22,23 +22,38 @@ import type {
 } from "../../../application/ports/upgrade/record-commands.ts";
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
-import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
-import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
+import {
+  createRunLoadFailure,
+  type RunLoadFailure,
+} from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
+import {
+  mapFailureToShown,
+  mapRunLoadFailureToShown,
+} from "../../command-line/installation/shown-failure.ts";
+import type { ShownRequest } from "../../command-line/installation/shown-path.ts";
+import {
+  type FailureFieldsTable,
+  mapFailureToText,
+} from "../load-failures/failure-fields-table.ts";
 import { mapRunLoadFailureToLines } from "../load-failures/load-failure-lines.ts";
 import { mapLoadFailureToLines } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
 import { createUnmeasuredLine } from "../run-state-lines.ts";
+import { mapInvalidRecordToLine } from "./invalid-record-text.ts";
 import {
   FAULT_IN_HONE,
   mapMappingRefusalToLine,
+  RERUN_UPGRADE,
   UPGRADE_ISSUES_URL,
 } from "./mapping-refusal-text.ts";
 import { mapUnrestoredToRepair } from "./unrestored-repair.ts";
@@ -50,19 +65,32 @@ export type UpgradeFailureOutcome = { readonly code: UpgradeFailureCode; readonl
 
 export const NOTHING_CHANGED = "Nothing was changed.";
 
-const FIX_EACH_LOAD_FAILURE = "Fix what each load failure below names, then run the upgrade again.";
+const FIX_EACH_LOAD_FAILURE = `Fix what each load failure below names, ${RERUN_UPGRADE}`;
 
-const FIX_WHAT_IT_NAMES = "Fix what it names, then run the upgrade again.";
+const FIX_WHAT_IT_NAMES = `Fix what it names, ${RERUN_UPGRADE}`;
 
-const FIX_EACH_LINE_BELOW = "Fix what each line below names, then run the upgrade again.";
+const FIX_EACH_LINE_BELOW = `Fix what each line below names, ${RERUN_UPGRADE}`;
+
+const FIX_WHAT_THE_DETAIL_NAMES = `Fix what the detail names, ${RERUN_UPGRADE}`;
+
+const MAKE_IT_READABLE = `Make it readable, ${RERUN_UPGRADE}`;
 
 const PROJECT_COMMAND = "hone project";
 
 export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
   "version 1's own project may have changed files before it failed; check version control for what it changed.";
 
+const UNRESTORED_DETAIL_FIELDS: FailureFieldsTable<UnrestoredDetail> = {
+  "undo-failed": ({ failure }) => [failure.detail],
+  "path-exists": () => ["it already exists"],
+};
+
 const mapUnrestoredToLine = (request: { readonly unrestored: Unrestored }): string => {
-  const { written, path, detail } = request.unrestored;
+  const { written, path } = request.unrestored;
+  const detail = mapFailureToText({
+    table: UNRESTORED_DETAIL_FIELDS,
+    wording: { failure: request.unrestored.detail },
+  });
   switch (mapUnrestoredToRepair({ written })) {
     case "delete-file":
       return `  delete ${path} (${detail})`;
@@ -75,10 +103,27 @@ const mapUnrestoredToLine = (request: { readonly unrestored: Unrestored }): stri
 
 type AfterVersionOne = { readonly removedByVersionOne: readonly RepoPath[] };
 
-export type RepositoryPlacement = {
-  readonly repoRoot: AbsolutePath;
-  readonly path: Pick<PathPort, "join">;
-};
+export type RepositoryPlacement = ShownRequest & { readonly repoRoot: AbsolutePath };
+
+type Placing = { readonly placement: RepositoryPlacement };
+
+const mapShownLoadFailureToLines = (
+  request: Placing & { readonly failure: LoadFailure | SymptomUnheld },
+): readonly string[] =>
+  mapLoadFailureToLines({
+    failure:
+      request.failure.kind === "symptom-unheld"
+        ? request.failure
+        : mapFailureToShown({ ...request.placement, failure: request.failure }),
+  });
+
+const mapShownRunLoadFailureToLines = (
+  request: Placing & { readonly failure: RunLoadFailure },
+): readonly string[] =>
+  mapRunLoadFailureToLines({
+    failure: mapRunLoadFailureToShown({ ...request.placement, failure: request.failure }),
+    upgradeCommand: undefined,
+  });
 
 type Placed = AfterVersionOne & { readonly placement: RepositoryPlacement };
 
@@ -151,18 +196,21 @@ export const mapOracleRunRefusalToHeading = (failure: OracleRunRefusal): string 
   }
 };
 
-const mapOracleRunRefusalToLines = (failure: OracleRunRefusal): readonly string[] => {
+const mapOracleRunRefusalToLines = (
+  request: Placing & { readonly failure: OracleRunRefusal },
+): readonly string[] => {
+  const { failure, placement } = request;
   switch (failure.kind) {
     case "version-one-settings-refused":
       return failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal }));
     case "version-one-names-refused":
       return failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal }));
     case "version-one-unloaded":
-      return mapLoadFailureToLines({ failure: failure.failure });
+      return mapShownLoadFailureToLines({ failure: failure.failure, placement });
     case "version-one-bindings-unread":
-      return mapRunLoadFailureToLines({
+      return mapShownRunLoadFailureToLines({
         failure: createRunLoadFailure({ source: failure.failure }),
-        upgradeCommand: undefined,
+        placement,
       });
     case "check-without-version-one-clause":
     case "check-without-projected-rule":
@@ -170,10 +218,12 @@ const mapOracleRunRefusalToLines = (failure: OracleRunRefusal): readonly string[
   }
 };
 
-const mapOracleFailureToLines = (request: {
-  readonly failure: OracleFailure;
-}): readonly string[] => {
-  const { failure } = request;
+const mapOracleFailureToLines = (
+  request: Placing & {
+    readonly failure: OracleFailure;
+  },
+): readonly string[] => {
+  const { failure, placement } = request;
   switch (failure.kind) {
     case "version-one-settings-refused":
     case "version-one-names-refused":
@@ -181,18 +231,21 @@ const mapOracleFailureToLines = (request: {
     case "version-one-bindings-unread":
     case "check-without-version-one-clause":
     case "check-without-projected-rule":
-      return [mapOracleRunRefusalToHeading(failure), ...mapOracleRunRefusalToLines(failure)];
+      return [
+        mapOracleRunRefusalToHeading(failure),
+        ...mapOracleRunRefusalToLines({ failure, placement }),
+      ];
     case "finding-not-attributable":
       return [
         `a finding of ${failure.clause} in ${failure.file} names no check of this version. Report it at ${UPGRADE_ISSUES_URL}.`,
       ];
     case "record-doubly-held":
       return [
-        `${failure.clause} in ${failure.file} is held by both a file carve-out and an authorised location. Remove one of them first, then run the upgrade again.`,
+        `${failure.clause} in ${failure.file} is held by both a file carve-out and an authorised location. Remove one of them first, ${RERUN_UPGRADE}`,
       ];
     case "projection-not-current":
       return [
-        `the version 1 projection ${failure.file} is ${failure.state}. Spread its default export last in the ESLint config that loads for ${folderTextOf({ folder: folderOf({ file: failure.file }) })}, then run the upgrade again.`,
+        `the version 1 projection ${failure.file} is ${failure.state}. Spread its default export last in the ESLint config that loads for ${folderTextOf({ folder: folderOf({ file: failure.file }) })}, ${RERUN_UPGRADE}`,
       ];
   }
 };
@@ -204,11 +257,11 @@ const mapConfigRefusalToLine = (request: { readonly refusal: ConfigImportRefusal
   const { refusal } = request;
   switch (refusal.kind) {
     case "no-projection-import":
-      return `${refusal.file} holds no static default import of ${refusal.projection}. Change its import of it to the form import projection from "${specifierOf({ projection: refusal.projection })}", then run the upgrade again.`;
+      return `${refusal.file} holds no static default import of ${refusal.projection}. Change its import of it to the form import projection from "${specifierOf({ projection: refusal.projection })}", ${RERUN_UPGRADE}`;
     case "several-projection-imports":
       return `${refusal.file} imports the version 1 projection ${refusal.count} times. Import it once.`;
     case "projection-named-elsewhere":
-      return `${refusal.file} names a version 1 projection outside the imports the upgrade rewrites, or imports one version 1 did not write. Remove the other mention or import, then run the upgrade again.`;
+      return `${refusal.file} names a version 1 projection outside the imports the upgrade rewrites, or imports one version 1 did not write. Remove the other mention or import, ${RERUN_UPGRADE}`;
   }
 };
 
@@ -216,7 +269,7 @@ const mapPairingRefusalToLine = (request: { readonly refusal: PairingRefusal }):
   const { refusal } = request;
   switch (refusal.kind) {
     case "version-one-projection-unpaired":
-      return `the version 1 projection ${refusal.projection} has no projection in this version to take its place, since this version runs no lint config in ${folderTextOf({ folder: refusal.folder })}. Remove it and its import in ${refusal.config}, then run the upgrade again.`;
+      return `the version 1 projection ${refusal.projection} has no projection in this version to take its place, since this version runs no lint config in ${folderTextOf({ folder: refusal.folder })}. Remove it and its import in ${refusal.config}, ${RERUN_UPGRADE}`;
     case "version-two-projection-unpaired":
       return `this version would project ${refusal.file}, but version 1 has no matching projection in ${folderTextOf({ folder: refusal.folder })}.`;
   }
@@ -248,16 +301,18 @@ const mapPieceFolderSplitToLine = (request: {
   const { folder, split } = request;
   switch (split.fault) {
     case "module-shared":
-      return `one module, ${folder}/${split.module}, serves ${split.clauses.map((address) => clauseAddressText({ address })).join(", ")}, which this version makes separate checks, and a module moves to one check only. Give each clause a module of its own, then run the upgrade again.`;
+      return `one module, ${folder}/${split.module}, serves ${split.clauses.map((address) => clauseAddressText({ address })).join(", ")}, which this version makes separate checks, and a module moves to one check only. Give each clause a module of its own, ${RERUN_UPGRADE}`;
     case "specifier-not-literal":
-      return `${split.file}:${split.line} names a module with an expression rather than a string, so the upgrade cannot point it at where the files of ${folder} move. Write the path as a string, then run the upgrade again.`;
+      return `${split.file}:${split.line} names a module with an expression rather than a string, so the upgrade cannot point it at where the files of ${folder} move. Write the path as a string, ${RERUN_UPGRADE}`;
     case "target-not-moved":
-      return `${split.file}:${split.line} imports something in ${folder} that the upgrade does not move: piece.json, which the upgrade replaces, the folder itself, or a file that is not there. So it cannot point the import at where the folder's files move. Fix or remove the import, then run the upgrade again.`;
+      return `${split.file}:${split.line} imports something in ${folder} that the upgrade does not move: piece.json, which the upgrade replaces, the folder itself, or a file that is not there. So it cannot point the import at where the folder's files move. Fix or remove the import, ${RERUN_UPGRADE}`;
   }
 };
 
-const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): readonly string[] => {
-  const { refusal } = request;
+const mapPlanRefusalToLines = (
+  request: Placing & { readonly refusal: PlanRefusal },
+): readonly string[] => {
+  const { refusal, placement } = request;
   switch (refusal.kind) {
     case "carve-out-unanswered":
       return [
@@ -270,29 +325,29 @@ const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): read
     case "projection-failed":
       return [
         `this version's projection could not be made. ${FIX_EACH_LOAD_FAILURE}`,
-        ...mapRunLoadFailureToLines({ failure: refusal.failure, upgradeCommand: undefined }),
+        ...mapShownRunLoadFailureToLines({ failure: refusal.failure, placement }),
       ];
     case "projections-unpaired":
       return [mapPairingRefusalToLine({ refusal: refusal.refusal })];
     case "team-config-refused":
-      return teamConfigLinesOf({ refusal: refusal.refusal });
+      return mapTeamConfigRefusalToLines({ placement, refusal: refusal.refusal });
     case "slice-left-in-place":
       return refusal.files.map(
         (file) =>
-          `the version 1 projection ${file} belongs to no config root and is out of date. Delete it or restore its config root, commit, then run the upgrade again.`,
+          `the version 1 projection ${file} belongs to no config root and is out of date. Delete it or restore its config root, commit, ${RERUN_UPGRADE}`,
       );
     case "team-names-missing":
       return [
         "this version's layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:",
         ...refusal.missing.map((missing) => `  ${mapTeamNameMissingToLine({ missing })}`),
-        `Write each in the names file, with the facts docs/extending.md gives each kind, then run the upgrade again.`,
+        `Write each in the names file, with the facts docs/extending.md gives each kind, ${RERUN_UPGRADE}`,
       ];
     case "piece-folder-unsplittable":
       return [mapPieceFolderSplitToLine({ folder: refusal.folder, split: refusal.split })];
     case "imports-unread":
       return [
         `the imports in the piece folder ${refusal.folder} could not be read. ${FIX_EACH_LOAD_FAILURE}`,
-        ...mapLoadFailureToLines({ failure: refusal.failure }),
+        ...mapShownLoadFailureToLines({ failure: refusal.failure, placement }),
       ];
     case "rule-set-path-unplaceable":
       return [
@@ -310,66 +365,63 @@ const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): read
   }
 };
 
-const writeLineOf = (request: { readonly failure: ProofWriteFailure }): string => {
+const mapWriteFailureToLine = (request: { readonly failure: ProofWriteFailure }): string => {
   const { failure } = request;
   switch (failure.kind) {
     case "path-already-exists":
-      return `${failure.path} already exists. Move it aside, then run the upgrade again.`;
+      return `${failure.path} already exists. Move it aside, ${RERUN_UPGRADE}`;
     case "replaced-file-unreadable":
-      return `${failure.path} could not be read to be replaced (${failure.detail}). Make it readable, then run the upgrade again.`;
+      return `${failure.path} could not be read to be replaced (${failure.detail}). ${MAKE_IT_READABLE}`;
     case "removed-file-unreadable":
-      return `${failure.path} could not be read to be removed (${failure.detail}). Make it readable, then run the upgrade again.`;
+      return `${failure.path} could not be read to be removed (${failure.detail}). ${MAKE_IT_READABLE}`;
     case "directory-uncreatable":
-      return `${failure.path} could not be created (${failure.detail}). Fix what the detail names, then run the upgrade again.`;
+      return `${failure.path} could not be created (${failure.detail}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
     case "unwritable":
-      return `${failure.path} could not be written (${failure.detail}). Fix what the detail names, then run the upgrade again.`;
+      return `${failure.path} could not be written (${failure.detail}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
     case "unremovable":
-      return `${failure.path} could not be removed (${failure.detail}). Fix what the detail names, then run the upgrade again.`;
+      return `${failure.path} could not be removed (${failure.detail}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
   }
 };
 
-const recordsRefusalLinesOf = (request: {
-  readonly invalid: readonly InvalidRecord[];
-}): readonly string[] =>
-  request.invalid.map(
-    ({ place, problem }) => `${place.file} entry ${place.index}: ${problem.kind}`,
-  );
-
-const readFailureLinesOf = (request: {
-  readonly failure: VersionOneReadFailure;
-}): readonly string[] => {
-  const { failure } = request;
+const mapReadFailureToLines = (
+  request: Placing & {
+    readonly failure: VersionOneReadFailure;
+  },
+): readonly string[] => {
+  const { failure, placement } = request;
   switch (failure.kind) {
     case "version-one-unreadable":
       return [
         `version 1's files could not be read. ${FIX_EACH_LOAD_FAILURE}`,
-        ...mapLoadFailureToLines({ failure: failure.failure }),
+        ...mapShownLoadFailureToLines({ failure: failure.failure, placement }),
       ];
     case "records-refused":
       return failure.refusal.kind === "invalid-records"
         ? [
             "the version 1 records are invalid; fix them first:",
-            ...recordsRefusalLinesOf({ invalid: failure.refusal.invalid }),
+            ...failure.refusal.invalid.map((invalid) => mapInvalidRecordToLine({ invalid })),
           ]
         : [`a version 1 record in ${failure.refusal.place.file} is not JSON. Fix it first.`];
   }
 };
 
-const teamConfigLinesOf = (request: { readonly refusal: TeamConfigRefusal }): readonly string[] => {
+const mapTeamConfigRefusalToLines = (
+  request: Placing & {
+    readonly refusal: TeamConfigRefusal;
+  },
+): readonly string[] => {
   const { refusal } = request;
   switch (refusal.kind) {
     case "no-file-imports-projection":
       return [
-        `no file imports ${refusal.projection} with a static default import. Change the ESLint config next to it to import it in the form import projection from "${specifierOf({ projection: refusal.projection })}", then run the upgrade again.`,
+        `no file imports ${refusal.projection} with a static default import. Change the ESLint config next to it to import it in the form import projection from "${specifierOf({ projection: refusal.projection })}", ${RERUN_UPGRADE}`,
       ];
     case "config-candidate-unreadable":
-      return [
-        `${refusal.file} could not be read (${refusal.detail}). Make it readable, then run the upgrade again.`,
-      ];
+      return [`${refusal.file} could not be read (${refusal.detail}). ${MAKE_IT_READABLE}`];
   }
 };
 
-const removalLineOf = (request: {
+const mapRemovalFailureToLine = (request: {
   readonly failure: Extract<ProofRefusal, { readonly kind: "removal-failed" }>["failure"];
 }): string =>
   request.failure.kind === "unremovable"
@@ -399,7 +451,7 @@ const mapDirectivesToLines = (request: {
       "these inline directives name a version 1 rule id, which this version names differently:",
     lineOf: ({ file, line, ruleId, replacedBy }) =>
       `  ${file}:${line} ${ruleId}: write ${replacementText({ replacedBy })}`,
-    action: "Replace each version 1 id with this version's id shown, then run the upgrade again.",
+    action: `Replace each version 1 id with this version's id shown, ${RERUN_UPGRADE}`,
   }),
   ...blockOfDirectives({
     directives: request.directives.flatMap((directive) =>
@@ -407,24 +459,27 @@ const mapDirectivesToLines = (request: {
     ),
     header: "these inline directives name a hone rule id that this version has no check under:",
     lineOf: ({ file, line, ruleId }) => `  ${file}:${line} ${ruleId}`,
-    action:
-      "Fix each one to name a check of this version, or remove it, then run the upgrade again.",
+    action: `Fix each one to name a check of this version, or remove it, ${RERUN_UPGRADE}`,
   }),
 ];
 
-const uncoveredLineOf = (request: { readonly clauses: readonly ClauseAddress[] }): string =>
-  `version 1 already reports ${request.clauses.map((address) => clauseAddressText({ address })).join(", ")} as uncovered. Select or mark each of them in disciplines.json, then run the upgrade again.`;
+const mapUncoveredClausesToLine = (request: {
+  readonly clauses: readonly ClauseAddress[];
+}): string =>
+  `version 1 already reports ${request.clauses.map((address) => clauseAddressText({ address })).join(", ")} as uncovered. Select or mark each of them in disciplines.json, ${RERUN_UPGRADE}`;
 
-const mapCommandRunFailureToLines = (request: {
-  readonly command: RecordCommandName;
-  readonly failure: CommandRunFailure;
-}): readonly string[] => {
-  const { command, failure } = request;
+const mapCommandRunFailureToLines = (
+  request: Placing & {
+    readonly command: RecordCommandName;
+    readonly failure: CommandRunFailure;
+  },
+): readonly string[] => {
+  const { command, failure, placement } = request;
   switch (failure.kind) {
     case "run-failed":
       return [
         `the upgrade's ${command} step failed. ${FIX_EACH_LOAD_FAILURE}`,
-        ...mapRunLoadFailureToLines({ failure: failure.failure, upgradeCommand: undefined }),
+        ...mapShownRunLoadFailureToLines({ failure: failure.failure, placement }),
       ];
     case "run-unmeasured":
       return [
@@ -468,62 +523,70 @@ type VersionOneRunRefusal = Extract<
 
 type ProofLines = { readonly code: 1 | 3; readonly lines: readonly string[] };
 
-const mapProofRunFailureToLines = (request: {
-  readonly failure: ProofRunFailure;
-  readonly run: string;
-  readonly action: { readonly detail: string; readonly lines: string };
-}): readonly string[] => {
-  const { failure, run, action } = request;
+const mapProofRunFailureToLines = (
+  request: Placing & {
+    readonly failure: ProofRunFailure;
+    readonly run: string;
+    readonly action: { readonly detail: string; readonly lines: string };
+  },
+): readonly string[] => {
+  const { failure, run, action, placement } = request;
   switch (failure.kind) {
     case "run-failed":
       return [`${run} failed (${failure.detail}). ${action.detail}`];
     case "load-failed":
       return [
         `${run} failed. ${action.lines}`,
-        ...mapLoadFailureToLines({ failure: failure.failure }),
+        ...mapShownLoadFailureToLines({ failure: failure.failure, placement }),
       ];
     case "run-load-failed":
       return [
         `${run} failed. ${action.lines}`,
-        ...mapRunLoadFailureToLines({ failure: failure.failure, upgradeCommand: undefined }),
+        ...mapShownRunLoadFailureToLines({ failure: failure.failure, placement }),
       ];
     case "pass-failed":
-      return mapOracleFailureToLines({ failure: failure.failure });
+      return mapOracleFailureToLines({ placement, failure: failure.failure });
   }
 };
 
-const mapVersionOneRunRefusalToLines = (request: {
-  readonly failure: VersionOneRunRefusal;
-}): readonly string[] => {
-  const { failure } = request;
+const mapVersionOneRunRefusalToLines = (
+  request: Placing & {
+    readonly failure: VersionOneRunRefusal;
+  },
+): readonly string[] => {
+  const { failure, placement } = request;
   switch (failure.kind) {
     case "oracle-failed":
-      return mapOracleFailureToLines({ failure: failure.failure });
+      return mapOracleFailureToLines({ placement, failure: failure.failure });
     case "plan-refused":
-      return mapPlanRefusalToLines({ refusal: failure.refusal });
+      return mapPlanRefusalToLines({ placement, refusal: failure.refusal });
     case "version-one-run-failed":
       return mapProofRunFailureToLines({
+        placement,
         failure: failure.failure,
         run: "version 1's run",
         action: { detail: FIX_WHAT_IT_NAMES, lines: FIX_EACH_LOAD_FAILURE },
       });
     case "version-one-uncovered":
-      return [uncoveredLineOf({ clauses: failure.clauses })];
+      return [mapUncoveredClausesToLine({ clauses: failure.clauses })];
   }
 };
 
-const mapVersionTwoRefusalToLines = (request: {
-  readonly failure: VersionTwoRefusal;
-}): readonly string[] => {
-  const { failure } = request;
+const mapVersionTwoRefusalToLines = (
+  request: Placing & {
+    readonly failure: VersionTwoRefusal;
+  },
+): readonly string[] => {
+  const { failure, placement } = request;
   switch (failure.kind) {
     case "team-layout-unreadable":
       return [
-        "the rule set the upgrade wrote from your names file cannot be read. Correct what each load failure below names in the names file, then run the upgrade again.",
-        ...mapLoadFailureToLines({ failure: failure.failure }),
+        `the rule set the upgrade wrote from your names file cannot be read. Correct what each load failure below names in the names file, ${RERUN_UPGRADE}`,
+        ...mapShownLoadFailureToLines({ failure: failure.failure, placement }),
       ];
     case "version-two-run-failed":
       return mapProofRunFailureToLines({
+        placement,
         failure: failure.failure,
         run: "this version's run",
         action: { detail: FAULT_IN_HONE, lines: FAULT_IN_HONE },
@@ -531,49 +594,55 @@ const mapVersionTwoRefusalToLines = (request: {
     case "directives-name-no-check":
       return mapDirectivesToLines({ directives: failure.directives });
     case "record-command-failed":
-      return mapCommandRunFailureToLines({ command: failure.command, failure: failure.failure });
+      return mapCommandRunFailureToLines({
+        placement,
+        command: failure.command,
+        failure: failure.failure,
+      });
     case "check-failed":
       return [
         "this version's check fails on the upgraded repository:",
         ...failure.failing.map((line) => `  ${line}`),
-        "Fix what it reports, then run the upgrade again.",
+        `Fix what it reports, ${RERUN_UPGRADE}`,
       ];
   }
 };
 
-const mapRefusalReasonToLines = (request: {
-  readonly failure: RefusalWithKnownChanges;
-}): readonly string[] => {
-  const { failure } = request;
+const mapRefusalReasonToLines = (
+  request: Placing & {
+    readonly failure: RefusalWithKnownChanges;
+  },
+): readonly string[] => {
+  const { failure, placement } = request;
   switch (failure.kind) {
     case "team-layout-unreadable":
     case "version-two-run-failed":
     case "directives-name-no-check":
     case "record-command-failed":
     case "check-failed":
-      return mapVersionTwoRefusalToLines({ failure });
+      return mapVersionTwoRefusalToLines({ placement, failure });
     case "oracle-failed":
     case "plan-refused":
     case "version-one-run-failed":
     case "version-one-uncovered":
-      return mapVersionOneRunRefusalToLines({ failure });
+      return mapVersionOneRunRefusalToLines({ placement, failure });
     case "unplaceable-path":
       return [`${failure.file} cannot be placed in the repository. ${FAULT_IN_HONE}`];
     case "version-one-imports-unmapped":
       return [
         `the version 1 projection ${failure.file} cannot be moved onto this version's plugins. ${FIX_EACH_LOAD_FAILURE}`,
-        ...mapLoadFailureToLines({ failure: failure.failure }),
+        ...mapShownLoadFailureToLines({ failure: failure.failure, placement }),
       ];
     case "dropped-namespace-named":
       return [
-        `the upgrade leaves the ${failure.namespace} rules out of ${failure.projection}, because no selected check draws on them, but ${failure.file} still names them. Remove those lines from ${failure.file}, or select a check that draws on the ${failure.namespace} rules in ${SETTINGS_FILE_NAME}, then run the upgrade again.`,
+        `the upgrade leaves the ${failure.namespace} rules out of ${failure.projection}, because no selected check draws on them, but ${failure.file} still names them. Remove those lines from ${failure.file}, or select a check that draws on the ${failure.namespace} rules in ${SETTINGS_FILE_NAME}, ${RERUN_UPGRADE}`,
       ];
     case "removal-refused":
       return [
         `the version 1 records file ${failure.failure.path} is outside ${failure.failure.root}. ${FAULT_IN_HONE}`,
       ];
     case "write-refused":
-      return [writeLineOf({ failure: failure.failure })];
+      return [mapWriteFailureToLine({ failure: failure.failure })];
   }
 };
 
@@ -586,13 +655,13 @@ const mapPreRemovalRefusalToLines = (request: {
   if (failure.kind === "version-one-project-failed") {
     return [
       `version 1's own project failed. ${FIX_EACH_LOAD_FAILURE}`,
-      ...mapLoadFailureToLines({ failure: failure.failure }),
+      ...mapShownLoadFailureToLines({ failure: failure.failure, placement }),
       VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
       ...changes,
     ];
   }
   return [
-    ...mapRefusalReasonToLines({ failure }),
+    ...mapRefusalReasonToLines({ placement, failure }),
     ...(changes.length === 0 ? [NOTHING_CHANGED] : changes),
   ];
 };
@@ -606,7 +675,7 @@ const mapProofRefusalToLines = (request: {
     ? {
         code: 3,
         lines: [
-          `this version is in place (written: ${failure.written.join(", ")}${failure.replaced.length === 0 ? "" : `; replaced: ${failure.replaced.join(", ")}`}), but ${removalLineOf({ failure: failure.failure })}.`,
+          `this version is in place (written: ${failure.written.join(", ")}${failure.replaced.length === 0 ? "" : `; replaced: ${failure.replaced.join(", ")}`}), but ${mapRemovalFailureToLine({ failure: failure.failure })}.`,
           "Delete these version 1 files by hand, then commit:",
           ...failure.remaining.map((remaining) => `  ${remaining}`),
           ...failure.drops.map((drop) => mapDropToLine({ drop })),
@@ -616,7 +685,7 @@ const mapProofRefusalToLines = (request: {
     : { code: 1, lines: mapPreRemovalRefusalToLines({ failure, placement: request.placement }) };
 };
 
-export const upgradeFailureOutcomeOf = (request: {
+export const mapUpgradeFailureToOutcome = (request: {
   readonly failure: UpgradeFailure;
   readonly placement: RepositoryPlacement;
 }): UpgradeFailureOutcome => {
@@ -624,7 +693,7 @@ export const upgradeFailureOutcomeOf = (request: {
   if (failure.kind === "version-one-unreadable" || failure.kind === "records-refused") {
     return {
       code: 1,
-      text: `${["upgrade refused:", ...readFailureLinesOf({ failure }), NOTHING_CHANGED].join("\n")}\n`,
+      text: `${["upgrade refused:", ...mapReadFailureToLines({ placement, failure }), NOTHING_CHANGED].join("\n")}\n`,
     };
   }
   const proof = mapProofRefusalToLines({ failure, placement });

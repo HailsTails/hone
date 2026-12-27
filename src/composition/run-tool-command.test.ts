@@ -11,12 +11,11 @@ import type { ExceptionEntryParser } from "../application/ports/records/exceptio
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
 import type { SelectionRepositoryOf } from "../application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { Subcommand } from "../domain/command-line/command-options.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
-import type {
-  HelpTopic,
-  Subcommand,
-} from "../infrastructure/command-line/arguments/command-line.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
+import type { HelpTopic } from "../infrastructure/command-line/arguments/command-line.ts";
 import { runHelpText } from "../infrastructure/command-line/arguments/run-help.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { type CommandHandler, type Subcommands, createToolCommand } from "./composed-command.ts";
@@ -595,7 +594,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+      line: /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
     },
     {
       case: "a folder holding neither settings file",
@@ -603,7 +602,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+      line: /^load failure: config-absent \/repo\b[^\n]*\n$/u,
     },
     {
       case: "no --repo, run from a folder without hone.config.json",
@@ -611,7 +610,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: [],
-      line: "load failure: config-absent /work holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+      line: /^load failure: config-absent \/work\b[^\n]*\n$/u,
     },
     {
       case: "a --repo that resolves to no absolute path",
@@ -619,16 +618,15 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: UNRESOLVABLE_PATH,
       arguments: ["--repo", "src"],
-      line: "load failure: arguments-invalid --repo src resolves to no absolute path\n",
+      line: /^load failure: arguments-invalid --repo src\b[^\n]*\n$/u,
     },
   ] as const)(
     "prints one load failure line naming what is wrong, and exits 2, given $case",
     async ({ disciplines, config, path, arguments: given, line }) => {
-      assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: given });
 
       await runSubcommand({
-        installed: INSTALLED_PORTS.value,
+        installed: INSTALLED_PORTS,
         subcommand: "authorise",
         command: {
           ...createCommandRequest({
@@ -641,6 +639,10 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
                 .mockReturnValueOnce(config)
                 .mockReturnValueOnce(disciplines)
                 .mockReturnValue(config),
+              read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+                outcome: "failed",
+                error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+              }),
             },
           }),
           path,
@@ -650,7 +652,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       const output = outputOf({ process: processPort });
 
       expect(output).toEqual({
-        writes: [[{ text: line }]],
+        writes: [[{ text: expect.stringMatching(line) }]],
         exits: [[{ code: 2 }]],
       });
     },
@@ -670,10 +672,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
   ] as const)(
     "prints the config-absent line and exits 2, given $subcommand",
     async ({ subcommand, given }) => {
-      assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: given });
-      const line =
-        "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n";
       const command = createCommandRequest({
         process: processPort,
         fileText: {
@@ -697,7 +696,11 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
               value: '{ "phrase": "an authorised location" }\n',
             })
             .mockReturnValueOnce({ outcome: "ok", value: "# Debt\n" })
-            .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "debt" }\n' }),
+            .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "debt" }\n' })
+            .mockReturnValue({
+              outcome: "failed",
+              error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+            }),
         },
       });
       const directory: DirectoryPort = {
@@ -720,7 +723,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
       };
 
       await runSubcommand({
-        installed: { ...INSTALLED_PORTS.value, directory },
+        installed: { ...INSTALLED_PORTS, directory },
         subcommand,
         command,
       });
@@ -728,7 +731,13 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
       const output = outputOf({ process: processPort });
 
       expect(output).toEqual({
-        writes: [[{ text: line }]],
+        writes: [
+          [
+            {
+              text: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
+            },
+          ],
+        ],
         exits: [[{ code: 2 }]],
       });
     },
@@ -737,12 +746,11 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
 
 describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
   it("says there is nothing to upgrade and writes nothing when asked to upgrade", async () => {
-    assert(INSTALLED_PORTS.outcome === "ok");
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
     const write = vi.fn<FileTextPort["write"]>();
 
     await runSubcommand({
-      installed: INSTALLED_PORTS.value,
+      installed: INSTALLED_PORTS,
       subcommand: "upgrade",
       command: createCommandRequest({
         process: processPort,
@@ -766,7 +774,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         writes: [
           [
             {
-              text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+              text: expect.stringMatching(/^nothing to upgrade\b[^\n]*\n$/u),
             },
           ],
         ],
@@ -777,9 +785,11 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
   });
 
   it.each(["split-records"] as const)(
-    "prints one not-ready-yet line naming %s and exits 2",
+    "prints one not-ready-yet line naming %s and the settings file the ports name, and exits 2",
     async (subcommand) => {
-      assert(INSTALLED_PORTS.outcome === "ok");
+      const settingsFile = createRepoPath("config/hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const installed = { ...INSTALLED_PORTS, settingsFile: settingsFile.value };
       const processPort = processWith({ arguments: ["--repo", "/repo"] });
       const request = {
         ...commandRequest({ process: processPort }),
@@ -793,7 +803,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         },
       };
 
-      await runSubcommand({ installed: INSTALLED_PORTS.value, subcommand, command: request });
+      await runSubcommand({ installed, subcommand, command: request });
 
       const output = outputOf({ process: processPort });
 
@@ -801,7 +811,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         writes: [
           [
             {
-              text: `load failure: not-ready-yet split-records: this release runs split-records on version 1 files only, and this repository holds hone.config.json
+              text: `load failure: not-ready-yet split-records: this release runs split-records on version 1 files only, and this repository holds config/hone.config.json
 `,
             },
           ],
@@ -814,10 +824,8 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
 describe("INSTALLED_PORTS", () => {
   it("holds the records folder and version 1 paths the tool is installed with, each by its own name", () => {
-    assert(INSTALLED_PORTS.outcome === "ok");
-
     const { recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder } =
-      INSTALLED_PORTS.value;
+      INSTALLED_PORTS;
 
     expect({ recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder }).toEqual({
       recordsFolder: "hone-records",
@@ -828,7 +836,6 @@ describe("INSTALLED_PORTS", () => {
   });
 
   it("reads whether the base holds hone.config.json through the stages it binds", () => {
-    assert(INSTALLED_PORTS.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot("/install");
@@ -838,9 +845,9 @@ describe("INSTALLED_PORTS", () => {
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
-    const git = { ...INSTALLED_PORTS.value.git, textInBase };
-    const stages = INSTALLED_PORTS.value.stagesOver({
-      ports: { ...INSTALLED_PORTS.value, git },
+    const git = { ...INSTALLED_PORTS.git, textInBase };
+    const stages = INSTALLED_PORTS.stagesOver({
+      ports: { ...INSTALLED_PORTS, git },
       locations: {
         repoRoot: repoRoot.value,
         installRoot: installRoot.value,

@@ -186,7 +186,15 @@ describe("createVersionOneEslintMeasurement", () => {
     const measure = createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: async () => ({
         outcome: "failed",
-        error: { kind: "runner-invalid", mechanism: "eslint", detail: "no runner module" },
+        error: {
+          kind: "engine-invalid",
+          engine: "eslint",
+          fault: {
+            kind: "module-unloadable",
+            path: "/install/runner.ts",
+            detail: "no runner module",
+          },
+        },
       }),
     });
 
@@ -194,7 +202,15 @@ describe("createVersionOneEslintMeasurement", () => {
 
     expect(measured).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "eslint", detail: "no runner module" },
+      error: {
+        kind: "engine-invalid",
+        engine: "eslint",
+        fault: {
+          kind: "module-unloadable",
+          path: "/install/runner.ts",
+          detail: "no runner module",
+        },
+      },
     });
   });
 

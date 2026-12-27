@@ -74,6 +74,7 @@ describe("createBlockFlagsPort, over the real walker and ESLint", () => {
       outcome: "ok",
       value: [
         { block: loop, check: "loop-keyword#loop-statement", lines: [3] },
+        { block: loop, check: "loop-keyword#loop-statement", lines: [3] },
         { block: untyped, check: "untyped-value#explicit-any", lines: [2] },
       ],
     });

@@ -6,7 +6,15 @@
   "settings": {
     "pluginNamespace": "hone",
     "pluginModule": "unread-parameter.ts",
-    "rule": "unread-parameter"
+    "rule": "unread-parameter",
+    "optionsByEdition": {
+      "2": [
+        {
+          "leading": "own-signatures"
+        }
+      ]
+    }
   },
-  "moduleScope": "shared"
+  "moduleScope": "shared",
+  "editions": ["1", "2"]
 }

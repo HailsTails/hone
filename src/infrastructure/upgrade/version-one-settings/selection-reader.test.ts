@@ -160,7 +160,10 @@ describe("readVersionOneSettingsText", () => {
       error: {
         kind: "file-malformed",
         path,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: {
+          kind: "version-one-settings",
+          faults: [{ kind: "field-refused", path: ["clauses"], refusal: { kind: "missing" } }],
+        },
       },
     });
   });

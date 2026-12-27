@@ -81,7 +81,21 @@ describe("casesPageOf", () => {
 
     expect(casesPage).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
+      error: { kind: "entry-missing", listing: "rules", name: "unheld-rule" },
+    });
+  });
+
+  it("fails naming a case that owes nothing", () => {
+    const file: CatalogueFile = {
+      ...FILE,
+      cases: [{ name: "owes-nothing", title: "Owes nothing", standing: "accepted", owes: [] }],
+    };
+
+    const casesPage = casesPageOf({ file, path: PATH, prose: new Map() });
+
+    expect(casesPage).toEqual({
+      outcome: "failed",
+      error: { kind: "case-owes-nothing", case: "owes-nothing" },
     });
   });
 });

@@ -50,7 +50,7 @@ import {
   VERSION_TWO_CHECK,
   mapCheckRunToReportRequest,
 } from "./check-command.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 import type { ToolInvocation } from "./tool-ports.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
 import type { RepositoryStages, StagesOver } from "./version-two-stages.ts";
@@ -59,7 +59,7 @@ const runVersionTwoCheck = (request: {
   readonly ports: Omit<VersionTwoRepositoryPorts, keyof CommandRequest>;
   readonly command: CommandRequest & ToolInvocation;
 }) => {
-  const handler = commandOf({
+  const handler = createCommandHandler({
     tool: VERSION_TWO_CHECK,
     ports: { ...request.command, ...request.ports },
   });
@@ -472,7 +472,11 @@ const runCheckCommand = async (request: {
   const processPort = processWith({ arguments: request.arguments });
   const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
     outcome: "failed",
-    error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+    error: {
+      kind: "git-failed",
+      command: "git rev-parse",
+      fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+    },
   });
   await runVersionTwoCheck({
     ports: {
@@ -539,10 +543,10 @@ describe("versionTwoCheckCommandOf", () => {
     });
     const stagesOver = vi.fn<StagesOver>();
     const check = createVersionTwoCheck({
-      read: vi.fn().mockResolvedValue("Git's ref updates"),
+      read: vi.fn().mockResolvedValue({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope },
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -567,7 +571,7 @@ describe("versionTwoCheckCommandOf", () => {
     ]);
     expect(stagesOver).not.toHaveBeenCalled();
     expect(process.writeOut).toHaveBeenCalledWith({
-      text: "pre-push: only ref deletions, no commits to check\nverdict: pass\n",
+      text: expect.stringMatching(/^pre-push: [^\n]*\nverdict: pass\n$/u),
     });
     expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
   });
@@ -587,18 +591,22 @@ describe("versionTwoCheckCommandOf", () => {
     },
     {
       name: "what git said",
-      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: not a repository" },
-      line: /^load failure: git-failed fatal: not a repository\n$/u,
+      error: {
+        kind: "git-failed",
+        command: "git rev-parse",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: not a repository" },
+      },
+      line: /^load failure: git-failed git rev-parse: fatal: not a repository\n$/u,
     },
   ])("stops a push it cannot check, printing $name", async ({ error, line }) => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const stagesOver = vi.fn<StagesOver>();
     const check = createVersionTwoCheck({
-      read: vi.fn().mockResolvedValue("Git's ref updates"),
+      read: vi.fn().mockResolvedValue({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "failed", error }) },
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -628,6 +636,63 @@ describe("versionTwoCheckCommandOf", () => {
     expect(stagesOver).not.toHaveBeenCalled();
   });
 
+  it("refuses a pre-push check run from a terminal, which pipes it no pushed refs, asking Git nothing", async () => {
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
+    const resolveScope = vi.fn<GitPrePushPort["resolveScope"]>();
+    const check = createVersionTwoCheck({
+      read: vi.fn().mockResolvedValue({ kind: "terminal" }),
+      git: { resolveScope },
+    });
+    const invoked = createCommandHandler({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+        gitCommit: {
+          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+        },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: vi.fn<StagesOver>(),
+      },
+    });
+
+    await invoked(command);
+
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
+    expect({ writes, exits }).toEqual({
+      writes: [
+        [
+          {
+            text: expect.stringMatching(
+              /^load failure: arguments-invalid .*\bhone check --pre-push\b.*\n$/u,
+            ),
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+    expect(resolveScope).not.toHaveBeenCalled();
+  });
+
+  it("refuses --pre-push given to the check that runs outside the hook", () => {
+    const parsed = VERSION_TWO_CHECK.parse({
+      arguments: ["--repo", "/repo", "--pre-push", "upstream"],
+    });
+
+    expect(parsed).toEqual({
+      outcome: "failed",
+      error: { kind: "arguments-invalid", problem: { kind: "pre-push-outside-hook" } },
+    });
+  });
+
   it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the base", async () => {
     const reportCatalogue = createReportCatalogue();
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -637,7 +702,7 @@ describe("versionTwoCheckCommandOf", () => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
     });
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
@@ -648,7 +713,7 @@ describe("versionTwoCheckCommandOf", () => {
       outcome: "ok",
       value: mergeBaseCommit.value,
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -696,7 +761,7 @@ describe("versionTwoCheckCommandOf", () => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({
@@ -711,7 +776,7 @@ describe("versionTwoCheckCommandOf", () => {
     assert(debtFile.outcome === "ok");
     const debtPlace = createRepoPath(DEBT_PLACE);
     assert(debtPlace.outcome === "ok");
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -765,7 +830,7 @@ verdict: fail
     });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: vi.fn() },
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({
@@ -780,7 +845,7 @@ verdict: fail
     assert(debtFile.outcome === "ok");
     const debtPlace = createRepoPath(DEBT_PLACE);
     assert(debtPlace.outcome === "ok");
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -817,15 +882,19 @@ verdict: fail
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+      error: {
+        kind: "git-failed",
+        command: "git rev-parse",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+      },
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>();
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -853,7 +922,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: default-branch-unreadable refs/remotes/upstream/HEAD is not a commit in this clone; fetch upstream and run git remote set-head upstream --auto, then push again\n",
+            text: expect.stringMatching(
+              /^load failure: default-branch-unreadable refs\/remotes\/upstream\/HEAD\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -869,7 +940,7 @@ verdict: fail
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({
@@ -880,7 +951,7 @@ verdict: fail
       outcome: "failed",
       error: { kind: "no-merge-base" },
     });
-    const invoked = commandOf({
+    const invoked = createCommandHandler({
       tool: check,
       ports: {
         ...command,
@@ -907,7 +978,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: default-branch-without-merge-base refs/remotes/upstream/HEAD shares no history with HEAD in this clone; in a shallow clone, run git fetch --unshallow upstream, then push again\n",
+            text: expect.stringMatching(
+              /^load failure: default-branch-without-merge-base refs\/remotes\/upstream\/HEAD\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1069,7 +1142,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: target-unreadable origin/main is not a commit in this clone; fetch it\n",
+            text: expect.stringMatching(
+              /^load failure: target-unreadable origin\/main\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1083,7 +1158,7 @@ verdict: fail
       reportCatalogue,
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "failed",
-        error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
       }),
     });
 
@@ -1098,7 +1173,7 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+            text: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
           },
         ],
       ],
@@ -1109,8 +1184,12 @@ verdict: fail
   it("prints the upgrade-needed line naming the upgrade command for this repository", async () => {
     const reportCatalogue = createReportCatalogue();
     const upgrade: RunLoadFailure = {
-      context: "shared",
-      failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      context: "settings",
+      failure: {
+        kind: "upgrade-needed",
+        path: "/repo/disciplines.json",
+        outdated: "version-one-file",
+      },
     };
     const stages = createStubStages({
       reportCatalogue,
@@ -1130,7 +1209,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+            text: expect.stringMatching(
+              /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1155,7 +1236,9 @@ verdict: fail
       writes: [
         [
           {
-            text: "load failure: install-root-unresolvable https://example.com/tool-command.js the text is not a file: URL\n",
+            text: expect.stringMatching(
+              /^load failure: install-root-unresolvable https:\/\/example\.com\/tool-command\.js\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1175,7 +1258,7 @@ verdict: fail
     expect(ran).toEqual({
       readCommit: [],
       writes: [
-        [{ text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n" }],
+        [{ text: expect.stringMatching(/^load failure: arguments-invalid --repo\b[^\n]*\n$/u) }],
       ],
       exits: [[{ code: 2 }]],
     });

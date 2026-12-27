@@ -20,6 +20,7 @@ import {
 } from "../../src/domain/records/upgrade/version-one-clauses.ts";
 import type { ListedEntry } from "../../src/domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
 import {
@@ -270,15 +271,17 @@ const createBeforeReading = (request: {
   readonly repoRoot: typeof INSTALL_ROOT;
   readonly upgradeInput: Omit<
     Parameters<typeof createUpgradeBefore>[0],
-    "projectionFile" | "sources" | "check"
+    "projectionFile" | "sources" | "check" | "settingsFile"
   >;
   readonly projectionFile: RepoPath;
   readonly selectionFile: RepoPath;
+  readonly settingsFile: RepoPath;
   readonly trackedEntries: readonly ListedEntry[];
 }) =>
   createUpgradeBefore({
     ...request.upgradeInput,
     projectionFile: request.projectionFile,
+    settingsFile: request.settingsFile,
     sources: createSettingsSources({ ...REPO_PLATFORM, repoRoot: request.repoRoot }),
     check: {
       ...CHECK_PLATFORM,
@@ -349,7 +352,10 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       projectionFile,
     });
     const repoRoot = RAW_FINDING_REPO;
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const before = createBeforeReading({
+      settingsFile: settingsFile.value,
       repoRoot,
       upgradeInput: fixtures.upgradeInput,
       projectionFile,
@@ -400,7 +406,10 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       file,
       projectionFile,
     });
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const before = createBeforeReading({
+      settingsFile: settingsFile.value,
       repoRoot: ORACLE_REPO,
       upgradeInput: fixtures.upgradeInput,
       projectionFile,
@@ -455,7 +464,10 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       file,
       projectionFile,
     });
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const before = createBeforeReading({
+      settingsFile: settingsFile.value,
       repoRoot: UNPROJECTED_REPO,
       upgradeInput,
       projectionFile,

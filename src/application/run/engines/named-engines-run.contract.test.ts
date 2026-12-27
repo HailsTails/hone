@@ -173,7 +173,11 @@ const ESLINT_RUN_REQUEST = {
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
   outcome: "failed",
-  error: { kind: "runner-invalid", mechanism: ESLINT, detail: "Cannot find module" },
+  error: {
+    kind: "engine-invalid",
+    engine: ESLINT,
+    fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "Cannot find module" },
+  },
 };
 
 describe("runNamedEngines", () => {
@@ -482,9 +486,13 @@ describe("runNamedEngines", () => {
     expect(engineRun).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: ESLINT,
-        detail: "Cannot find module",
+        kind: "engine-invalid",
+        engine: ESLINT,
+        fault: {
+          kind: "module-unloadable",
+          path: "/install/runner.ts",
+          detail: "Cannot find module",
+        },
       },
     });
   });
@@ -502,9 +510,11 @@ describe("runNamedEngines", () => {
     engine.runChecks.mockResolvedValueOnce({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: ESLINT,
-        failures: [{ kind: "tool-failed", detail: "ESLint stopped" }],
+        kind: "engine-failed",
+        engine: ESLINT,
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint stopped" } },
+        ],
       },
     });
 
@@ -521,9 +531,11 @@ describe("runNamedEngines", () => {
     expect(engineRun).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: ESLINT,
-        failures: [{ kind: "tool-failed", detail: "ESLint stopped" }],
+        kind: "engine-failed",
+        engine: ESLINT,
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint stopped" } },
+        ],
       },
     });
   });
@@ -659,9 +671,13 @@ describe("projectNamedEngines", () => {
     expect(projection).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: ESLINT,
-        detail: "Cannot find module",
+        kind: "engine-invalid",
+        engine: ESLINT,
+        fault: {
+          kind: "module-unloadable",
+          path: "/install/runner.ts",
+          detail: "Cannot find module",
+        },
       },
     });
   });
@@ -679,9 +695,9 @@ describe("projectNamedEngines", () => {
     engine.projectChecks.mockResolvedValueOnce({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: ESLINT,
-        failures: [{ kind: "tool-failed", detail: "disk full" }],
+        kind: "engine-failed",
+        engine: ESLINT,
+        failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "disk full" } }],
       },
     });
 
@@ -698,9 +714,9 @@ describe("projectNamedEngines", () => {
     expect(projection).toEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: ESLINT,
-        failures: [{ kind: "tool-failed", detail: "disk full" }],
+        kind: "engine-failed",
+        engine: ESLINT,
+        failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "disk full" } }],
       },
     });
   });

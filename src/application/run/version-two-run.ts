@@ -215,7 +215,7 @@ export const createVersionTwoInputs = (request: {
   }
   const held = mapChecksToHeldChecks({ content, checks: content.catalogue.checks });
   if (held.outcome === "failed") {
-    return { outcome: "failed", error: { context: "shared", failure: held.error } };
+    return { outcome: "failed", error: { context: "catalogue", failure: held.error } };
   }
   return {
     outcome: "ok",

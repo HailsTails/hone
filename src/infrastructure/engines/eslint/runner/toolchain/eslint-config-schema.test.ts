@@ -2,133 +2,97 @@ import { assert, describe, expect, it } from "vitest";
 
 import { resolvedConfigSchema, ruleStateOf } from "./eslint-config-schema.ts";
 
-const PARSER = { parseForESLint: () => ({}) };
-
-const LANGUAGE = { fileType: "text" };
-
-const PLUGIN = { rules: {} };
-
-const RESOLVED_WITH_OBJECTS = {
-  languageOptions: { parser: PARSER, ecmaVersion: 2026 },
-  language: LANGUAGE,
-  processor: "p/markdown",
-  plugins: { p: PLUGIN },
-};
-
 describe("resolvedConfigSchema", () => {
-  it("accepts a file's configuration whose rules are severity-first tuples", () => {
-    const enabledFile = { rules: { "p/r": [2], "no-console": [1, {}] } };
+  it.each([
+    {
+      label: "a file's configuration whose rules are severity-first tuples",
+      config: { rules: { "p/r": [2], "no-console": [1, {}] } },
+      kept: { rules: { "p/r": [2], "no-console": [1, {}] } },
+    },
+    {
+      label: "a rule turned off at severity 0",
+      config: { rules: { "p/r": [0] } },
+      kept: { rules: { "p/r": [0] } },
+    },
+    {
+      label: "a configuration with no rules key",
+      config: { language: "js/js" },
+      kept: { language: "js/js" },
+    },
+    {
+      label: "the keys beside rules",
+      config: { settings: { team: "platform" }, rules: { "p/r": [2] } },
+      kept: { settings: { team: "platform" }, rules: { "p/r": [2] } },
+    },
+    {
+      label: "the parser options, language, processor and plugins ESLint resolved for a file",
+      config: {
+        languageOptions: { ecmaVersion: 2026 },
+        language: { fileType: "text" },
+        processor: "p/markdown",
+        plugins: { p: { rules: {} } },
+      },
+      kept: {
+        languageOptions: { ecmaVersion: 2026 },
+        language: { fileType: "text" },
+        processor: "p/markdown",
+        plugins: { p: { rules: {} } },
+      },
+    },
+  ])("accepts $label", ({ config, kept }) => {
+    const resolved = resolvedConfigSchema.safeParse(config);
 
-    const parsed = resolvedConfigSchema.safeParse(enabledFile);
-
-    expect(parsed).toEqual({
-      success: true,
-      data: { rules: { "p/r": [2], "no-console": [1, {}] } },
-    });
-  });
-
-  it("accepts a file's configuration turning a rule off at severity 0", () => {
-    const carvedFile = { rules: { "p/r": [0], "no-console": [1, {}] } };
-
-    const parsed = resolvedConfigSchema.safeParse(carvedFile);
-
-    expect(parsed).toEqual({
-      success: true,
-      data: { rules: { "p/r": [0], "no-console": [1, {}] } },
-    });
-  });
-
-  it("accepts the undefined configuration of an ignored file", () => {
-    const parsed = resolvedConfigSchema.safeParse(undefined);
-
-    expect(parsed).toEqual({ success: true, data: undefined });
-  });
-
-  it("accepts a configuration with no rules key", () => {
-    const parsed = resolvedConfigSchema.safeParse({ language: "js/js" });
-
-    expect(parsed).toEqual({
-      success: true,
-      data: { language: "js/js" },
-    });
-  });
-
-  it("keeps the configuration keys beside rules", () => {
-    const parsed = resolvedConfigSchema.safeParse({
-      settings: { team: "platform" },
-      rules: { "p/r": [2] },
-    });
-
-    expect(parsed).toEqual({
-      success: true,
-      data: { settings: { team: "platform" }, rules: { "p/r": [2] } },
-    });
+    expect(resolved).toEqual({ success: true, data: kept });
   });
 
   it.each([
-    { label: "a word severity", entry: ["error"] },
-    { label: "severity 3", entry: [3] },
-    { label: "an empty entry", entry: [] },
-    { label: "a bare severity", entry: 2 },
-  ])("refuses a rule entry holding $label", ({ entry }) => {
-    const parsed = resolvedConfigSchema.safeParse({ rules: { "p/r": entry } });
+    { label: "a rule entry holding a word severity", config: { rules: { "p/r": ["error"] } } },
+    { label: "a rule entry holding severity 3", config: { rules: { "p/r": [3] } } },
+    { label: "an empty rule entry", config: { rules: { "p/r": [] } } },
+    { label: "a bare severity as a rule entry", config: { rules: { "p/r": 2 } } },
+    { label: "plugins that are not keyed by namespace", config: { plugins: ["p"] } },
+    { label: "a null configuration", config: null },
+  ])("refuses $label", ({ config }) => {
+    const resolved = resolvedConfigSchema.safeParse(config);
 
-    expect(parsed.success).toBe(false);
-  });
-
-  it("accepts the parser, language, processor and plugins ESLint resolved for a file", () => {
-    const parsed = resolvedConfigSchema.safeParse(RESOLVED_WITH_OBJECTS);
-
-    expect(parsed).toEqual({
-      success: true,
-      data: RESOLVED_WITH_OBJECTS,
-    });
+    expect(resolved).toEqual({ success: false, error: expect.any(Error) });
   });
 
   it("keeps the very parser object ESLint resolved", () => {
-    const config = resolvedConfigSchema.parse(RESOLVED_WITH_OBJECTS);
-    assert.isDefined(config);
-    assert.isDefined(config.languageOptions);
+    const parser = { parseForESLint: () => ({}) };
 
-    expect(config.languageOptions.parser).toBe(PARSER);
+    const { languageOptions } = resolvedConfigSchema.parse({ languageOptions: { parser } });
+
+    assert(languageOptions !== undefined);
+    expect(languageOptions.parser).toBe(parser);
   });
 
   it("keeps the very language object ESLint resolved", () => {
-    const config = resolvedConfigSchema.parse(RESOLVED_WITH_OBJECTS);
-    assert.isDefined(config);
+    const language = { fileType: "text" };
 
-    expect(config.language).toBe(LANGUAGE);
+    const resolved = resolvedConfigSchema.parse({ language });
+
+    expect(resolved.language).toBe(language);
   });
 
   it("keeps the very plugin object ESLint resolved for each namespace", () => {
-    const config = resolvedConfigSchema.parse(RESOLVED_WITH_OBJECTS);
-    assert.isDefined(config);
-    assert.isDefined(config.plugins);
+    const plugin = { rules: {} };
 
-    expect(config.plugins["p"]).toBe(PLUGIN);
-  });
+    const { plugins } = resolvedConfigSchema.parse({ plugins: { p: plugin } });
 
-  it("refuses plugins that are not keyed by namespace", () => {
-    const parsed = resolvedConfigSchema.safeParse({ plugins: ["p"] });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("refuses a null configuration", () => {
-    const parsed = resolvedConfigSchema.safeParse(null);
-
-    expect(parsed.success).toBe(false);
+    assert(plugins !== undefined);
+    expect(plugins["p"]).toBe(plugin);
   });
 });
 
 describe("ruleStateOf", () => {
   it("reads a rule configured at error as configured at severity 2 with no options", () => {
-    const state = ruleStateOf({
+    const ruleState = ruleStateOf({
       resolved: { rules: { "p/r": [2], "no-console": [1, {}] } },
       ruleId: "p/r",
     });
 
-    expect(state).toEqual({
+    expect(ruleState).toEqual({
       state: "configured",
       severity: 2,
       options: [],
@@ -136,30 +100,34 @@ describe("ruleStateOf", () => {
   });
 
   it("reads a rule configured at warn with options as configured at severity 1, keeping its options", () => {
-    const state = ruleStateOf({
+    const ruleState = ruleStateOf({
       resolved: { rules: { "p/r": [2], "no-console": [1, {}] } },
       ruleId: "no-console",
     });
 
-    expect(state).toEqual({ state: "configured", severity: 1, options: [{}] });
+    expect(ruleState).toEqual({ state: "configured", severity: 1, options: [{}] });
   });
 
   it("keeps every option after the severity in order", () => {
-    const state = ruleStateOf({
+    const ruleState = ruleStateOf({
       resolved: { rules: { "p/r": [2, "always", { max: 2 }] } },
       ruleId: "p/r",
     });
 
-    expect(state).toEqual({ state: "configured", severity: 2, options: ["always", { max: 2 }] });
+    expect(ruleState).toEqual({
+      state: "configured",
+      severity: 2,
+      options: ["always", { max: 2 }],
+    });
   });
 
   it("reads a rule turned off for the file as configured at severity 0", () => {
-    const state = ruleStateOf({
+    const ruleState = ruleStateOf({
       resolved: { rules: { "p/r": [0], "no-console": [1, {}] } },
       ruleId: "p/r",
     });
 
-    expect(state).toEqual({
+    expect(ruleState).toEqual({
       state: "configured",
       severity: 0,
       options: [],
@@ -167,22 +135,25 @@ describe("ruleStateOf", () => {
   });
 
   it("reads a rule absent from the file's rules as rule-absent", () => {
-    const state = ruleStateOf({ resolved: { rules: { "no-console": [1, {}] } }, ruleId: "p/r" });
+    const ruleState = ruleStateOf({
+      resolved: { rules: { "no-console": [1, {}] } },
+      ruleId: "p/r",
+    });
 
-    expect(state).toEqual({
+    expect(ruleState).toEqual({
       state: "rule-absent",
     });
   });
 
   it("reads a configuration with no rules key as rule-absent", () => {
-    const state = ruleStateOf({ resolved: {}, ruleId: "p/r" });
+    const ruleState = ruleStateOf({ resolved: {}, ruleId: "p/r" });
 
-    expect(state).toEqual({ state: "rule-absent" });
+    expect(ruleState).toEqual({ state: "rule-absent" });
   });
 
   it("reads the undefined configuration of an ignored or unconfigured file as file-ignored", () => {
-    const state = ruleStateOf({ resolved: undefined, ruleId: "p/r" });
+    const ruleState = ruleStateOf({ resolved: undefined, ruleId: "p/r" });
 
-    expect(state).toEqual({ state: "file-ignored" });
+    expect(ruleState).toEqual({ state: "file-ignored" });
   });
 });

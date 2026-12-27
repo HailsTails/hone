@@ -488,7 +488,7 @@ describe("prepareWalkerPieces", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail: "SyntaxError",
+        detail: { kind: "unconverted", text: "SyntaxError" },
       },
     });
   });
@@ -527,7 +527,7 @@ describe("prepareWalkerPieces", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: PIECE_ROOT,
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });
@@ -608,7 +608,11 @@ describe("prepareWalkerPieces", () => {
 
     expect(preparation).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) },
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: { kind: "unconverted", text: expect.any(String) },
+      },
     });
   });
 
@@ -753,6 +757,47 @@ describe("prepareWalkerPieces", () => {
     });
   });
 
+  it("names the pieces on version 2 member names first when others are on the old entry", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: { createCheck: () => ({}) } } })
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: { prepare: () => ({}) } } });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        {
+          modulePath: "/team/banned-forms/index.ts",
+          binding: {
+            ...SECOND_CLAUSE,
+            pieceRoot: "/team/banned-forms",
+            edition: firstEdition.value,
+          },
+        },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          {
+            pieceRoot: "/team/banned-forms",
+            renamed: [{ old: "prepare", current: "createPreparedCheck" }],
+          },
+        ],
+      },
+    });
+  });
+
   it("names an old member a prepared check holds beside its version 3 members", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -833,6 +878,44 @@ describe("prepareWalkerPieces", () => {
     });
   });
 
+  it("reports a piece that refuses its own settings in that piece's words", async () => {
+    const paths = everyOk({
+      entries: [ALPHA, BETA] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const createPreparedCheck = vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "the banned list is empty" },
+    });
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { check: { createPreparedCheck } },
+    });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+      ],
+      repository: { ...REPOSITORY, files: paths.value },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: { kind: "piece-text", text: "the banned list is empty" },
+      },
+    });
+  });
+
   it("attributes a thrown piece preparation to that piece", async () => {
     const alpha = createRepoPath(ALPHA);
     assert(alpha.outcome === "ok");
@@ -858,7 +941,11 @@ describe("prepareWalkerPieces", () => {
 
     expect(preparation).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: "preparation failed" },
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: { kind: "unconverted", text: "preparation failed" },
+      },
     });
   });
 
@@ -892,11 +979,11 @@ describe("prepareWalkerPieces", () => {
 
     expect(preparation.outcome).toBe("ok");
     expect(mapBindingsToConventions).toHaveBeenCalledExactlyOnceWith({ bindings: [binding] });
-    expect(createPreparedCheck).toHaveBeenCalledWith({
-      bindings: [binding],
-      repository,
-      syntaxApi: loadedParsePort.value.syntaxApi,
+    expect(createPreparedCheck).toHaveBeenCalledExactlyOnceWith({
       layers,
+      bindings: [binding],
+      repository: { ...REPOSITORY, files: [] },
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
   });
 });

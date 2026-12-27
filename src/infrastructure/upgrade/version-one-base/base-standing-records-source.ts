@@ -4,16 +4,15 @@ import type {
   RecordsSourceOf,
 } from "../../../application/ports/records/records-source-of.ts";
 import type { RecordsAtRevision } from "../../../domain/records/hone-records/hone-record.ts";
-import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import { createBaseStandingRecords } from "../../../domain/records/upgrade/base-standing-documents.ts";
 import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
+import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import {
   createHeldVersionOneContent,
   type HeldVersionOneContent,
   type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import {
@@ -23,7 +22,7 @@ import {
   createMemberClauseIndex,
 } from "../../../domain/rule-set/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
-import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { type TeamRuleSet, findUsedTeamRuleSets } from "../team-layout/version-one-team-layout.ts";
 import { readVersionOneClauses } from "../version-one-clauses/read-version-one-clauses.ts";
@@ -83,10 +82,10 @@ const listSelectedRuleSets = (request: {
 const readRuleSetClauses = (request: {
   readonly folder: ToolFolder;
   readonly ruleSet: TeamRuleSet;
-}): Result<ClauseIndex<VersionOneClause>, VersionTwoLoadFailure> => {
+}): Result<ClauseIndex<VersionOneClause>, UpgradeReadFailure> => {
   const { folder } = request;
   const ruleSet = { name: request.ruleSet.name };
-  const root = ruleSetRootOf({ ...folder, ruleSet, ruleSets: [request.ruleSet] });
+  const root = mapRuleSetToRoot({ ...folder, ruleSet, ruleSets: [request.ruleSet] });
   return root.outcome === "failed"
     ? root
     : readVersionOneClauses({ ...folder, ruleSetRoot: root.value, ruleSet });
@@ -121,12 +120,12 @@ const readVersionOne = (request: {
   return held.outcome === "ok" ? held.value : NO_VERSION_ONE;
 };
 
-export const createBaseStandingDocuments = (request: {
+export const createBaseStandingDocuments = <Failure>(request: {
   readonly recordsFolder: RepoPath;
-  readonly base: Result<RecordsAtRevision, RecordsFolderFailure>;
-  readonly entries: VersionOneEntries;
+  readonly base: Result<RecordsAtRevision, Failure>;
+  readonly entries: VersionOneEntries<Failure>;
   readonly folder: ToolFolder;
-}): Result<RecordsAtRevision, RecordsFolderFailure> => {
+}): Result<RecordsAtRevision, Failure> => {
   const { base } = request;
   if (base.outcome === "failed") {
     return base;

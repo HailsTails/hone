@@ -324,7 +324,7 @@ const createProjections = (request: { readonly projectionFile: RepoPath }) =>
     "not-included": {
       projection: "not-included",
       projectionFile: request.projectionFile,
-      recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+      cause: { kind: "eslint-file-outside-projection" },
     },
   }) satisfies Record<
     "none" | "current" | "out-of-date" | "missing" | "not-included",
@@ -1304,7 +1304,7 @@ describe("createNamedRunReport, findings and records", () => {
           engine: ESLINT_ENGINE,
           projection: "not-included",
           file: projectionFile,
-          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+          cause: { kind: "eslint-file-outside-projection" },
         },
       ],
     });
@@ -2038,7 +2038,11 @@ describe("createNamedRunReport, what the run could not measure", () => {
     const gitFailed = {
       state: "git-failed",
       revision: "origin/main",
-      gitMessage: "fatal: bad object",
+      failure: {
+        kind: "git-failed",
+        command: "git diff",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+      },
     } as const;
     const carried = createCarriedLocation({
       file: fileA.value,

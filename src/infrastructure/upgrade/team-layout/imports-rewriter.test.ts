@@ -50,9 +50,14 @@ describe("createImportsRewriterOf", () => {
       loadSites: async () => ({
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "walker",
-          failures: [{ kind: "runner-invalid-output", detail: "typescript could not be loaded" }],
+          kind: "engine-failed",
+          engine: "walker",
+          failures: [
+            {
+              kind: "runner-invalid-output",
+              detail: { kind: "call-threw", detail: "typescript could not be loaded" },
+            },
+          ],
         },
       }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
@@ -63,9 +68,14 @@ describe("createImportsRewriterOf", () => {
     expect(rewriter).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "walker",
-        failures: [{ kind: "runner-invalid-output", detail: "typescript could not be loaded" }],
+        kind: "engine-failed",
+        engine: "walker",
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: { kind: "call-threw", detail: "typescript could not be loaded" },
+          },
+        ],
       },
     });
   });

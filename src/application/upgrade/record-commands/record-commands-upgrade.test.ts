@@ -138,7 +138,7 @@ const createStaleProjectionRun = (file: RepoPath) =>
   ({
     kind: "run-failed",
     failure: {
-      context: "shared",
+      context: "projection",
       failure: {
         kind: "projection-stale",
         problem: { scope: "projection", engine: { name: "eslint" }, state: "out-of-date", file },
@@ -482,7 +482,11 @@ describe("runRecordCommands", () => {
     const originalSettings = { kind: "file-created", path: configJson.value } as const;
     const recordsDirectory = { kind: "directory-created", path: records.value } as const;
     const unrestored = [
-      { written: "file-created", path: configJson.value, detail: "EBUSY" },
+      {
+        written: "file-created",
+        path: configJson.value,
+        detail: { kind: "undo-failed", detail: "EBUSY" },
+      },
     ] as const;
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
 
@@ -588,7 +592,7 @@ describe("runRecordCommands", () => {
         failure: {
           kind: "run-failed",
           failure: {
-            context: "shared",
+            context: "command-line",
             failure: { kind: "unexpected-error", detail: "the run threw" },
           },
         },
@@ -609,7 +613,7 @@ describe("runRecordCommands", () => {
     assert(file.outcome === "ok");
     const written = configJson.value;
     const unrestored = [
-      { written: "file-created", path: written, detail: "EBUSY" },
+      { written: "file-created", path: written, detail: { kind: "undo-failed", detail: "EBUSY" } },
     ] satisfies readonly Unrestored[];
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
     const apply = vi.fn<ProofEffects["apply"]>();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { COMMANDS_AFTERWARDS } from "../../../../domain/runner/checks-run-report.ts";
 import { STALE_PROJECTION_STATES } from "../../../../domain/runner/runner-result-types.ts";
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import {
   checksProjectResultSchema,
   namedChecksRunnerModuleSchema,
@@ -202,6 +202,17 @@ describe("namedChecksRunnerModuleSchema", () => {
 });
 
 describe("checksProjectResultSchema", () => {
+  it("names the field refused in an entry to write", () => {
+    const document = { outcome: "ok", value: [{ kind: "write", file: "eslint.config.mjs" }] };
+
+    const read = readDocumentFields({ schema: checksProjectResultSchema, document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["value", 0, "text"], refusal: { kind: "missing" } }],
+    });
+  });
+
   it("accepts entries to write and remove, keeping every field", () => {
     const projected = {
       outcome: "ok",
@@ -228,7 +239,10 @@ describe("checksProjectResultSchema", () => {
   });
 
   it("accepts a runner failure", () => {
-    const failed = { outcome: "failed", error: [{ kind: "tool-failed", detail: "disk full" }] };
+    const failed = {
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "disk full" } }],
+    };
 
     const parsed = checksProjectResultSchema.safeParse(failed);
 
@@ -281,12 +295,30 @@ describe("namedChecksRunResultSchema", () => {
   it("accepts a runner failure", () => {
     const failed = {
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "ESLint stopped" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint stopped" } }],
     };
 
     const parsed = namedChecksRunResultSchema.safeParse(failed);
 
     expect(parsed).toEqual({ success: true, data: failed });
+  });
+
+  it("names a slice's state when it is not one Hone knows", () => {
+    const slices = [{ file: "packages/web/hone.eslint.mjs", state: "not-applied" }];
+    const document = { outcome: "ok", value: { ...REPORT, slices } };
+
+    const read = readDocumentFields({ schema: namedChecksRunResultSchema, document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["value", "slices", 0, "state"],
+          refusal: { kind: "value-not-allowed", allowed: expect.any(Array) },
+        },
+      ],
+    });
   });
 
   it("requires the folders the projection does not reach", () => {
@@ -325,8 +357,17 @@ describe("namedChecksRunResultSchema", () => {
           options: ["strictNullChecks", "noUncheckedIndexedAccess"],
           files: 3,
         },
-        { reason: "tsconfig-invalid", tsconfig: "tsconfig.json", detail: "TS5102", files: 3 },
-        { reason: "program-failed", detail: "out of memory", files: 2 },
+        {
+          reason: "tsconfig-invalid",
+          tsconfig: "tsconfig.json",
+          refusal: { kind: "parser-text", parser: "typescript", text: "TS5102" },
+          files: 3,
+        },
+        {
+          reason: "program-failed",
+          stop: { kind: "oxlint-silent-exit", status: 1 },
+          files: 2,
+        },
       ],
     };
 
@@ -355,7 +396,12 @@ describe("namedChecksRunResultSchema", () => {
   });
 
   it.each([
-    { reason: "tsconfig-invalid", tsconfig: "tsconfig.json", detail: "TS5102", files: 0 },
+    {
+      reason: "tsconfig-invalid",
+      tsconfig: "tsconfig.json",
+      refusal: { kind: "tsconfig-unparsed" },
+      files: 0,
+    },
     {
       reason: "options-off",
       check: "condition-already-decided#always-one-way",
@@ -422,16 +468,12 @@ describe("namedChecksRunResultSchema", () => {
       ...REPORT,
       projection: "not-included",
       projectionFile: "hone.eslint.mjs",
-      recovery: { kind: "engine-instructions", detail: "include the projected rules last" },
+      cause: { kind: "eslint-file-outside-projection" },
       slices: [
         {
           file: "pkg/hone.eslint.mjs",
           state: "unconfigured",
-          recovery: {
-            kind: "engine-instructions",
-            detail: "add a configuration",
-            afterwards: "check",
-          },
+          cause: { kind: "eslint-config-absent" },
         },
       ],
       unprojectedFolders: [{ folder: "pkg/src", selectionFolder: "pkg" }],
@@ -484,16 +526,12 @@ describe("namedChecksRunResultSchema", () => {
         {
           file: "packages/c/hone.eslint.mjs",
           state: "unconfigured",
-          recovery: {
-            kind: "engine-instructions",
-            detail: "packages/c has no eslint configuration file on disk",
-            afterwards: "check",
-          },
+          cause: { kind: "eslint-config-absent" },
         },
         {
           file: "packages/d/hone.oxlint.json",
           state: "not-included",
-          recovery: { kind: "engine-instructions", detail: "extend ./hone.oxlint.json last" },
+          cause: { kind: "oxlint-projection-not-extended" },
         },
       ],
     };
@@ -507,12 +545,12 @@ describe("namedChecksRunResultSchema", () => {
   });
 });
 
-it("carries the engine's instructions on a projection not included", () => {
+it("carries why a projection is not included", () => {
   const report = {
     ...REPORT,
     projection: "not-included",
     projectionFile: "hone.eslint.mjs",
-    recovery: { kind: "engine-instructions", detail: "spread hone.eslint.mjs last" },
+    cause: { kind: "eslint-file-outside-projection" },
   };
 
   const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
@@ -520,38 +558,15 @@ it("carries the engine's instructions on a projection not included", () => {
   expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
 });
 
-it("rejects a slice nothing loads whose instructions name a step other than project or check afterwards", () => {
-  const report = {
-    ...REPORT,
-    slices: [
-      {
-        file: "packages/c/hone.eslint.mjs",
-        state: "unconfigured",
-        recovery: {
-          kind: "engine-instructions",
-          detail: "packages/c has no configuration",
-          afterwards: "lint",
-        },
-      },
-    ],
-  };
-
-  const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
-
-  expect(parsed.success).toBe(false);
-});
-
-it("rejects a slice nothing loads whose instructions do not say what comes afterwards", () => {
-  const report = {
-    ...REPORT,
-    slices: [
-      {
-        file: "packages/c/hone.eslint.mjs",
-        state: "unconfigured",
-        recovery: { kind: "engine-instructions", detail: "packages/c has no configuration" },
-      },
-    ],
-  };
+it("rejects a slice nothing loads given a cause for one left out", () => {
+  const slices = [
+    {
+      file: "packages/c/hone.eslint.mjs",
+      state: "unconfigured",
+      cause: { kind: "eslint-file-outside-projection" },
+    },
+  ];
+  const report = { ...REPORT, slices };
 
   const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
@@ -582,23 +597,3 @@ it.each(STALE_PROJECTION_STATES)("accepts a report whose projection is %s", (pro
 
   expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
 });
-
-it.each(COMMANDS_AFTERWARDS)(
-  "accepts a slice nothing loads whose instructions name %s afterwards",
-  (afterwards) => {
-    const report = {
-      ...REPORT,
-      slices: [
-        {
-          file: "packages/c/hone.eslint.mjs",
-          state: "unconfigured",
-          recovery: { kind: "engine-instructions", detail: "add a configuration", afterwards },
-        },
-      ],
-    };
-
-    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
-
-    expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
-  },
-);

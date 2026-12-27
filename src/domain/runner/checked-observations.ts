@@ -10,9 +10,10 @@ import type {
   CheckHit,
   CheckMeasurement,
   CheckNativeException,
+  ObservedPair,
 } from "./check-observations.ts";
 import type { BoundFilesWithoutTypes, FilesWithoutTypes } from "./checks-run-report.ts";
-import { type RunnerFailure, runnerInvalidOutput } from "./runner-failure.ts";
+import { createInvalidOutputFailure, type RunnerFailure } from "./runner-failure.ts";
 
 type CheckObservations = {
   readonly hits: readonly CheckHit[];
@@ -42,7 +43,7 @@ type BoundObservations = {
 
 const bindFileObservations = <Observation extends CheckMeasurement>(
   request: RequestedChecks & {
-    readonly kind: "a hit" | "a measured pair" | "an inapplicable pair";
+    readonly observed: ObservedPair;
     readonly observations: readonly Observation[];
   },
 ): Result<readonly (Observation & Pick<CheckBinding, "ruleSet">)[], RunnerFailure> =>
@@ -51,8 +52,8 @@ const bindFileObservations = <Observation extends CheckMeasurement>(
       const { check, file } = observation;
       const binding = request.checks.get(check);
       return binding === undefined || !request.files.has(file)
-        ? runnerInvalidOutput({
-            detail: `${request.kind} names ${check} in ${file}, which the request did not hold`,
+        ? createInvalidOutputFailure({
+            fault: { kind: "pair-not-requested", observed: request.observed, check, file },
           })
         : { outcome: "ok", value: [{ ...observation, ruleSet: binding.ruleSet }] };
     }),
@@ -64,8 +65,8 @@ const bindException = (
   const { exception } = request;
   const binding = request.checks.get(exception.check);
   return binding === undefined
-    ? runnerInvalidOutput({
-        detail: `a native exception names ${exception.check}, which the request did not hold`,
+    ? createInvalidOutputFailure({
+        fault: { kind: "exception-not-requested", check: exception.check },
       })
     : { outcome: "ok", value: { ...exception, ruleSet: binding.ruleSet } };
 };
@@ -77,30 +78,30 @@ const bindFilesWithoutTypes = (
   if (unread.reason !== "options-off") return { outcome: "ok", value: unread };
   const binding = request.checks.get(unread.check);
   return binding === undefined
-    ? runnerInvalidOutput({
-        detail: `a tsconfig with options off names ${unread.check}, which the request did not hold`,
+    ? createInvalidOutputFailure({
+        fault: { kind: "options-off-not-requested", check: unread.check },
       })
     : { outcome: "ok", value: { ...unread, ruleSet: binding.ruleSet } };
 };
 
-export const checkedObservations = (request: {
+export const createBoundObservations = (request: {
   readonly requested: ObservationRequest;
   readonly report: CheckObservations;
 }): Result<BoundObservations, RunnerFailure> => {
   const { requested, report } = request;
   const checks = new Map(requested.bindings.map((binding) => [binding.address, binding]));
   const files = new Set(requested.files);
-  const hits = bindFileObservations({ kind: "a hit", observations: report.hits, checks, files });
+  const hits = bindFileObservations({ observed: "hit", observations: report.hits, checks, files });
   if (hits.outcome === "failed") return hits;
   const measured = bindFileObservations({
-    kind: "a measured pair",
+    observed: "measured",
     observations: report.measured,
     checks,
     files,
   });
   if (measured.outcome === "failed") return measured;
   const inapplicable = bindFileObservations({
-    kind: "an inapplicable pair",
+    observed: "inapplicable",
     observations: report.inapplicable,
     checks,
     files,

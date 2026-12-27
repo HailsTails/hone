@@ -32,7 +32,11 @@ describe("createPackageManifestPort read", () => {
       outcome: "failed",
       error: {
         kind: "package-manifest-unresolved",
-        detail: "Cannot find module 'absent/package.json'",
+        detail: {
+          kind: "parser-text",
+          parser: "node",
+          text: "Cannot find module 'absent/package.json'",
+        },
       },
     });
   });
@@ -47,7 +51,10 @@ describe("createPackageManifestPort read", () => {
 
     expect(located).toEqual({
       outcome: "failed",
-      error: { kind: "package-manifest-unresolved", detail: "resolver gave up" },
+      error: {
+        kind: "package-manifest-unresolved",
+        detail: { kind: "parser-text", parser: "node", text: "resolver gave up" },
+      },
     });
   });
 });

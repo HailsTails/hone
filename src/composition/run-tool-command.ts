@@ -1,5 +1,4 @@
 import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
-import type { Result } from "../domain/result.ts";
 import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
@@ -12,6 +11,7 @@ import {
   createDefaultGitPort,
   createDefaultGitTreePort,
 } from "../infrastructure/git/git-port.ts";
+import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultFileCreationPort } from "../infrastructure/node/file-system/file-creation-port.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
@@ -33,8 +33,7 @@ import {
 } from "./commands.ts";
 import {
   type ToolEntry,
-  commandOf,
-  createStartUpFailedCommand,
+  createCommandHandler,
   type Subcommands,
   createToolCommand,
 } from "./composed-command.ts";
@@ -47,7 +46,6 @@ import {
   settingsRequiringCommandOf,
   createNamedSettingsCommand,
 } from "./version-chosen-command.ts";
-import { createWrittenRepoPaths, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 const NODE_PORTS: NodePorts = {
   path: createDefaultPathPort({}),
@@ -65,50 +63,54 @@ const NODE_PORTS: NodePorts = {
 };
 
 const TOOL_PATHS = {
-  settingsFile: SETTINGS_FILE_NAME,
-  recordsFolder: RECORDS_FOLDER,
-  versionOneSettingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
-  exceptionsFile: VERSION_ONE_EXCEPTIONS_FILE_NAME,
-  exceptionsFolder: VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-} as const;
-
-const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
-  const paths = createWrittenRepoPaths(TOOL_PATHS);
-  if (paths.outcome === "failed") return paths;
-  return { outcome: "ok", value: createToolPorts({ ...NODE_PORTS, ...paths.value }) };
+  settingsFile: repoPathSchema.parse(SETTINGS_FILE_NAME),
+  recordsFolder: repoPathSchema.parse(RECORDS_FOLDER),
+  versionOneSettingsFile: repoPathSchema.parse(VERSION_ONE_SETTINGS_FILE_NAME),
+  exceptionsFile: repoPathSchema.parse(VERSION_ONE_EXCEPTIONS_FILE_NAME),
+  exceptionsFolder: repoPathSchema.parse(VERSION_ONE_EXCEPTIONS_FOLDER_NAME),
 };
 
-export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();
+export const INSTALLED_PORTS: ToolPorts = createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS });
 
 export const createToolSubcommands = (ports: ToolPorts): Subcommands => ({
-  check: createNamedSettingsCommand({ ports, run: commandOf({ tool: CHECK_COMMAND, ports }) }),
+  check: createNamedSettingsCommand({
+    ports,
+    run: createCommandHandler({ tool: CHECK_COMMAND, ports }),
+  }),
   project: createNamedSettingsCommand({
     ports,
-    run: commandOf({ tool: VERSION_TWO_PROJECT, ports }),
+    run: createCommandHandler({ tool: VERSION_TWO_PROJECT, ports }),
   }),
   "record-debt": createNamedSettingsCommand({
     ports,
-    run: commandOf({ tool: VERSION_TWO_RECORD_DEBT, ports }),
+    run: createCommandHandler({ tool: VERSION_TWO_RECORD_DEBT, ports }),
   }),
   "prune-debt": createNamedSettingsCommand({
     ports,
-    run: commandOf({ tool: VERSION_TWO_PRUNE_DEBT, ports }),
+    run: createCommandHandler({ tool: VERSION_TWO_PRUNE_DEBT, ports }),
   }),
   authorise: settingsRequiringCommandOf({
     ports,
-    versionOne: commandOf({ tool: VERSION_TWO_NEEDED, ports }),
-    versionTwo: commandOf({ tool: AUTHORISE, ports }),
+    versionOne: createCommandHandler({ tool: VERSION_TWO_NEEDED, ports }),
+    versionTwo: createCommandHandler({ tool: AUTHORISE, ports }),
   }),
-  explain: createNamedSettingsCommand({ ports, run: commandOf({ tool: EXPLAIN, ports }) }),
+  explain: createNamedSettingsCommand({
+    ports,
+    run: createCommandHandler({ tool: EXPLAIN, ports }),
+  }),
   "split-records": settingsRequiringCommandOf({
     ports,
-    versionOne: commandOf({ tool: SPLIT_RECORDS, ports }),
-    versionTwo: createNotReadyCommand({ command: "split-records" }),
+    versionOne: createCommandHandler({ tool: SPLIT_RECORDS, ports }),
+    versionTwo: createNotReadyCommand({
+      command: "split-records",
+      settingsFile: ports.settingsFile,
+      ports,
+    }),
   }),
   upgrade: settingsRequiringCommandOf({
     ports,
-    versionOne: commandOf({ tool: UPGRADE, ports }),
-    versionTwo: commandOf({ tool: VERSION_TWO_UPGRADE, ports }),
+    versionOne: createCommandHandler({ tool: UPGRADE, ports }),
+    versionTwo: createCommandHandler({ tool: VERSION_TWO_UPGRADE, ports }),
   }),
 });
 
@@ -119,7 +121,4 @@ export const createInstalledToolCommand = (ports: ToolPorts): ToolEntry =>
     remedyInvocation: "installed-hone",
   });
 
-export const runToolCommand: ToolEntry =
-  INSTALLED_PORTS.outcome === "ok"
-    ? createInstalledToolCommand(INSTALLED_PORTS.value)
-    : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });
+export const runToolCommand: ToolEntry = createInstalledToolCommand(INSTALLED_PORTS);

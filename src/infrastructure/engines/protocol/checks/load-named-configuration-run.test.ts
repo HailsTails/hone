@@ -184,7 +184,12 @@ describe("createNamedConfigurationRunLoader", () => {
         namedChecksRunner: { fileScope: "typescript", projectedKinds: [] },
         namedConfigurationRun: vi.fn().mockResolvedValue({
           outcome: "failed",
-          error: [{ kind: "team-config-unloadable", detail: "broken" }],
+          error: [
+            {
+              kind: "team-config-unloadable",
+              detail: { kind: "parser-text", parser: "eslint", text: "broken" },
+            },
+          ],
         }),
       },
     });
@@ -201,9 +206,14 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(measured).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "oxlint",
-        failures: [{ kind: "team-config-unloadable", detail: "broken" }],
+        kind: "engine-failed",
+        engine: "oxlint",
+        failures: [
+          {
+            kind: "team-config-unloadable",
+            detail: { kind: "parser-text", parser: "eslint", text: "broken" },
+          },
+        ],
       },
     });
   });
@@ -245,13 +255,22 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(measured).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "runner-invalid-output",
-            detail:
-              "✖ Invalid input: expected object, received undefined\n  → at value.report\n✖ Invalid input: expected array, received undefined\n  → at value.unappliedSlices",
+            detail: {
+              kind: "output-refused",
+              fields: [
+                { kind: "field-refused", path: ["value", "report"], refusal: { kind: "missing" } },
+                {
+                  kind: "field-refused",
+                  path: ["value", "unappliedSlices"],
+                  refusal: { kind: "missing" },
+                },
+              ],
+            },
           },
         ],
       },
@@ -275,10 +294,18 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "eslint",
-        detail:
-          "✖ Invalid input: expected function, received undefined\n  → at namedConfigurationRun",
+        kind: "engine-invalid",
+        engine: "eslint",
+        fault: {
+          kind: "module-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["namedConfigurationRun"],
+              refusal: { kind: "missing" },
+            },
+          ],
+        },
       },
     });
   });
@@ -320,12 +347,12 @@ describe("createNamedConfigurationRunLoader", () => {
     expect(measured).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: "the runner call threw or rejected: gone",
+            detail: { kind: "call-threw", detail: "gone" },
           },
         ],
       },
@@ -352,7 +379,15 @@ describe("createNamedConfigurationRunLoader", () => {
 
     expect(loaded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "oxlint", detail: "no such file" },
+      error: {
+        kind: "engine-invalid",
+        engine: "oxlint",
+        fault: {
+          kind: "module-unloadable",
+          path: "/install/src/infrastructure/engines/eslint/runner/runner.ts",
+          detail: "no such file",
+        },
+      },
     });
   });
 });

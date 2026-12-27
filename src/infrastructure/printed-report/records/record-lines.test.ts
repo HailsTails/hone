@@ -26,7 +26,7 @@ import {
   recordPlaceText,
   recordReferenceText,
   recordSubjectText,
-  refusedLines,
+  mapRefusedToLines,
 } from "./record-lines.ts";
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
@@ -688,18 +688,24 @@ describe("what an authorised location is bound to", () => {
   });
 });
 
-describe("refusedLines", () => {
+describe("mapRefusedToLines", () => {
   it.each<{ readonly name: string; readonly refusal: RecordRefusal; readonly line: string }>([
     {
-      name: "a form refusal, by each issue's path and message",
+      name: "a form refusal, by each field refused and each fault in the why chain",
       refusal: {
         kind: "form-refused",
-        issues: [
-          { path: ["file"], message: "Invalid input: expected string, received number" },
-          { path: [], message: 'Unrecognized key: "kind"' },
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["held"],
+            refusal: { kind: "number-too-small", minimum: 7 },
+          },
+          { kind: "root-evidence-missing" },
         ],
       },
-      line: 'hone-records/authorised-locations/claimed-type.json records[2] form-refused file: Invalid input: expected string, received number; record: Unrecognized key: "kind"',
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] form-refused held\b.*\b7\b.*; whyChain\.rootEvidence\b/u,
+      ),
     },
     {
       name: "an unknown symptom",
@@ -775,7 +781,7 @@ describe("refusedLines", () => {
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
-    const lines = refusedLines({
+    const lines = mapRefusedToLines({
       refused: { place: { file: authorisedFile.value, index: 2 }, refusals: [refusal] },
     });
 
@@ -788,7 +794,7 @@ describe("refusedLines", () => {
     const belongsIn = createRepoPath("hone-records/authorised-locations/date-used-directly.json");
     assert(belongsIn.outcome === "ok");
 
-    const lines = refusedLines({
+    const lines = mapRefusedToLines({
       refused: {
         place: { file: authorisedFile.value, index: 2 },
         refusals: [{ kind: "misplaced", belongsIn: belongsIn.value }],
@@ -806,7 +812,7 @@ describe("refusedLines", () => {
     const folder = createRepoPath("hone-records/authorised-locations");
     assert(folder.outcome === "ok");
 
-    const lines = refusedLines({
+    const lines = mapRefusedToLines({
       refused: {
         place: { file: authorisedFile.value, index: 2 },
         refusals: [{ kind: "not-a-records-name", folder: folder.value, name: "../x" }],
@@ -824,7 +830,7 @@ describe("refusedLines", () => {
     const movedTo = createRepoPath("src/cart/cart.ts");
     assert(movedTo.outcome === "ok");
 
-    const lines = refusedLines({
+    const lines = mapRefusedToLines({
       refused: {
         place: { file: authorisedFile.value, index: 2 },
         refusals: [{ kind: "held-at-moved-path", movedTo: movedTo.value }],
@@ -842,7 +848,7 @@ describe("refusedLines", () => {
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
-    const lines = refusedLines({
+    const lines = mapRefusedToLines({
       refused: {
         place: { file: authorisedFile.value, index: 2 },
         refusals: [{ kind: "duplicate", of: { file: authorisedFile.value, index: 0 } }],
@@ -860,7 +866,7 @@ describe("refusedLines", () => {
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
-    const lines = refusedLines({
+    const lines = mapRefusedToLines({
       refused: {
         place: { file: authorisedFile.value, index: 2 },
         refusals: [
@@ -880,7 +886,7 @@ describe("refusedLines", () => {
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
     assert(authorisedFile.outcome === "ok");
 
-    const lines = refusedLines({
+    const lines = mapRefusedToLines({
       refused: {
         place: { file: authorisedFile.value, index: 2 },
         refusals: [{ kind: "unknown-symptom", symptom: "claimed\ntype" }],

@@ -1,4 +1,4 @@
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
@@ -17,11 +17,11 @@ export type RuleSetFiles = {
     readonly ruleSetRoot: AbsolutePath;
     readonly installRoot: AbsolutePath;
     readonly discipline: DisciplineId;
-  }) => Result<Held<DisciplineFile>, VersionTwoLoadFailure>;
+  }) => Result<Held<DisciplineFile>, CatalogueReadFailure>;
   readonly pieceFile: (request: {
     readonly ruleSetRoot: AbsolutePath;
     readonly installRoot: AbsolutePath;
     readonly mechanism: EngineId;
     readonly discipline: DisciplineFile;
-  }) => Result<LocatedPieceFile, VersionTwoLoadFailure>;
+  }) => Result<LocatedPieceFile, CatalogueReadFailure>;
 };

@@ -17,12 +17,18 @@ import { remedySchema } from "./runner-result-schema.ts";
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
 describe("createRunnerInvalid", () => {
-  it("gives the detail as an invalid runner of the mechanism", () => {
-    const invalid = createRunnerInvalid({ mechanism: "oxlint", detail: "no runner" });
+  it("gives the fault as an invalid runner of the mechanism", () => {
+    const fault = {
+      kind: "module-unloadable",
+      path: "/install/runner.js",
+      detail: "no runner",
+    } as const;
+
+    const invalid = createRunnerInvalid({ mechanism: "oxlint", fault });
 
     expect(invalid).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "oxlint", detail: "no runner" },
+      error: { kind: "engine-invalid", engine: "oxlint", fault },
     });
   });
 });
@@ -31,15 +37,25 @@ describe("createRunnerFailed", () => {
   it("gives the failure as a failed runner of the mechanism", () => {
     const failed = createRunnerFailed({
       mechanism: "oxlint",
-      failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
+      failures: [
+        {
+          kind: "team-config-unloadable",
+          detail: { kind: "parser-text", parser: "eslint", text: "crashed" },
+        },
+      ],
     });
 
     expect(failed).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "oxlint",
-        failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
+        kind: "engine-failed",
+        engine: "oxlint",
+        failures: [
+          {
+            kind: "team-config-unloadable",
+            detail: { kind: "parser-text", parser: "eslint", text: "crashed" },
+          },
+        ],
       },
     });
   });
@@ -88,7 +104,11 @@ describe("loadRunnerModule", () => {
 
     expect(loaded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "oxlint", detail: "no such file" },
+      error: {
+        kind: "engine-invalid",
+        engine: "oxlint",
+        fault: { kind: "module-unloadable", path: "/install/runner.js", detail: "no such file" },
+      },
     });
   });
 
@@ -108,7 +128,7 @@ describe("loadRunnerModule", () => {
     };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "eslint", failures: [unavailable] },
+      error: { kind: "engine-failed", engine: "eslint", failures: [unavailable] },
     });
 
     const loaded = await loadRunnerModule({
@@ -126,8 +146,8 @@ describe("loadRunnerModule", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
+        kind: "engine-failed",
+        engine: "eslint",
         failures: [unavailable],
       },
     });
@@ -155,9 +175,18 @@ describe("loadRunnerModule", () => {
     expect(loaded).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-invalid",
-        mechanism: "oxlint",
-        detail: "✖ Invalid input: expected string, received number\n  → at form",
+        kind: "engine-invalid",
+        engine: "oxlint",
+        fault: {
+          kind: "module-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["form"],
+              refusal: { kind: "wrong-type", type: "string" },
+            },
+          ],
+        },
       },
     });
   });
@@ -182,7 +211,12 @@ describe("runRunnerCall", () => {
   it("gives the runner's own failure as a failed runner of the mechanism", async () => {
     const call = vi.fn().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "team-config-unloadable", detail: "crashed" }],
+      error: [
+        {
+          kind: "team-config-unloadable",
+          detail: { kind: "parser-text", parser: "eslint", text: "crashed" },
+        },
+      ],
     });
 
     const called = await runRunnerCall({
@@ -194,9 +228,14 @@ describe("runRunnerCall", () => {
     expect(called).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "oxlint",
-        failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
+        kind: "engine-failed",
+        engine: "oxlint",
+        failures: [
+          {
+            kind: "team-config-unloadable",
+            detail: { kind: "parser-text", parser: "eslint", text: "crashed" },
+          },
+        ],
       },
     });
   });
@@ -213,9 +252,23 @@ describe("runRunnerCall", () => {
     expect(called).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "oxlint",
-        failures: [{ kind: "runner-invalid-output", detail: "✖ Invalid input" }],
+        kind: "engine-failed",
+        engine: "oxlint",
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: {
+              kind: "output-refused",
+              fields: [
+                {
+                  kind: "field-refused",
+                  path: ["value"],
+                  refusal: { kind: "wrong-type", type: "array" },
+                },
+              ],
+            },
+          },
+        ],
       },
     });
   });
@@ -232,12 +285,12 @@ describe("runRunnerCall", () => {
     expect(called).toStrictEqual({
       outcome: "failed",
       error: {
-        kind: "runner-failed",
-        mechanism: "oxlint",
+        kind: "engine-failed",
+        engine: "oxlint",
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: "the runner call threw or rejected: gone",
+            detail: { kind: "call-threw", detail: "gone" },
           },
         ],
       },

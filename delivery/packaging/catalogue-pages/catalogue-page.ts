@@ -2,12 +2,13 @@ import type { PathPort } from "../../../src/application/ports/host/path-port.ts"
 import { gatheredOutcomes, listedOutcome } from "../../../src/domain/gathered-outcomes.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+import type { CatalogueListing, CataloguePageFailure } from "./catalogue-page-failure.ts";
 
 export type CataloguePage = { readonly path: string; readonly text: string };
 
 export type ItemProse = ReadonlyMap<string, string>;
 
-export type Rendered<Value> = Result<Value, string>;
+export type Rendered<Value> = Result<Value, CataloguePageFailure>;
 
 export type PageSource = {
   readonly file: CatalogueFile;
@@ -106,14 +107,17 @@ export const everyRendered = <Entry, Value>(request: {
     outcomes: request.entries.map((entry) => listedOutcome({ outcome: request.render(entry) })),
   });
 
-export const namedEntryOf = <Entry extends { readonly name: string }>(request: {
+export const readNamedEntry = <Entry extends { readonly name: string }>(request: {
   readonly entries: readonly Entry[];
   readonly name: string;
-  readonly listing: string;
+  readonly listing: CatalogueListing;
 }): Rendered<Entry> => {
   const entry = request.entries.find((each) => each.name === request.name);
   return entry === undefined
-    ? { outcome: "failed", error: `the ${request.listing} hold no ${request.name}` }
+    ? {
+        outcome: "failed",
+        error: { kind: "entry-missing", listing: request.listing, name: request.name },
+      }
     : { outcome: "ok", value: entry };
 };
 
@@ -123,9 +127,9 @@ const pointedEntryOf = (request: {
 }): Rendered<{ readonly title: string; readonly principle: string }> => {
   const { point, file } = request;
   if ("rule" in point) {
-    return namedEntryOf({ entries: file.rules, name: point.rule, listing: "rules" });
+    return readNamedEntry({ entries: file.rules, name: point.rule, listing: "rules" });
   }
-  const principle = namedEntryOf({
+  const principle = readNamedEntry({
     entries: file.principles,
     name: point.principle,
     listing: "principles",

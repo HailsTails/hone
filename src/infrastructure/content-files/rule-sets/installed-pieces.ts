@@ -1,15 +1,15 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import {
   mapCheckNamesToAddressText,
   type CheckAddressText,
   type CheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
@@ -55,7 +55,7 @@ const installedPieceOf = (
   const piece = readNamedPiece(location);
   if (piece.outcome === "failed") {
     const { error } = piece;
-    return error.kind === "piece-missing"
+    return error.kind === "check-missing"
       ? { outcome: "ok", value: undefined }
       : { outcome: "failed", error };
   }
@@ -134,8 +134,9 @@ const refuseUnpointedForm = (
           kind: "file-malformed",
           path: request.declarationPath,
           detail: {
-            kind: "unconverted",
-            text: `form ${request.form} names unregistered check ${mapCheckNamesToAddressText(request.check)}`,
+            kind: "form-check-unregistered",
+            form: request.form,
+            check: mapCheckNamesToAddressText(request.check),
           },
         },
       };
@@ -176,7 +177,7 @@ export const readPieceSights = (
           error: {
             kind: "rule-set-invalid",
             path: installedNamesPathOf(request),
-            detail: `no piece declares the forms of ${clauseAddressText({ address: clause })}`,
+            fault: { kind: "clause-without-forms", clause },
           },
         };
       }

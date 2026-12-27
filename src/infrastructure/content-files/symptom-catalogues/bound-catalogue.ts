@@ -2,22 +2,19 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../../../application/ports/symptom-catalogue-repository.ts";
+import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
 import {
   type CatalogueHolding,
   mapContentToCatalogue,
   type RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
-import { type ChecksUnrun, createChecks } from "../../../domain/rule-set/engine-bindings.ts";
+import { createChecks } from "../../../domain/rule-set/engine-bindings.ts";
 import { createEngineBindingsRepository } from "../../engines/piece-engines.ts";
 import { createSymptomCatalogueRepository } from "./read-symptom-catalogue.ts";
-
-const mapChecksUnrunToText = (request: { readonly unrun: ChecksUnrun }): string =>
-  `no piece runs the clause of ${request.unrun.checks.join(", ")}`;
 
 type BoundCatalogueSource = {
   readonly fileText: FileTextPort;
@@ -48,7 +45,7 @@ export const readBoundCatalogue = (
         error: {
           kind: "file-malformed",
           path: source.path.join({ segments: [source.ruleSetRoot, ...SYMPTOM_CATALOGUE_SEGMENTS] }),
-          detail: { kind: "unconverted", text: mapChecksUnrunToText({ unrun: bound.error }) },
+          detail: bound.error,
         },
       }
     : {

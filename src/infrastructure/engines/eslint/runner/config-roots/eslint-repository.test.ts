@@ -138,7 +138,11 @@ describe("createEslintRepository, package scripts", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "packages/a/package.json: Unexpected end of JSON input",
+        detail: {
+          kind: "package-manifest-unparseable",
+          file: "packages/a/package.json",
+          detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
+        },
       },
     });
   });
@@ -412,7 +416,14 @@ describe("createEslintRepository, projection files", () => {
 
     expect(removal).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "EPERM" },
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "projection-unremoved",
+          file: "packages/a/disciplines.eslint.mjs",
+          detail: "EPERM",
+        },
+      },
     });
   });
 
@@ -570,7 +581,7 @@ describe("createEslintRepository, the config lookup", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail: expect.stringContaining("nearest-to-file in disciplines.json"),
+        detail: { kind: "root-config-missing", settingsFile: "disciplines.json" },
       },
     });
   });

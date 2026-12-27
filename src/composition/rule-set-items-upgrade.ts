@@ -2,11 +2,11 @@ import type { RepositoryLocated } from "../application/ports/command/repository-
 import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import type { VersionTwoLoadFailure } from "../domain/report/load-failure.ts";
+import type { UpgradeReadFailure } from "../domain/records/upgrade/upgrade-read-failure.ts";
 import type { Result } from "../domain/result.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { DeclaredRuleSet } from "../domain/settings/settings-file.ts";
-import { ruleSetRootOf } from "../infrastructure/hone-config-file/rule-set-root.ts";
+import { mapRuleSetToRoot } from "../infrastructure/hone-config-file/rule-set-root.ts";
 import {
   type MovedFile,
   readItemMoves,
@@ -18,12 +18,12 @@ type RuleSetItemsPorts = {
   readonly path: PathPort;
 };
 
-type Moved = Result<readonly MovedFile[], VersionTwoLoadFailure>;
+type Moved = Result<readonly MovedFile[], UpgradeReadFailure>;
 
 const writeMovedFile = (request: {
   readonly ports: Pick<RuleSetItemsPorts, "directory" | "fileText">;
   readonly file: MovedFile;
-}): Result<MovedFile, VersionTwoLoadFailure> => {
+}): Result<MovedFile, UpgradeReadFailure> => {
   const { file, ports } = request;
   const made = ports.directory.create({ path: file.folder });
   const written =
@@ -49,7 +49,7 @@ export const runRuleSetItemsUpgrade = (request: {
   const moves = everyOk({
     entries: request.ruleSets,
     resolve: (ruleSet): Moved => {
-      const root = ruleSetRootOf({
+      const root = mapRuleSetToRoot({
         ruleSet: { name: ruleSet.name },
         ruleSets: request.ruleSets,
         repoRoot: located.repoRoot,

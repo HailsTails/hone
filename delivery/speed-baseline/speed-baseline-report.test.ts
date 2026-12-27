@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { REPO_OPTION } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import type { SpeedBaselineOutcome } from "./speed-baseline-outcome.ts";
 import { mapSpeedBaselineOutcomeToReport } from "./speed-baseline-report.ts";
 
@@ -133,28 +134,43 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("names the head's sample settings Hone refuses, and exits 3", () => {
-    const outcome: SpeedBaselineOutcome = {
-      kind: "unprepared",
-      refusal: {
-        side: "head",
-        failure: {
-          kind: "sample-settings-refused",
-          path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
-          fault: { kind: "reserved-rule-set-name", name: "hone" },
+  it.each([
+    {
+      name: "a reserved name",
+      fault: { kind: "reserved-rule-set-name", name: "hone" },
+      line: /oxlint-sample-settings\.json[\s\S]*reserved rule set hone/,
+    },
+    {
+      name: "a refused setting",
+      fault: { kind: "malformed", faults: [{ kind: "layer-named-twice", layer: "billing-core" }] },
+      line: /oxlint-sample-settings\.json[\s\S]*billing-core/,
+    },
+    {
+      name: "text that is not JSON",
+      fault: { kind: "parser-text", parser: "json", text: "stray comma at 41" },
+      line: /oxlint-sample-settings\.json[\s\S]*stray comma at 41/,
+    },
+  ] as const)(
+    "names the head's sample settings refused for $name, and exits 3",
+    ({ fault, line }) => {
+      const outcome: SpeedBaselineOutcome = {
+        kind: "unprepared",
+        refusal: {
+          side: "head",
+          failure: {
+            kind: "sample-settings-refused",
+            path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
+            fault,
+          },
         },
-      },
-      leftovers: [],
-    };
+        leftovers: [],
+      };
 
-    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+      const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
-    expect(report).toEqual({
-      out: "",
-      error: expect.stringMatching(/oxlint-sample-settings\.json[\s\S]*reserved rule set hone/),
-      exitCode: 3,
-    });
-  });
+      expect(report).toEqual({ out: "", error: expect.stringMatching(line), exitCode: 3 });
+    },
+  );
 
   it("reports an index directory allocation failure without a leftover", () => {
     const outcome: SpeedBaselineOutcome = {
@@ -200,7 +216,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error: expect.stringMatching(/hook refused[\s\S]*\/work\/hone\/baseline/),
+      error: expect.stringMatching(/\b1\b[^\n]*\bhook refused\b[\s\S]*\/work\/hone\/baseline\b/u),
       exitCode: 3,
     });
   });
@@ -228,22 +244,60 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("prints the usage and exits 2 when the command line is refused", () => {
-    const outcome: SpeedBaselineOutcome = {
-      kind: "usage-refused",
-      refusal: {
-        kind: "usage-refused",
-        detail: "Unknown option '--pairs'",
-        usage: "usage: speed-baseline --repo <dir>\n",
+  it.each([
+    {
+      case: "options the parser refused",
+      problem: { kind: "options-unparsed", parserText: "Unknown option '--pairs'" },
+      words: /^Unknown option '--pairs'\nusage: speed-baseline --repo <dir>\n$/u,
+    },
+    {
+      case: "a joined option",
+      problem: {
+        kind: "option-joined",
+        option: REPO_OPTION,
+        given: "--repo=/work/large-repo",
       },
+      words:
+        /\B--repo\b[^\n]*"--repo=\/work\/large-repo"[^\n]*\nusage: speed-baseline --repo <dir>\n$/u,
+    },
+    {
+      case: "a target that resolves to no absolute path",
+      problem: { kind: "repo-unresolvable", given: "large-repo" },
+      words: /\blarge-repo\b[^\n]*\nusage: speed-baseline --repo <dir>\n$/u,
+    },
+  ] as const)(
+    "prints the usage and exits 2 when the command line is refused for $case",
+    ({ problem, words }) => {
+      const outcome: SpeedBaselineOutcome = {
+        kind: "usage-refused",
+        refusal: { kind: "usage-refused", problem, usage: "usage: speed-baseline --repo <dir>\n" },
+      };
+
+      const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+      expect(report).toEqual({ out: "", error: expect.stringMatching(words), exitCode: 2 });
+    },
+  );
+
+  it("names the variable that named no pnpm when Hone's dependencies could not be installed", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "head",
+        failure: {
+          kind: "hone-dependencies-uninstalled",
+          command: { kind: "pnpm-unnamed", variable: "npm_execpath" },
+        },
+      },
+      leftovers: [],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
     expect(report).toEqual({
       out: "",
-      error: "Unknown option '--pairs'\nusage: speed-baseline --repo <dir>\n",
-      exitCode: 2,
+      error: expect.stringMatching(/\bhead\b[^\n]*\bnpm_execpath\b[^\n]*\n$/u),
+      exitCode: 3,
     });
   });
 
@@ -291,6 +345,33 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
       out: "",
       error:
         "speed-baseline: the head was not set up: Hone resolved to /work/large-repo/node_modules/@hailstails/hone/package.json from the sample, but to /work/hone-speed-head/node_modules/@hailstails/hone/package.json from the side's install /work/hone-speed-head\n",
+      exitCode: 3,
+    });
+  });
+
+  it("prints Node's words when a sample's Hone cannot be resolved, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "baseline",
+        failure: {
+          kind: "package-manifest-unresolved",
+          detail: {
+            kind: "parser-text",
+            parser: "node",
+            text: "Cannot find package '@hailstails/hone'",
+          },
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error:
+        "speed-baseline: the baseline was not set up: Hone could not be resolved from the sample: Cannot find package '@hailstails/hone'\n",
       exitCode: 3,
     });
   });

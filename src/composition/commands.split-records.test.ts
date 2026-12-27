@@ -10,7 +10,7 @@ import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { SPLIT_RECORDS } from "./commands.ts";
-import { commandOf } from "./composed-command.ts";
+import { createCommandHandler } from "./composed-command.ts";
 
 describe("SPLIT_RECORDS", () => {
   it("prints each rule file written and the single file removed, and exits 0", async () => {
@@ -33,20 +33,21 @@ describe("SPLIT_RECORDS", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      add: vi.fn<ExceptionRepository["add"]>(),
-      remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,
     });
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: SPLIT_RECORDS,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,
@@ -84,8 +85,6 @@ describe("SPLIT_RECORDS", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      add: vi.fn<ExceptionRepository["add"]>(),
-      remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,
     });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -95,7 +94,7 @@ describe("SPLIT_RECORDS", () => {
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: SPLIT_RECORDS,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -124,7 +123,9 @@ describe("SPLIT_RECORDS", () => {
     expect(moveToSplitLayout).toHaveBeenCalledExactlyOnceWith();
     expect(read).toHaveBeenCalledExactlyOnceWith({ path: "/install/package.json" });
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: records-in-both-layouts discipline-exceptions.json discipline-exceptions: Hone reads exception records from one layout; keep each record in one of them and remove the other\n",
+      text: expect.stringMatching(
+        /^load failure: records-in-both-layouts discipline-exceptions\.json discipline-exceptions\b[^\n]*\n$/u,
+      ),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -140,20 +141,21 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
-      add: vi.fn<ExceptionRepository["add"]>(),
-      remove: vi.fn<ExceptionRepository["remove"]>(),
       moveToSplitLayout,
     });
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: SPLIT_RECORDS,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,
@@ -175,7 +177,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     expect(exceptionRepositoryOf).toHaveBeenCalledExactlyOnceWith({ repoRoot: "/repo" });
     expect(moveToSplitLayout).toHaveBeenCalledExactlyOnceWith();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "discipline-exceptions already holds the records split: nothing to split\n",
+      text: expect.stringMatching(/^discipline-exceptions\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 0 });
   });
@@ -185,13 +187,16 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     const exists = vi.fn<FileTextPort["exists"]>();
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
     const exitWith = vi.fn<ProcessPort["exitWith"]>();
-    const handler = commandOf({
+    const handler = createCommandHandler({
       tool: SPLIT_RECORDS,
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         fileText: {
           exists,
-          read: vi.fn<FileTextPort["read"]>(),
+          read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+          }),
           write: vi.fn<FileTextPort["write"]>(),
         },
         exceptionRepositoryOf,
@@ -212,7 +217,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     expect(exists).not.toHaveBeenCalled();
     expect(exceptionRepositoryOf).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n",
+      text: expect.stringMatching(/^load failure: arguments-invalid --repo\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

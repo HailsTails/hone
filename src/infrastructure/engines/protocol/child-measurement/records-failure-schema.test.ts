@@ -6,7 +6,11 @@ describe("recordsFailureSchema", () => {
   it("reads a records folder failure back with the failure it carries", () => {
     const failure = {
       kind: "records-folder",
-      failure: { kind: "git-failed", command: "git ls-tree", detail: "bad object origin/main" },
+      failure: {
+        kind: "records-file-unreadable",
+        file: "hone-records/debt/console-output.json",
+        detail: "EACCES",
+      },
     };
 
     const parsed = recordsFailureSchema.safeParse(failure);
@@ -22,6 +26,7 @@ describe("recordsFailureSchema", () => {
           kind: "unknown-rule-set",
           file: "hone-records/acme/debt/console-output.json",
           ruleSet: "acme",
+          settingsFile: "config/hone.config.json",
         },
       ],
     };
@@ -39,6 +44,6 @@ describe("recordsFailureSchema", () => {
 
     const parsed = recordsFailureSchema.safeParse(failure);
 
-    expect(parsed).toMatchObject({ success: false });
+    expect(parsed.success).toBe(false);
   });
 });

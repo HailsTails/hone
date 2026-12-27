@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { runCheckConformance } from "../application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../application/ports/engine/engine-port.ts";
@@ -28,7 +28,6 @@ import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -92,7 +91,6 @@ describe.each([
             fileText: createDefaultFileTextPort({}),
             path,
           }),
-          mapLoadFailureToDetail,
           enginePort: {
             load: createRunnerLoader({ runnerModuleOf: runnerModuleAt }),
             conform: runBindingConformance,
@@ -123,7 +121,6 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
           projectedKinds: ESLINT_PROJECTED_KINDS,
           runnerOf: (toolchain) => {
             const projectionFiles = createEslintProjectionFiles();
-            assert(projectionFiles.outcome === "ok");
             const platform = {
               fileText: createDefaultFileTextPort({}),
               fileRemoval: createDefaultFileRemovalPort({}),
@@ -141,7 +138,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
             return createRequestChecksRunner({
               platform,
               ports: createChecksRunnerPorts(platform),
-              projectionFiles: projectionFiles.value,
+              projectionFiles,
             });
           },
         }),
@@ -159,7 +156,6 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
           fileText: createDefaultFileTextPort({}),
           path,
         }),
-        mapLoadFailureToDetail,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()

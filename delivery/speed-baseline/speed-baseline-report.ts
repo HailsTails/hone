@@ -1,6 +1,7 @@
 import type { PackageManifestUnresolved } from "../../src/application/ports/host/package-manifest-port.ts";
 import type { ExitCode } from "../../src/application/ports/host/process-port.ts";
-import type { SettingsFileFault } from "../../src/domain/settings/settings-file.ts";
+import { mapArgumentProblemToText } from "../../src/infrastructure/printed-report/argument-problem-text.ts";
+import { mapMalformedDetailToText } from "../../src/infrastructure/printed-report/load-failures/malformed-detail-text.ts";
 import type { BaselineCheckoutFailure, BaselineRemovalFailure } from "./baseline-checkout-port.ts";
 import type { CommandFailure } from "./command-failure.ts";
 import type { DirectoryRemovalFailure } from "./directory-removal-port.ts";
@@ -12,6 +13,7 @@ import type { HonePackageFailure } from "./hone-package-port.ts";
 import type { InstalledCommandFailure } from "./installed-command-port.ts";
 import type { LockfilesFailure } from "./lockfiles-port.ts";
 import type { SampleSettingsFailure } from "./sample-settings-port.ts";
+import type { SpeedBaselineUsageProblem } from "./speed-baseline-arguments-port.ts";
 import type {
   Leftover,
   PreparationFailure,
@@ -47,10 +49,30 @@ const SUPPORTED_LOCKFILE_TEXT = new Intl.ListFormat("en", { type: "disjunction" 
   SUPPORTED_LOCKFILES,
 );
 
-const mapCommandFailureToText = (request: { readonly command: CommandFailure }): string =>
-  request.command.kind === "exited"
-    ? `exited ${request.command.status}: ${request.command.output.trimEnd()}`
-    : `could not start: ${request.command.detail}`;
+const mapCommandFailureToText = (request: { readonly command: CommandFailure }): string => {
+  const { command } = request;
+  switch (command.kind) {
+    case "exited":
+      return `exited ${command.status}: ${command.output.trimEnd()}`;
+    case "unlaunched":
+      return `could not start: ${command.detail}`;
+    case "pnpm-unnamed":
+      return `could not start: ${command.variable} names no pnpm: run this through corepack pnpm run`;
+  }
+};
+
+const mapUsageProblemToText = (request: {
+  readonly problem: SpeedBaselineUsageProblem;
+}): string => {
+  const { problem } = request;
+  switch (problem.kind) {
+    case "option-joined":
+    case "repo-unresolvable":
+      return mapArgumentProblemToText({ problem });
+    case "options-unparsed":
+      return problem.parserText;
+  }
+};
 
 const mapCheckoutFailureToText = (request: {
   readonly failure: BaselineCheckoutFailure | BaselineRemovalFailure;
@@ -149,7 +171,7 @@ const mapSampleFailureToText = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "package-manifest-unresolved":
-      return `Hone could not be resolved from the sample: ${failure.detail}`;
+      return `Hone could not be resolved from the sample: ${failure.detail.text}`;
     case "hone-outside-install":
       return `Hone resolved to ${failure.resolved} from the sample, but to ${failure.installResolved} from the side's install ${failure.install}`;
     case "temporary-folder-unwritten":
@@ -159,11 +181,20 @@ const mapSampleFailureToText = (request: {
   }
 };
 
-const mapSettingsFaultToText = (request: { readonly fault: SettingsFileFault }): string => {
+const mapSettingsFaultToText = (
+  request: Pick<
+    Extract<SampleSettingsFailure, { readonly kind: "sample-settings-refused" }>,
+    "fault"
+  >,
+): string => {
   const { fault } = request;
   switch (fault.kind) {
+    case "parser-text":
+      return fault.text;
     case "malformed":
-      return fault.detail;
+      return mapMalformedDetailToText({
+        detail: { kind: "settings-file", faults: fault.faults },
+      });
     case "reserved-rule-set-name":
       return `it names the reserved rule set ${fault.name}`;
     case "rule-set-name-collision":
@@ -308,7 +339,7 @@ export const mapSpeedBaselineOutcomeToReport = (request: {
     case "usage-refused":
       return {
         out: "",
-        error: `${outcome.refusal.detail}\n${outcome.refusal.usage}`,
+        error: `${mapUsageProblemToText(outcome.refusal)}\n${outcome.refusal.usage}`,
         exitCode: EXIT_CODES.usage,
       };
     case "unprepared":

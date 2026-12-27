@@ -2,7 +2,9 @@ import { z } from "zod";
 
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import { LINE_BREAK } from "../../../domain/line-break.ts";
+import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import type { ExampleTexts, SplitRecipe } from "../../content-files/item-folders/found-item.ts";
 import {
   createFactsText,
@@ -11,7 +13,7 @@ import {
   mapLinesToScan,
   mapTitleToAnchor,
 } from "../../content-files/item-folders/item-text.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { recipeExampleWireSchema } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 
 const recipeFactsSchema = z.looseObject({
@@ -160,16 +162,18 @@ export const mapPageToUnmatched = (request: {
   };
 };
 
-export const mapRecipeToSplit = (recipe: ItemTexts): Result<SplitRecipe, string> => {
-  const document = parsedJson({ text: recipe.facts });
+export const mapRecipeToSplit = (
+  recipe: ItemTexts,
+): Result<SplitRecipe, readonly FieldRefused[]> => {
+  const document = mapTextToJson({ text: recipe.facts });
   if (document.outcome === "failed") {
     return { outcome: "ok", value: { recipe, examples: [] } };
   }
-  const held = recipeFactsSchema.safeParse(document.value);
-  if (!held.success) {
-    return { outcome: "failed", error: z.prettifyError(held.error) };
+  const held = readDocumentFields({ schema: recipeFactsSchema, document: document.value });
+  if (held.outcome === "failed") {
+    return held;
   }
-  const { examples, ...facts } = held.data;
+  const { examples, ...facts } = held.value;
   if (examples === undefined) {
     return { outcome: "ok", value: { recipe, examples: [] } };
   }

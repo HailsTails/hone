@@ -8,6 +8,7 @@ import type { RecordsSourceOf } from "../application/ports/records/records-sourc
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
+import { readDocumentFields } from "../infrastructure/content-files/document-fields.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
@@ -947,23 +948,21 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       path,
       selectionFile: selectionFile.value,
     }).read();
-    const whyChainless = statedAuthorisedLocationWireSchema.safeParse({
-      answers: "claimed-type#unlisted-cast-site",
-      file: "src/authorised.ts",
-      case: "gives-a-value-its-type",
-      owes: "declared-not-asserted",
+    const whyChainless = readDocumentFields({
+      schema: statedAuthorisedLocationWireSchema,
+      document: {
+        answers: "claimed-type#unlisted-cast-site",
+        file: "src/authorised.ts",
+        case: "gives-a-value-its-type",
+        owes: "declared-not-asserted",
+      },
     });
 
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.fileExceptionWhyChains).toBe("optional");
-    assert(whyChainless.success === false, "a record without a why-chain is refused");
-    expect(whyChainless.error.issues).toEqual([
-      {
-        expected: "object",
-        code: "invalid_type",
-        path: ["whyChain"],
-        message: "`whyChain` is not a JSON object",
-      },
-    ]);
+    expect(whyChainless).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["whyChain"], refusal: { kind: "missing" } }],
+    });
   });
 });

@@ -11,7 +11,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import { configLookupDeclaring, teamConfigLookupFor } from "./config-lookup.ts";
+import { configLookupDeclaring, createConfigLookup } from "./config-lookup.ts";
 
 const REPO = "/repo";
 
@@ -67,14 +67,14 @@ const runLookup = (request: {
     repoRoot: request.repoRoot,
     trackedPaths: [request.packageManifest],
   };
-  return teamConfigLookupFor({
+  return createConfigLookup({
     ...lookupRequest,
     settingsFile: "hone.config.json",
     lookup: configLookupDeclaring({ ...lookupRequest, declared: request.declared }),
   });
 };
 
-describe("teamConfigLookupFor", () => {
+describe("createConfigLookup", () => {
   it("names the settings file it was given when the repository root has no config for a root-only lookup", () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
@@ -97,8 +97,7 @@ describe("teamConfigLookupFor", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail:
-          "the repository root has no eslint.config.* for a root-only config lookup; add one there, or set eslintConfigLookup to nearest-to-file in hone.config.json if ESLint runs from each package",
+        detail: { kind: "root-config-missing", settingsFile: "hone.config.json" },
       },
     });
   });
@@ -191,9 +190,12 @@ describe("teamConfigLookupFor", () => {
       repoRoot: repoRoot.value,
     });
 
-    expect(lookup).toMatchObject({
+    expect(lookup).toEqual({
       outcome: "failed",
-      error: { kind: "team-config-unloadable" },
+      error: {
+        kind: "team-config-unloadable",
+        detail: { kind: "root-config-missing", settingsFile: "hone.config.json" },
+      },
     });
   });
 

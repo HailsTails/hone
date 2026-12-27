@@ -139,7 +139,10 @@ describe("createPlannedProjection", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const command = EMPTY_REPOSITORY_COMMAND;
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const plan = createPlannedProjection({
+      settingsFile: settingsFile.value,
       command,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
@@ -159,7 +162,7 @@ describe("createPlannedProjection", () => {
       error: {
         kind: "projection-failed",
         failure: {
-          context: "shared",
+          context: "catalogue",
           failure: {
             kind: "catalogue-not-read",
             path: "/install/rules",
@@ -177,7 +180,10 @@ describe("createPlannedProjection", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const load = vi.fn();
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const plan = createPlannedProjection({
+      settingsFile: settingsFile.value,
       command: EMPTY_REPOSITORY_COMMAND,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
@@ -219,7 +225,7 @@ describe("createPlannedProjection", () => {
       error: {
         kind: "projection-failed",
         failure: {
-          context: "shared",
+          context: "catalogue",
           failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
         },
       },
@@ -227,10 +233,14 @@ describe("createPlannedProjection", () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it("sets a file in a declared fixture folder aside, so a config root holding only fixture files holds no checked file", async () => {
+  it("sets a file in a declared fixture folder aside, so a config root holding only fixture files holds no checked file, naming the settings file it is handed", async () => {
     const located = { repoRoot: "/repo", installRoot: "/install" };
     assert(areAbsolutePaths(located));
-    const paths = { testdataFolder: "src/testdata", orderFixture: "src/testdata/order.ts" };
+    const paths = {
+      testdataFolder: "src/testdata",
+      orderFixture: "src/testdata/order.ts",
+      settingsFile: "config/hone.config.json",
+    };
     assert(areRepoPaths(paths));
     const settings: VersionTwoSettingsFile = {
       ...SETTINGS,
@@ -241,6 +251,7 @@ describe("createPlannedProjection", () => {
       },
     };
     const plan = createPlannedProjection({
+      settingsFile: paths.settingsFile,
       command: {
         ...EMPTY_REPOSITORY_COMMAND,
         fileText: { ...EMPTY_REPOSITORY_COMMAND.fileText, exists: () => "present" },
@@ -281,8 +292,12 @@ describe("createPlannedProjection", () => {
       error: {
         kind: "projection-failed",
         failure: {
-          context: "shared",
-          failure: { kind: "config-root-untracked", root: paths.testdataFolder },
+          context: "repository",
+          failure: {
+            kind: "config-root-untracked",
+            root: paths.testdataFolder,
+            settingsFile: paths.settingsFile,
+          },
         },
       },
     });
@@ -313,7 +328,10 @@ describe("createPlannedProjection", () => {
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()
       .mockReturnValue({ outcome: "failed", error: [] });
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const plan = createPlannedProjection({
+      settingsFile: settingsFile.value,
       command: EMPTY_REPOSITORY_COMMAND,
       repoRoot: root.value,
       installRoot: root.value,

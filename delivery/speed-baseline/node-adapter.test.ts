@@ -78,6 +78,39 @@ describe("createHoneCheckPort run", () => {
     });
   });
 
+  it("carries what the check wrote when its run ends past the time limit", () => {
+    const honeEntry = createAbsoluteRoot("/work/hone.js");
+    assert(honeEntry.outcome === "ok");
+    const copy = createAbsoluteRoot("/work/copy");
+    assert(copy.outcome === "ok");
+    const temporaryFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary");
+    assert(temporaryFolder.outcome === "ok");
+    const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "timed-out", stdout: "", stderr: "walking 812 files\n" },
+    });
+    const checks = createHoneCheckPort({
+      createExecution: vi
+        .fn<
+          (request: { readonly temporaryFolder: AbsolutePath }) => ExecutionPort<"captured", "none">
+        >()
+        .mockReturnValue({ run }),
+      cpuTimeReportUrl: "file:///work/hone/cpu-time-report.ts",
+    });
+
+    const measured = checks.run({
+      command: honeEntry.value,
+      repo: copy.value,
+      baseRevision: "a4af1c897",
+      temporaryFolder: temporaryFolder.value,
+    });
+
+    expect(measured).toEqual({
+      outcome: "failed",
+      error: { kind: "check-unlaunched", detail: expect.stringMatching(/\nwalking 812 files$/u) },
+    });
+  });
+
   it("carries the status and the check's own output when it exits with neither verdict", () => {
     const honeEntry = createAbsoluteRoot("/work/hone.js");
     assert(honeEntry.outcome === "ok");

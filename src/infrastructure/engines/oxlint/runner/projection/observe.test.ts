@@ -151,14 +151,28 @@ describe("observeProjection", () => {
     expect(configured).not.toHaveBeenCalled();
   });
 
-  it("carries the override that comes after the projection, with the scope's config, when the scope is not included", () => {
+  it.each([
+    {
+      name: "the override that comes after the projection, with the scope's config",
+      overriding: { files: ["src/wide.ts"], rules: ["max-params"] },
+      cause: {
+        kind: "oxlint-override-after-projection",
+        config: "packages/app/.oxlintrc.json",
+        rules: ["max-params"],
+        files: ["src/wide.ts"],
+      },
+    },
+    {
+      name: "that nothing extends the projection when no override follows it",
+      overriding: undefined,
+      cause: { kind: "oxlint-projection-not-extended" },
+    },
+  ])("gives $name as why the scope is not included", ({ overriding, cause }) => {
     const path = createDefaultPathPort({});
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce(PROJECTION_READ)
       .mockReturnValueOnce({ outcome: "ok", value: "export const value = 1;" });
-    const override = { files: ["src/wide.ts"], rules: ["max-params"] };
-
     const observation = observeProjection({
       ...REQUEST,
       scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] },
@@ -166,7 +180,7 @@ describe("observeProjection", () => {
       fileText: { read, exists: () => "present" },
       configured: () => ({
         outcome: "ok",
-        value: { state: "not-included", overriding: override },
+        value: { state: "not-included", overriding },
       }),
     });
 
@@ -176,7 +190,7 @@ describe("observeProjection", () => {
         ...NOTHING_FOUND,
         state: "not-included",
         file: PACKAGE_PROJECTION,
-        overriding: { config: "packages/app/.oxlintrc.json", override },
+        cause,
       },
     });
     expect(read.mock.calls).toEqual([
@@ -236,27 +250,41 @@ describe("observeProjection", () => {
     ]);
   });
 
-  it("fails as the tool's failure when Oxlint reports a disable in a file it was not asked to lint", () => {
-    const disable = { fileName: "src/other.ts", line: 1, text: "eslint-disable" };
+  it.each([
+    {
+      reported: "a disable",
+      disables: [{ fileName: "src/other.ts", line: 1, text: "eslint-disable" }],
+      sites: [],
+      detail: { kind: "oxlint-disable-unrequested", files: ["src/other.ts"] },
+    },
+    {
+      reported: "a finding",
+      disables: [],
+      sites: [{ rule: "eslint/max-params", index: 1, line: 1, column: 1, spanText: "{}" }],
+      detail: { kind: "oxlint-finding-unrequested" },
+    },
+  ])(
+    "fails as the tool's failure when Oxlint reports $reported in a file it was not asked to lint",
+    ({ disables, sites, detail }) => {
+      const observation = observeProjection({
+        ...REQUEST,
+        scope: { ...ROOT_SCOPE, files: [VALUE] },
+        rules: [],
+        configured: () => ({
+          outcome: "ok",
+          value: { state: "included", linted: ["src/value.ts"], sites, disables },
+        }),
+      });
 
-    const observation = observeProjection({
-      ...REQUEST,
-      scope: { ...ROOT_SCOPE, files: [VALUE] },
-      rules: [],
-      configured: () => ({
-        outcome: "ok",
-        value: { state: "included", linted: ["src/value.ts"], sites: [], disables: [disable] },
-      }),
-    });
-
-    expect(observation).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: "Oxlint reported a disable in an unrequested file: src/other.ts",
-      },
-    });
-  });
+      expect(observation).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "tool-failed",
+          detail,
+        },
+      });
+    },
+  );
 
   it("hits and measures a test-scoped check only at test files", () => {
     const binding = bindCheck({ ...PARAMETER_COUNT_CHECK, scope: "tests" });
@@ -772,7 +800,10 @@ describe("observeProjection", () => {
   it("passes on the failure of a typed run", () => {
     const failed = {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Oxlint printed half a report" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "oxlint-typed-rules-unmeasured" },
+      },
     } as const;
 
     const observation = observeProjection({
@@ -821,5 +852,45 @@ describe("observeProjection", () => {
         measured: [{ file: VALUE_TEST, check: FLOATING_PROMISE }],
       },
     });
+  });
+
+  it("says which source could not be read, and lints nothing", () => {
+    const configured = vi.fn<typeof runConfiguredOxlint>();
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce(PROJECTION_READ)
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "C:/repo/src/value.ts", detail: "EACCES" },
+      });
+
+    const observation = observeProjection({
+      ...REQUEST,
+      scope: { ...ROOT_SCOPE, files: [VALUE] },
+      rules: [],
+      fileText: { ...REQUEST.fileText, read },
+      configured,
+    });
+
+    expect(observation).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: "src/value.ts", detail: "EACCES" },
+    });
+    expect(configured).not.toHaveBeenCalled();
+  });
+
+  it("runs Oxlint in a package scope's own folder, and at the repository root for the root scope", () => {
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: { state: "not-included", overriding: undefined },
+    });
+    const request = { ...REQUEST, rules: [], configured };
+
+    observeProjection({ ...request, scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] } });
+    observeProjection({ ...request, scope: { ...ROOT_SCOPE, files: [VALUE] } });
+
+    const folders = configured.mock.calls.map(([request]) => request.folder);
+
+    expect(folders).toEqual(["C:/repo/packages/app", "C:/repo"]);
   });
 });

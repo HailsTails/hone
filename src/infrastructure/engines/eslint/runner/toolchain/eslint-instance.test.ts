@@ -12,7 +12,7 @@ import {
   type EslintPort,
   type EslintSurface,
   eslintOptionsOf,
-  governanceConfig,
+  createGovernanceConfig,
   type LintedFile,
   lintedFileOf,
   mapCommentToMessageId,
@@ -160,9 +160,9 @@ describe("mapCommentToMessageId", () => {
   });
 });
 
-describe("governanceConfig", () => {
+describe("createGovernanceConfig", () => {
   it("builds one block for TypeScript files", () => {
-    const config = governanceConfig({
+    const config = createGovernanceConfig({
       plugins: { cd: classAndFunctionPlugin },
       rules: [{ ruleId: "cd/no-class", options: [] }],
       parser: PARSER,
@@ -177,7 +177,7 @@ describe("governanceConfig", () => {
   });
 
   it("sets each selected rule id and the inline-config rule to error, with no options", () => {
-    const rules = governanceConfig({
+    const rules = createGovernanceConfig({
       plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
       rules: [
         { ruleId: "cd/no-class", options: [] },
@@ -194,7 +194,7 @@ describe("governanceConfig", () => {
   });
 
   it("sets a selected rule with options to an error entry followed by those options", () => {
-    const rules = governanceConfig({
+    const rules = createGovernanceConfig({
       plugins: { cd: classAndFunctionPlugin },
       rules: [{ ruleId: "cd/no-class", options: [{ max: 2 }] }],
       parser: PARSER,
@@ -207,7 +207,7 @@ describe("governanceConfig", () => {
   });
 
   it("registers each plugin under its namespace beside the hone-core plugin carrying inline-config", () => {
-    const plugins = governanceConfig({
+    const plugins = createGovernanceConfig({
       plugins: { cd: classAndFunctionPlugin, pd: tmpFilePlugin },
       rules: [
         { ruleId: "cd/no-class", options: [] },
@@ -396,7 +396,7 @@ describe("createQueryInstance", () => {
     expect(ruleState).toEqual({ outcome: "ok", value: { state: "file-ignored" } });
   });
 
-  it("reports a resolved configuration the schema refuses as runner-invalid-output", async () => {
+  it("reports a resolved configuration the schema refuses as runner-invalid-output, naming the file and the field", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
@@ -415,7 +415,20 @@ describe("createQueryInstance", () => {
 
     expect(ruleState).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: "✖ Invalid input" },
+      error: {
+        kind: "runner-invalid-output",
+        detail: {
+          kind: "file-config-refused",
+          file: "src/a.ts",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["rules", "cd/no-class", 0],
+              refusal: { kind: "value-not-allowed", allowed: [0, 1, 2] },
+            },
+          ],
+        },
+      },
     });
   });
 
@@ -442,7 +455,11 @@ describe("createQueryInstance", () => {
       outcome: "failed",
       error: {
         kind: "plugin-conflict",
-        detail: 'Config "team": Key "plugins": Cannot redefine plugin "cd".',
+        detail: {
+          kind: "parser-text",
+          parser: "eslint",
+          text: 'Config "team": Key "plugins": Cannot redefine plugin "cd".',
+        },
       },
     });
   });
@@ -466,7 +483,14 @@ describe("createQueryInstance", () => {
 
     expect(ruleState).toEqual({
       outcome: "failed",
-      error: { kind: "team-config-unloadable", detail: "Unexpected token in eslint.config.js" },
+      error: {
+        kind: "team-config-unloadable",
+        detail: {
+          kind: "parser-text",
+          parser: "eslint",
+          text: "Unexpected token in eslint.config.js",
+        },
+      },
     });
   });
 
@@ -542,7 +566,31 @@ describe("createQueryInstance", () => {
 
     expect(ignoredState).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Invalid Options: unknown option" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "eslint", text: "Invalid Options: unknown option" },
+      },
+    });
+  });
+
+  it("gives the text of something thrown that is not an error", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+
+    const ignoredState = await portWith({
+      createEslint: vi.fn<CreateEslint>().mockThrow("the plugin threw a string"),
+    })
+      .createQueryInstance({ repoRoot: repoRoot.value })
+      .ignoredState({ file: fileA.value });
+
+    expect(ignoredState).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "eslint", text: "the plugin threw a string" },
+      },
     });
   });
 });
@@ -644,7 +692,10 @@ describe("createGovernanceInstance", () => {
 
     expect(linted).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "visitor is not a function" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "eslint", text: "visitor is not a function" },
+      },
     });
   });
 });
@@ -742,7 +793,7 @@ describe("lintSourceCases", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "inline configuration comments could not be read in case class",
+        detail: { kind: "case-inline-config-unreadable", caseName: "class" },
       },
     });
   });
@@ -782,7 +833,13 @@ describe("lintSourceCases", () => {
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail: "case class was not linted as a rule source: Parsing error: '{' expected.",
+        detail: {
+          kind: "case-unlinted",
+          caseName: "class",
+          messages: [
+            { kind: "parser-text", parser: "eslint", text: "Parsing error: '{' expected." },
+          ],
+        },
       },
     });
   });
@@ -911,7 +968,10 @@ describe("ignoredByConfig, whether one named config really ignores a path", () =
 
     await expect(ignoredByConfig).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "team-config-unloadable", detail: "Unexpected token ';'" },
+      error: {
+        kind: "team-config-unloadable",
+        detail: { kind: "parser-text", parser: "eslint", text: "Unexpected token ';'" },
+      },
     });
   });
 });
@@ -986,7 +1046,10 @@ describe("ignoredByPatterns, whether ignore patterns given on a command line ign
 
     await expect(ignoredByPatterns).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Invalid pattern" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "eslint", text: "Invalid pattern" },
+      },
     });
   });
 });

@@ -159,18 +159,22 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
   });
 
   it("is unanswered when the governing config itself fails to load", async () => {
-    const configUnloadable: Result<IgnoredState, RunnerFailure> = {
-      outcome: "failed",
-      error: { kind: "team-config-unloadable", detail: "Unexpected token ';'" },
-    };
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot.value };
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
 
+    const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail: { kind: "parser-text", parser: "eslint", text: "Unexpected token ';'" },
+      },
+    });
+
     const ignores = governingConfigIgnores({
-      eslint: portOver(vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(configUnloadable)),
+      eslint: portOver(ignoredByConfig),
       governing: rootGoverning,
       target: { kind: "file", path: fixtureFile.value },
     });

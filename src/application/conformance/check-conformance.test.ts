@@ -6,7 +6,6 @@ import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
-import type { LoadFailureDetail } from "../ports/report/load-failure-detail.ts";
 import type {
   NamedCheckExamples,
   NamedCheckExamplesRepository,
@@ -30,12 +29,11 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(checkUnderTest).toEqual({
       outcome: "failed",
-      error: { kind: "address-invalid", detail: "../example#sample" },
+      error: { kind: "address-invalid", check: "../example#sample" },
     });
     expect(examples.read).not.toHaveBeenCalled();
   });
@@ -46,12 +44,9 @@ describe("readCheckUnderTest", () => {
     const examples: NamedCheckExamplesRepository = {
       read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "piece-missing", address: "example#absent", mechanism: "walker" },
+        error: { kind: "check-missing", address: "example#absent", engine: "walker" },
       }),
     };
-    const mapLoadFailureToDetail = vi
-      .fn<LoadFailureDetail>()
-      .mockReturnValueOnce("example#absent has no walker piece");
 
     const checkUnderTest = readCheckUnderTest({
       ruleSet: "hone",
@@ -60,12 +55,50 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
-      mapLoadFailureToDetail,
     });
 
     expect(checkUnderTest).toEqual({
       outcome: "failed",
-      error: { kind: "check-missing", detail: "example#absent has no walker piece" },
+      error: {
+        kind: "check-missing",
+        failure: { kind: "check-missing", address: "example#absent", engine: "walker" },
+      },
+    });
+  });
+
+  it("reports examples it could not read as an unloadable rule set", () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const examples: NamedCheckExamplesRepository = {
+      read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
+        outcome: "failed",
+        error: {
+          kind: "file-unreadable",
+          path: "/install/rules/typescript/example.examples.json",
+          detail: "ENOENT",
+        },
+      }),
+    };
+
+    const checkUnderTest = readCheckUnderTest({
+      ruleSet: "hone",
+      check: "example#sample",
+      engine: "walker",
+      installRoot: installRoot.value,
+      path: { resolve: vi.fn() },
+      examples,
+    });
+
+    expect(checkUnderTest).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-unloadable",
+        failure: {
+          kind: "file-unreadable",
+          path: "/install/rules/typescript/example.examples.json",
+          detail: "ENOENT",
+        },
+      },
     });
   });
 
@@ -90,7 +123,6 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     } as const;
 
     const checked = readCheckUnderTest(request);
@@ -181,14 +213,13 @@ describe("readCheckUnderTest on a team's rule set", () => {
       installRoot,
       path: { resolve },
       examples,
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(resolve).toHaveBeenCalledExactlyOnceWith({ path: "tools/acme" });
     expect(examples.read).toHaveBeenCalledExactlyOnceWith({
       installRoot: "/install",
       ruleSetRoot: "/repo/tools/acme",
-      check: "scratch-file#scratch-files",
+      check: { symptom: "scratch-file", check: "scratch-files" },
       engine: "walker",
     });
   });
@@ -209,47 +240,42 @@ describe("readCheckUnderTest on a team's rule set", () => {
         installRoot: installRoot.value,
         path: { resolve: vi.fn() },
         examples,
-        mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
       });
 
       expect(checkUnderTest).toEqual({
         outcome: "failed",
-        error: { kind: "rule-set-invalid", detail: expect.stringContaining(name) },
+        error: { kind: "rule-set-invalid", fault: { kind: "name-refused", name } },
       });
       expect(examples.read).not.toHaveBeenCalled();
     },
   );
 
-  it.each([
-    {
-      root: "../elsewhere",
-      detail: "the root ../elsewhere of rule set acme is not a path inside the repository",
-    },
-    {
-      root: "/abs/acme",
-      detail: "the root /abs/acme of rule set acme is not a path inside the repository",
-    },
-  ])("refuses the root $root outside the repository before resolving it", ({ root, detail }) => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const resolve = vi.fn<PathPort["resolve"]>();
+  it.each([{ root: "../elsewhere" }, { root: "/abs/acme" }])(
+    "refuses the root $root outside the repository before resolving it",
+    ({ root }) => {
+      const installRoot = createAbsoluteRoot("/install");
+      assert(installRoot.outcome === "ok");
+      const resolve = vi.fn<PathPort["resolve"]>();
 
-    const checkUnderTest = readCheckUnderTest({
-      ruleSet: { name: "acme", root },
-      check: "scratch-file#scratch-files",
-      engine: "walker",
-      installRoot: installRoot.value,
-      path: { resolve },
-      examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
-    });
+      const checkUnderTest = readCheckUnderTest({
+        ruleSet: { name: "acme", root },
+        check: "scratch-file#scratch-files",
+        engine: "walker",
+        installRoot: installRoot.value,
+        path: { resolve },
+        examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
+      });
 
-    expect(checkUnderTest).toEqual({
-      outcome: "failed",
-      error: { kind: "rule-set-invalid", detail },
-    });
-    expect(resolve).not.toHaveBeenCalled();
-  });
+      expect(checkUnderTest).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "rule-set-invalid",
+          fault: { kind: "root-outside-repository", name: "acme", root },
+        },
+      });
+      expect(resolve).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses a root that does not resolve", () => {
     const installRoot = createAbsoluteRoot("/install");
@@ -267,15 +293,13 @@ describe("readCheckUnderTest on a team's rule set", () => {
         }),
       },
       examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(checkUnderTest).toEqual({
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
-        detail:
-          "the root tools/acme of rule set acme does not resolve, because the working directory cannot be used",
+        fault: { kind: "root-unresolved", name: "acme", root: "tools/acme" },
       },
     });
   });
@@ -307,7 +331,6 @@ describe("readCheckUnderTest binding", () => {
         },
       }),
     };
-
     const request = {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
@@ -317,7 +340,6 @@ describe("readCheckUnderTest binding", () => {
         resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     } as const;
 
     const checked = readCheckUnderTest(request);
@@ -377,7 +399,6 @@ describe("runCheckConformance", () => {
       path: { join: vi.fn(), resolve: vi.fn() },
       examples,
       enginePort,
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({
@@ -428,7 +449,6 @@ describe("runCheckConformance", () => {
       },
       examples,
       enginePort,
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({
@@ -445,6 +465,120 @@ describe("runCheckConformance", () => {
       },
       cases: [example],
       runner,
+    });
+  });
+});
+
+describe("runCheckConformance's problems", () => {
+  it("hands back the engine's load failure as data", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const conform = vi.fn<NamedConformancePort["conform"]>();
+
+    const conformance = await runCheckConformance({
+      ruleSet: "hone",
+      check: "scratch-file#scratch-files",
+      engine: "eslint",
+      installRoot: installRoot.value,
+      moduleExtension: ".ts",
+      modules: { load: vi.fn() },
+      path: { join: vi.fn(), resolve: vi.fn() },
+      examples: {
+        read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
+          outcome: "ok",
+          value: {
+            piece: {
+              ...PIECE,
+              editions: {
+                declared: [edition.value],
+                default: edition.value,
+                latest: edition.value,
+              },
+            },
+            examples: [],
+          },
+        }),
+      },
+      enginePort: {
+        load: vi.fn<NamedConformancePort["load"]>().mockResolvedValueOnce({
+          outcome: "failed",
+          error: {
+            kind: "engine-failed",
+            engine: "eslint",
+            failures: [{ kind: "pieces-on-old-entry", pieceRoots: ["/install/piece"] }],
+          },
+        }),
+        conform,
+      },
+    });
+
+    expect(conformance).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "runner-unloadable",
+        failure: {
+          kind: "engine-failed",
+          engine: "eslint",
+          failures: [{ kind: "pieces-on-old-entry", pieceRoots: ["/install/piece"] }],
+        },
+      },
+    });
+    expect(conform).not.toHaveBeenCalled();
+  });
+
+  it("names the engine whose runner refused the examples", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const fileName = createRepoPath("src/first.ts");
+    assert(fileName.outcome === "ok");
+
+    const conformance = await runCheckConformance({
+      ruleSet: "hone",
+      check: "scratch-file#scratch-files",
+      engine: "walker",
+      installRoot: installRoot.value,
+      moduleExtension: ".ts",
+      modules: { load: vi.fn() },
+      path: { join: vi.fn(), resolve: vi.fn() },
+      examples: {
+        read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValueOnce({
+          outcome: "ok",
+          value: {
+            piece: {
+              ...PIECE,
+              editions: {
+                declared: [edition.value],
+                default: edition.value,
+                latest: edition.value,
+              },
+            },
+            examples: [{ ...FIRST_EXAMPLE, fileName: fileName.value }],
+          },
+        }),
+      },
+      enginePort: {
+        load: vi.fn<NamedConformancePort["load"]>().mockResolvedValueOnce({
+          outcome: "ok",
+          value: { conform: vi.fn() },
+        }),
+        conform: vi.fn<NamedConformancePort["conform"]>().mockResolvedValueOnce({
+          outcome: "failed",
+          error: [{ kind: "pieces-on-old-entry", pieceRoots: ["/install/piece"] }],
+        }),
+      },
+    });
+
+    expect(conformance).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "runner-refused",
+        engine: "walker",
+        failures: [{ kind: "pieces-on-old-entry", pieceRoots: ["/install/piece"] }],
+      },
     });
   });
 });

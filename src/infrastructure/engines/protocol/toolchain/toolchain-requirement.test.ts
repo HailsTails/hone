@@ -119,7 +119,10 @@ describe("createGatheredFailures", () => {
 
   it("gives every failure in its order when no peer is unavailable", () => {
     const failures = [
-      { kind: "tool-failed", detail: "the boundary could not be read" },
+      {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "the boundary could not be read" },
+      },
       {
         kind: "toolchain-shadowed",
         packageName: "eslint",
@@ -131,7 +134,10 @@ describe("createGatheredFailures", () => {
     const gathered = createGatheredFailures({ failures });
 
     expect(gathered).toEqual([
-      { kind: "tool-failed", detail: "the boundary could not be read" },
+      {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "the boundary could not be read" },
+      },
       {
         kind: "toolchain-shadowed",
         packageName: "eslint",

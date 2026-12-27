@@ -374,7 +374,11 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("case no class has no single verdict"),
+          detail: {
+            kind: "case-without-one-verdict",
+            check: "authored-class-or-this#class-keyword",
+            caseName: "no class",
+          },
         },
       ],
     });
@@ -415,7 +419,11 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("case two classes has no single verdict"),
+          detail: {
+            kind: "case-without-one-verdict",
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+          },
         },
       ],
     });
@@ -456,7 +464,11 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("a verdict names the unknown case three classes"),
+          detail: {
+            kind: "verdict-on-unknown-case",
+            check: "authored-class-or-this#class-keyword",
+            caseName: "three classes",
+          },
         },
       ],
     });
@@ -492,7 +504,16 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("→ at value[0].flaggedLines[0]"),
+          detail: {
+            kind: "output-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value", 0, "flaggedLines", 0],
+                refusal: { kind: "number-too-small", minimum: 1 },
+              },
+            ],
+          },
         },
       ],
     });
@@ -522,7 +543,7 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("the runner call threw or rejected: the runner threw"),
+          detail: { kind: "call-threw", detail: "the runner threw" },
         },
       ],
     });
@@ -552,7 +573,7 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("the runner call threw or rejected: the runner rejected"),
+          detail: { kind: "call-threw", detail: "the runner rejected" },
         },
       ],
     });
@@ -576,7 +597,7 @@ describe("runBindingConformance", () => {
           {
             kind: "piece-invalid",
             pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
-            detail: "no check export",
+            detail: { kind: "unconverted", text: "no check export" },
           },
         ],
       }),
@@ -588,7 +609,7 @@ describe("runBindingConformance", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
-          detail: "no check export",
+          detail: { kind: "unconverted", text: "no check export" },
         },
       ],
     });
@@ -658,7 +679,16 @@ describe("runChecksConformance", () => {
       error: [
         {
           checks: ["authored-class-or-this#static-members-only"],
-          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+          failures: [
+            {
+              kind: "runner-invalid-output",
+              detail: {
+                kind: "case-without-one-verdict",
+                check: "authored-class-or-this#static-members-only",
+                caseName: "two classes",
+              },
+            },
+          ],
         },
       ],
     },
@@ -684,11 +714,29 @@ describe("runChecksConformance", () => {
       error: [
         {
           checks: ["authored-class-or-this#class-keyword"],
-          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+          failures: [
+            {
+              kind: "runner-invalid-output",
+              detail: {
+                kind: "verdict-on-unknown-case",
+                check: "authored-class-or-this#static-members-only",
+                caseName: "two classes",
+              },
+            },
+          ],
         },
         {
           checks: ["authored-class-or-this#static-members-only"],
-          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+          failures: [
+            {
+              kind: "runner-invalid-output",
+              detail: {
+                kind: "verdict-on-unknown-case",
+                check: "authored-class-or-this#class-keyword",
+                caseName: "two classes",
+              },
+            },
+          ],
         },
       ],
     },
@@ -730,7 +778,7 @@ describe("runChecksConformance", () => {
     const pieceInvalid = {
       kind: "piece-invalid",
       pieceRoot: "/install/walker/authored-class-or-this/static-members-only",
-      detail: "no check export",
+      detail: { kind: "unconverted", text: "no check export" },
     } as const;
     const conform = vi
       .fn<RunnerCall>()
@@ -831,7 +879,10 @@ describe("runChecksConformance", () => {
       address: "authored-class-or-this#static-members-only",
     };
     const cases = [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value }];
-    const toolFailed = { kind: "tool-failed", detail: "out of memory" } as const;
+    const toolFailed = {
+      kind: "tool-failed",
+      detail: { kind: "unconverted", text: "out of memory" },
+    } as const;
     const conform = vi
       .fn<RunnerCall>()
       .mockResolvedValueOnce({ outcome: "failed", error: [toolFailed] })

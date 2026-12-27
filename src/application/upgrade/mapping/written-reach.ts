@@ -1,6 +1,6 @@
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import type { CheckAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { recordedReachOf } from "../../../domain/records/hone-records/recorded-reach.ts";
+import { mapTextToRecordedReach } from "../../../domain/records/hone-records/recorded-reach.ts";
 import {
   type ClauseChecks,
   mapClauseToChecks,
@@ -18,8 +18,8 @@ const mapWrittenToReach = (request: {
   readonly inputs: readonly RecordInput[];
   readonly clauseChecks: ClauseChecks<CheckAddress>;
 }): Reach => {
-  const reach = recordedReachOf({ text: request.written.answers });
-  if (reach === "not-a-recorded-reach" || reach.reaches !== "one-check") {
+  const reach = mapTextToRecordedReach({ text: request.written.answers });
+  if (reach?.reaches !== "one-check") {
     return "beyond-the-entries";
   }
   const held = request.inputs.some((input) => {

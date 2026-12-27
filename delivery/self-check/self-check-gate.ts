@@ -5,9 +5,8 @@ import {
 } from "../../src/composition/check-command.ts";
 import {
   type ToolEntry,
-  commandOf,
+  createCommandHandler,
   type Subcommands,
-  createStartUpFailedCommand,
   createToolCommand,
 } from "../../src/composition/composed-command.ts";
 import { INSTALLED_PORTS, createToolSubcommands } from "../../src/composition/run-tool-command.ts";
@@ -19,24 +18,18 @@ import {
   assessmentScopeOf,
   renderRunSectionsText,
 } from "../../src/infrastructure/printed-report/run-report-text.ts";
+import { mapRunSummaryToSelfCheckLine } from "./self-check-line.ts";
 
 export const versionTwoSelfCheckOutcomeOf = (request: {
   readonly ports: Pick<ToolPorts, "path" | "fileText">;
   readonly produced: VersionTwoCheckRun;
 }): CommandOutcome => {
   const { report } = request.produced.run;
-  const { verdict, sections } = summariseRunFailures({ report });
-  const scope = assessmentScopeOf({ report });
-  const failing = sections.map(
-    ({ name, count }) => `${name === "debtComparison" ? "debt comparison" : name} (${count})`,
-  );
-  const gate =
-    verdict === "fail"
-      ? `self-check: fail${scope}, failing sections hold entries: ${failing.join(", ")}\n`
-      : `self-check: pass${scope}, no failing section holds an entry\n`;
+  const summary = summariseRunFailures({ report });
+  const gate = mapRunSummaryToSelfCheckLine({ summary, scope: assessmentScopeOf({ report }) });
   return {
-    code: verdict === "pass" ? 0 : 1,
-    text: `${renderRunSectionsText(mapCheckRunToReportRequest(request))}${gate}`,
+    code: summary.verdict === "pass" ? 0 : 1,
+    text: `${renderRunSectionsText(mapCheckRunToReportRequest(request))}${gate}\n`,
   };
 };
 
@@ -44,7 +37,7 @@ const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   ...createToolSubcommands(ports),
   check: createNamedSettingsCommand({
     ports,
-    run: commandOf({
+    run: createCommandHandler({
       tool: {
         ...VERSION_TWO_CHECK,
         print: versionTwoSelfCheckOutcomeOf,
@@ -54,11 +47,8 @@ const selfCheckSubcommandsOf = (ports: ToolPorts): Subcommands => ({
   }),
 });
 
-export const runSelfCheck: ToolEntry =
-  INSTALLED_PORTS.outcome === "ok"
-    ? createToolCommand({
-        subcommands: selfCheckSubcommandsOf(INSTALLED_PORTS.value),
-        ports: INSTALLED_PORTS.value,
-        remedyInvocation: "hone-checkout",
-      })
-    : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });
+export const runSelfCheck: ToolEntry = createToolCommand({
+  subcommands: selfCheckSubcommandsOf(INSTALLED_PORTS),
+  ports: INSTALLED_PORTS,
+  remedyInvocation: "hone-checkout",
+});

@@ -8,7 +8,7 @@ import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../ports/symptom-catalogue-repository.ts";
 
-export const toolCatalogueOf = (request: {
+export const readToolCatalogue = (request: {
   readonly fileText: FileTextPort;
   readonly path: Pick<PathPort, "join">;
   readonly installRoot: AbsolutePath;
@@ -29,7 +29,7 @@ export const toolCatalogueOf = (request: {
     return {
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "catalogue",
         failure: {
           kind: "catalogue-not-read",
           path,
@@ -43,7 +43,7 @@ export const toolCatalogueOf = (request: {
     : {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "catalogue",
           failure: { kind: "catalogue-not-read", path, reason: { reason: "absent" } },
         },
       };

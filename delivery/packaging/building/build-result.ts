@@ -1,15 +1,14 @@
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { Result } from "../../../src/domain/result.ts";
+import type { BuildFailure, BuildFileStep } from "./build-failure.ts";
 
-export type Built<Value> = Result<Value, string>;
+export type Built<Value> = Result<Value, BuildFailure>;
 
-export const createBuildFailure = (request: {
-  readonly label: string;
+export const createFileStepFailure = (request: {
+  readonly step: BuildFileStep;
+  readonly path: string;
   readonly detail: string;
-}): Built<never> => ({
-  outcome: "failed",
-  error: `FAIL: ${request.label}: ${request.detail}`,
-});
+}): Built<never> => ({ outcome: "failed", error: { kind: "file-step-failed", ...request } });
 
 export const readBuildText = (request: {
   readonly read: FileTextPort["read"];
@@ -17,17 +16,9 @@ export const readBuildText = (request: {
 }): Built<string> => {
   const read = request.read({ path: request.path });
   return read.outcome === "failed"
-    ? createBuildFailure({ label: `read ${request.path}`, detail: read.error.detail })
+    ? createFileStepFailure({ step: "read", path: request.path, detail: read.error.detail })
     : read;
 };
-
-export const mapProblemsToBuilt = (request: {
-  readonly label: string;
-  readonly problems: readonly string[];
-}): Built<null> =>
-  request.problems.length === 0
-    ? { outcome: "ok", value: null }
-    : createBuildFailure({ label: request.label, detail: request.problems.join("; ") });
 
 export const createBuiltList = <Value>(request: {
   readonly results: readonly Built<Value>[];

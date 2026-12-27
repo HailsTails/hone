@@ -3,10 +3,13 @@ import { z } from "zod";
 import type { LayersObjectFormReading } from "../../application/ports/settings/settings-file-format.ts";
 import { OBJECT_FORM_ROLES } from "../../domain/records/upgrade/layers-mapping.ts";
 import type { DeclaredLayer } from "../../domain/settings/conventions.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
 
 const objectSchema = z.record(z.string(), z.unknown());
 
-const objectFormLayersSchema = z.partialRecord(z.enum(OBJECT_FORM_ROLES), z.array(z.string()));
+const objectFormSchema = z.object({
+  layers: z.partialRecord(z.enum(OBJECT_FORM_ROLES), z.array(z.string())),
+});
 
 export const readLayersObjectForm = (request: {
   readonly document: unknown;
@@ -15,10 +18,10 @@ export const readLayersObjectForm = (request: {
   if (!held.success || !objectSchema.safeParse(held.data["layers"]).success) {
     return { kind: "not-object-form" };
   }
-  const layers = objectFormLayersSchema.safeParse(held.data["layers"]);
-  return layers.success
-    ? { kind: "object-form", layers: layers.data }
-    : { kind: "malformed", detail: z.prettifyError(layers.error) };
+  const form = readDocumentFields({ schema: objectFormSchema, document: request.document });
+  return form.outcome === "ok"
+    ? { kind: "object-form", layers: form.value.layers }
+    : { kind: "malformed", fields: form.error };
 };
 
 export const mapLayersToDocument = (request: {

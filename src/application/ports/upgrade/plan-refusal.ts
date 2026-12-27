@@ -1,6 +1,6 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";

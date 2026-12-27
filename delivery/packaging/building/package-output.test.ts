@@ -66,7 +66,10 @@ describe("writePackageOutput", () => {
       files: [{ path: "src/hone.js", text: "run();\n" }],
     });
 
-    expect(written).toEqual({ outcome: "failed", error: "FAIL: write src/hone.js: ENOSPC" });
+    expect(written).toEqual({
+      outcome: "failed",
+      error: { kind: "file-step-failed", step: "write", path: "src/hone.js", detail: "ENOSPC" },
+    });
   });
 
   it("fails naming the output root it could not clear, writing nothing", () => {
@@ -89,7 +92,10 @@ describe("writePackageOutput", () => {
     });
 
     expect({ written, writes: writeOutput.mock.calls }).toEqual({
-      written: { outcome: "failed", error: "FAIL: clear /out: EBUSY" },
+      written: {
+        outcome: "failed",
+        error: { kind: "file-step-failed", step: "clear", path: "/out", detail: "EBUSY" },
+      },
       writes: [],
     });
   });

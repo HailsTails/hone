@@ -6,8 +6,8 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import {
   mapSuppressionsToExceptions,
-  suppressionsFileOf,
-  suppressionsReaderOf,
+  mapTextToSuppressionsFile,
+  createSuppressionsReader,
 } from "./suppressions-scanner.ts";
 
 const DEFAULT_LOCATION = "eslint-suppressions.json";
@@ -162,14 +162,68 @@ describe("mapSuppressionsToExceptions", () => {
       ],
     });
   });
+
+  it("is tool-failed, naming the suppressions file and the key, when a key leads outside the repository", () => {
+    const scriptLocation = createRepoPath(SCRIPT_LOCATION);
+    assert(scriptLocation.outcome === "ok");
+    const packageDirectory = createRepoPath("packages/a");
+    assert(packageDirectory.outcome === "ok");
+
+    const suppressionEntries = mapSuppressionsToExceptions({
+      location: scriptLocation.value,
+      keysRelativeTo: packageDirectory.value,
+      suppressions: { "../../../b.ts": { "hone/no-class-authoring": { count: 1 } } },
+      selectedRules: [],
+    });
+
+    expect(suppressionEntries).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "suppression-outside-repository",
+          location: "ci/lint-suppressions.json",
+          key: "../../../b.ts",
+        },
+      },
+    });
+  });
 });
 
-describe("suppressionsFileOf", () => {
+describe("mapTextToSuppressionsFile", () => {
+  it("reports content the schema refuses as tool-failed, naming the file and the field", () => {
+    const scriptLocation = createRepoPath(SCRIPT_LOCATION);
+    assert(scriptLocation.outcome === "ok");
+
+    const suppressionsFile = mapTextToSuppressionsFile({
+      location: scriptLocation.value,
+      text: '{ "src/a.ts": { "no-console": { "count": "two" } } }',
+    });
+
+    expect(suppressionsFile).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "suppressions-refused",
+          location: "ci/lint-suppressions.json",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["src/a.ts", "no-console", "count"],
+              refusal: { kind: "wrong-type", type: "number" },
+            },
+          ],
+        },
+      },
+    });
+  });
+
   it("reports malformed JSON as tool-failed", () => {
     const defaultLocation = createRepoPath(DEFAULT_LOCATION);
     assert(defaultLocation.outcome === "ok");
 
-    const suppressionsFile = suppressionsFileOf({
+    const suppressionsFile = mapTextToSuppressionsFile({
       location: defaultLocation.value,
       text: `{ "src/a.ts": `,
     });
@@ -178,13 +232,17 @@ describe("suppressionsFileOf", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "eslint-suppressions.json: Unexpected end of JSON input",
+        detail: {
+          kind: "suppressions-unparseable",
+          location: "eslint-suppressions.json",
+          detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
+        },
       },
     });
   });
 });
 
-describe("suppressionsReaderOf", () => {
+describe("createSuppressionsReader", () => {
   it("reads the suppressions file under the repo root and reports its parsed content", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -199,7 +257,7 @@ describe("suppressionsReaderOf", () => {
       exists: vi.fn().mockReturnValue("present"),
       write: vi.fn(),
     };
-    const reader = suppressionsReaderOf({
+    const reader = createSuppressionsReader({
       fileText,
       path: posixPath,
       repoRoot: repoRoot.value,
@@ -228,7 +286,7 @@ describe("suppressionsReaderOf", () => {
       exists: vi.fn().mockReturnValue("absent"),
       write: vi.fn(),
     };
-    const reader = suppressionsReaderOf({
+    const reader = createSuppressionsReader({
       fileText,
       path: posixPath,
       repoRoot: repoRoot.value,
@@ -254,7 +312,7 @@ describe("suppressionsReaderOf", () => {
       exists: vi.fn().mockReturnValue("present"),
       write: vi.fn(),
     };
-    const reader = suppressionsReaderOf({
+    const reader = createSuppressionsReader({
       fileText,
       path: windowsPath,
       repoRoot: windowsRepoRoot.value,

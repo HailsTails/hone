@@ -22,7 +22,7 @@ export {
   type OptionEffect,
   type PackageScripts,
   type PackageScriptsReader,
-  packageScriptsReaderOf,
+  createPackageScriptsReader,
   repoPathResolved,
   type ScannedRule,
   scriptCommandsOf,

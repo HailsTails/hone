@@ -1,5 +1,8 @@
-import { NOT_A_REPO_PATH } from "./repo-path.ts";
+import { isRepoPath, NOT_A_REPO_PATH } from "./repo-path.ts";
 
 export const createRepoPathsRefusalDetail = (request: {
-  readonly invalidPaths: readonly string[];
-}): string => `${request.invalidPaths.join(", ")}: ${NOT_A_REPO_PATH}`;
+  readonly texts: Readonly<Record<string, string>>;
+}): string =>
+  `${Object.values(request.texts)
+    .filter((text) => !isRepoPath(text))
+    .join(", ")}: ${NOT_A_REPO_PATH}`;

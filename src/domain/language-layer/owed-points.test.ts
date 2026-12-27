@@ -112,7 +112,12 @@ describe("findUnowedPointFaults", () => {
     const faults = findUnowedPointFaults({ symptom: "late-guard", owing, points });
 
     expect(faults).toEqual([
-      "late-guard points checks-before-work at no-hidden-effects, which checks-before-work does not owe",
+      {
+        kind: "point-unowed",
+        symptom: "late-guard",
+        case: "checks-before-work",
+        point: "no-hidden-effects",
+      },
     ]);
   });
 

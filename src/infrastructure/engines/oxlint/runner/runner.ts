@@ -8,6 +8,7 @@ import type { CheckNativeException } from "../../../../domain/runner/check-obser
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import { createConformBatches } from "../../../../domain/runner/conform-batches.ts";
 import {
+  createToolFailure,
   mapFailureToFailures,
   type RunnerFailure,
 } from "../../../../domain/runner/runner-failure.ts";
@@ -23,7 +24,6 @@ import type {
   NamedChecksRunReport,
 } from "../../protocol/checks/checks-runner-types.ts";
 import { refuseAlongsideCases } from "../../protocol/checks/single-file-cases.ts";
-import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
 import type { ProjectionRule } from "./projection/oxlint-projection.ts";
 import {
@@ -66,14 +66,12 @@ const readRunnerToolchain = (request: {
     ? toolchain
     : createPieceFailure({
         pieceRoot: refused.binding.pieceRoot,
-        detail: `The installed Oxlint lists no type-aware rule ${refused.rule.id}; name one it lists, or one of ${UNTYPED_RULES.join(", ")}`,
+        fault: {
+          kind: "oxlint-rule-reads-no-types",
+          rule: refused.rule.id,
+          untyped: UNTYPED_RULES,
+        },
       });
-};
-
-const instructionsForMissingConfiguration = (file: ScopeObservation["file"]): string => {
-  const separator = file.lastIndexOf("/");
-  const folder = separator === -1 ? "the repository root" : file.slice(0, separator);
-  return `${folder} has no tracked Oxlint config; add and track one, or exclude files outside your intended scope and remove any obsolete projection`;
 };
 
 const createRootProjection = (root: ScopeObservation | undefined): ChecksRunProjection => {
@@ -82,10 +80,7 @@ const createRootProjection = (root: ScopeObservation | undefined): ChecksRunProj
     ? {
         projection: root.state,
         projectionFile: root.file,
-        recovery: {
-          kind: "engine-instructions",
-          detail: createIncludeProjectionInstructions(root),
-        },
+        cause: root.cause,
       }
     : { projection: root.state, projectionFile: root.file };
 };
@@ -105,11 +100,7 @@ const createReport = (request: {
           {
             file,
             state: observation.state,
-            recovery: {
-              kind: "engine-instructions",
-              detail: instructionsForMissingConfiguration(file),
-              afterwards: "project",
-            },
+            cause: { kind: "oxlint-config-untracked" },
           },
         ];
       }
@@ -119,10 +110,7 @@ const createReport = (request: {
           {
             file,
             state: observation.state,
-            recovery: {
-              kind: "engine-instructions",
-              detail: createIncludeProjectionInstructions(observation),
-            },
+            cause: observation.cause,
           },
         ];
       }
@@ -142,14 +130,6 @@ const createReport = (request: {
     ],
   };
 };
-
-const createUntrackedConfigFailure = (config: string): Result<never, RunnerFailure> => ({
-  outcome: "failed",
-  error: {
-    kind: "tool-failed",
-    detail: `Track the Oxlint configuration at ${config} before running Hone`,
-  },
-});
 
 const observeScopes = async (request: {
   readonly run: NamedEngineRunRequest;
@@ -199,7 +179,8 @@ const createRun =
       exists: (file) =>
         ports.fileText.exists({ path: path.join({ segments: [request.repoRoot, file] }) }),
     });
-    if (untracked !== undefined) return createUntrackedConfigFailure(untracked);
+    if (untracked !== undefined)
+      return createToolFailure({ fault: { kind: "oxlint-config-not-tracked", file: untracked } });
     const planned = createProjectionPlan(request);
     return planned.outcome === "failed"
       ? planned
@@ -276,10 +257,7 @@ const createConform =
     if (bound.outcome === "failed") return bound;
     const workingDirectory = path.resolve({ path: "." });
     if (workingDirectory.outcome === "failed") {
-      return {
-        outcome: "failed",
-        error: { kind: "tool-failed", detail: "Hone cannot resolve the working directory" },
-      };
+      return createToolFailure({ fault: workingDirectory.error });
     }
     const linted = await Promise.all(
       createConformBatches({ checks: bound.value, key: ({ rule }) => rule.id }).map((group) =>

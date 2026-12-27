@@ -314,7 +314,15 @@ describe("pieceFolderFilesOf", () => {
         outcome: "failed",
         error: {
           reason: "sites-unread",
-          failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+          failure: {
+            kind: "engine-invalid",
+            engine: "walker",
+            fault: {
+              kind: "module-unloadable",
+              path: "/install/runner.ts",
+              detail: "no readSites",
+            },
+          },
         },
       }),
     });
@@ -324,7 +332,11 @@ describe("pieceFolderFilesOf", () => {
       error: {
         kind: "imports-unread",
         folder: "acme/mechanisms/audit/ACME-2",
-        failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+        failure: {
+          kind: "engine-invalid",
+          engine: "walker",
+          fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no readSites" },
+        },
       },
     });
   });

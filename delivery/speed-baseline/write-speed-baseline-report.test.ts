@@ -15,7 +15,7 @@ describe("writeSpeedBaselineReport", () => {
         kind: "usage-refused",
         refusal: {
           kind: "usage-refused",
-          detail: "Missing --repo",
+          problem: { kind: "options-unparsed", parserText: "Missing --repo" },
           usage: "usage: speed-baseline --repo <dir>\n",
         },
       },

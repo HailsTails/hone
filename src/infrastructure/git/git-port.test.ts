@@ -49,7 +49,10 @@ const EXITED_NOT_A_REPOSITORY = {
   stderr: "fatal: not a git repository",
 } satisfies GitRun;
 
-const ERRORED_ON_BUFFER = { outcome: "errored", detail: "spawnSync git ENOBUFS" } satisfies GitRun;
+const ERRORED_ON_BUFFER = {
+  outcome: "errored",
+  fault: { kind: "run-failed", failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" } },
+} satisfies GitRun;
 
 const gitOver = (spawn: GitSpawn) =>
   createGitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
@@ -242,7 +245,10 @@ describe("the pre-push Git boundary", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo rev-parse --verify --end-of-options HEAD^{commit}",
-        detail: "spawnSync git ENOBUFS",
+        fault: {
+          kind: "run-failed",
+          failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" },
+        },
       },
     });
   });
@@ -353,17 +359,17 @@ describe("createGitCommitPort", () => {
         kind: "git-failed",
         command:
           "git -C /repo merge-base --end-of-options cccccccccccccccccccccccccccccccccccccccc HEAD",
-        detail: "fatal: Not a valid commit name",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: Not a valid commit name" },
       },
     });
   });
 
-  it("returns git-failed carrying stderr when git cannot read the revision", () => {
+  it("returns git-failed carrying every line of stderr when git cannot read the revision", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const spawn = vi.fn<GitSpawn>().mockReturnValue({
       ...EXITED_NOT_A_REPOSITORY,
-      stderr: "fatal: Needed a single revision",
+      stderr: "warning: refname is ambiguous\nfatal: Needed a single revision\n",
     });
     const git = createGitCommitPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
 
@@ -374,7 +380,11 @@ describe("createGitCommitPort", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo rev-parse --verify --end-of-options nowhere^{commit}",
-        detail: "fatal: Needed a single revision",
+        fault: {
+          kind: "parser-text",
+          parser: "git",
+          text: "warning: refname is ambiguous\nfatal: Needed a single revision\n",
+        },
       },
     });
   });
@@ -396,7 +406,7 @@ describe("createGitCommitPort", () => {
         kind: "git-failed",
         command:
           "git -C /repo merge-base --end-of-options cccccccccccccccccccccccccccccccccccccccc HEAD",
-        detail: "git did not return one complete lowercase commit name",
+        fault: { kind: "commit-name-incomplete" },
       },
     });
   });
@@ -492,7 +502,7 @@ describe("createGitPort trackedEntries", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo ls-files -z",
-        detail: "fatal: not a git repository",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: not a git repository" },
       },
     });
   });
@@ -510,7 +520,10 @@ describe("createGitPort trackedEntries", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo ls-files -z",
-        detail: "spawnSync git ENOBUFS",
+        fault: {
+          kind: "run-failed",
+          failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" },
+        },
       },
     });
   });
@@ -570,7 +583,7 @@ describe("createGitPort entriesNotInGit", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo ls-files --others --exclude-standard -z",
-        detail: "fatal: not a git repository",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: not a git repository" },
       },
     });
   });
@@ -702,7 +715,7 @@ describe("createGitPort changedSince", () => {
         kind: "git-failed",
         command:
           "git -C /repo diff --name-only --relative -z --end-of-options cccccccccccccccccccccccccccccccccccccccc..HEAD",
-        detail: "fatal: not a git repository",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: not a git repository" },
       },
     });
   });
@@ -729,7 +742,10 @@ describe("createGitPort changedSince", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo ls-files --others --exclude-standard -z",
-        detail: "spawnSync git ENOBUFS",
+        fault: {
+          kind: "run-failed",
+          failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" },
+        },
       },
     });
     expect(spawn).toHaveBeenCalledTimes(3);
@@ -897,7 +913,11 @@ describe("createGitPort textInBase", () => {
       error: {
         kind: "git-failed",
         command: `git -C /repo ls-tree -z --name-only --end-of-options cccccccccccccccccccccccccccccccccccccccc src/example.ts`,
-        detail: "fatal: not a valid object name missing-base",
+        fault: {
+          kind: "parser-text",
+          parser: "git",
+          text: "fatal: not a valid object name missing-base",
+        },
       },
     });
   });
@@ -1008,7 +1028,7 @@ describe("createGitPort renamedSince", () => {
       error: {
         kind: "git-failed",
         command: `git -C /repo diff --name-status --relative -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
-        detail: "git diff did not return a complete NUL-separated name-status listing",
+        fault: { kind: "rename-listing-incomplete" },
       },
     });
   });
@@ -1034,7 +1054,7 @@ describe("createGitPort renamedSince", () => {
       error: {
         kind: "git-failed",
         command: `git -C /repo diff --name-status --relative -M -z --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
-        detail: "fatal: bad revision 'missing-base'",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision 'missing-base'" },
       },
     });
   });
@@ -1143,7 +1163,7 @@ describe("createGitTreePort pathsAt", () => {
       error: {
         kind: "git-failed",
         command: `git -C /repo ls-tree -r -z --name-only --end-of-options cccccccccccccccccccccccccccccccccccccccc`,
-        detail: "fatal: Not a valid object name nope",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: Not a valid object name nope" },
       },
     });
   });
@@ -1186,7 +1206,7 @@ describe("createGitHistoryPort mergedTags", () => {
       error: {
         kind: "git-failed",
         command: "git -C /repo tag --list --merged HEAD v*",
-        detail: "fatal: not a git repository",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: not a git repository" },
       },
     });
   });
@@ -1257,7 +1277,7 @@ describe("createGitHistoryPort commitsAfter", () => {
     expect(commits).toEqual({ outcome: "ok", value: [] });
   });
 
-  it("returns git-failed with the spawn's detail when git cannot run", () => {
+  it("returns git-failed with the spawn's fault when git cannot run", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
@@ -1275,7 +1295,10 @@ describe("createGitHistoryPort commitsAfter", () => {
         kind: "git-failed",
         command:
           "git -C /repo log --reverse -z --format=%P%n%B --end-of-options v0.1.0-pre.3..HEAD",
-        detail: "spawnSync git ENOBUFS",
+        fault: {
+          kind: "run-failed",
+          failure: { kind: "output-limit-exceeded", stdout: "", stderr: "" },
+        },
       },
     });
   });
@@ -1365,7 +1388,14 @@ describe("createGitChangeHistoryPort readDepth", () => {
 
     const depth = history.readDepth({ repoRoot: repoRoot.value });
 
-    expect(depth.outcome).toBe("failed");
+    expect(depth).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "git-failed",
+        command: "git -C /repo rev-parse --is-shallow-repository",
+        fault: { kind: "shallow-answer-unknown", answer: "--is-shallow-repository" },
+      },
+    });
   });
 });
 
@@ -1419,7 +1449,7 @@ describe("createGitChangeHistoryPort readCommits", () => {
         kind: "git-failed",
         command:
           "git -C /repo log -z --name-status -M --relative --format=commit %H --end-of-options HEAD",
-        detail: "git log did not return a complete NUL-separated name-status listing",
+        fault: { kind: "history-listing-incomplete" },
       },
     });
   });
@@ -1438,7 +1468,7 @@ describe("createGitChangeHistoryPort readCommits", () => {
         kind: "git-failed",
         command:
           "git -C /repo log -z --name-status -M --relative --format=commit %H --end-of-options HEAD",
-        detail: "fatal: not a git repository",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: not a git repository" },
       },
     });
   });
@@ -1548,7 +1578,7 @@ describe("createGitChangeHistoryPort readAddedLines", () => {
         kind: "git-failed",
         command:
           "git -C /repo show --format= --no-color --no-ext-diff --unified=0 --inter-hunk-context=0 -M --relative --end-of-options cccccccccccccccccccccccccccccccccccccccc -- :(literal)src/pack.ts",
-        detail: "fatal: not a git repository",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: not a git repository" },
       },
     });
   });

@@ -343,7 +343,11 @@ describe("createFoundTreeRecordsSource", () => {
       foundTree: {
         readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git show", detail: "fatal: bad object" },
+          error: {
+            kind: "found-tree-file-unreadable",
+            file: selectionFile.value,
+            detail: "EACCES",
+          },
         }),
       },
       repoRoot: repoRoot.value,
@@ -354,7 +358,11 @@ describe("createFoundTreeRecordsSource", () => {
 
     expect(atBase).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git show", detail: "fatal: bad object" },
+      error: {
+        kind: "found-tree-file-unreadable",
+        file: selectionFile.value,
+        detail: "EACCES",
+      },
     });
   });
 

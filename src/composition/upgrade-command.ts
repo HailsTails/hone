@@ -10,7 +10,6 @@ import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
 import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
-import type { Result } from "../domain/result.ts";
 import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_PROJECTION_FILE_NAME,
@@ -20,7 +19,7 @@ import { createRemedyLocation } from "../infrastructure/command-line/arguments/t
 import { createProofRuns } from "../infrastructure/command-line/proof-runs.ts";
 import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { readShippedCatalogue } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts";
-import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
+import { readUpgradeRuleSetCatalogues } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
@@ -28,6 +27,7 @@ import { createImportSpecifierSitesLoader } from "../infrastructure/engines/prot
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { readSettingsFileText } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
+import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   mapVersionTwoUpgradeToOutcome,
@@ -57,7 +57,6 @@ import {
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
-import { createWrittenRepoPaths, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
@@ -84,7 +83,6 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
     removed,
     recordsSourceOf: ports.recordsSourceOf,
     createFoundTreeRecordsSourceFactory: ports.createFoundTreeRecordsSourceFactory,
-    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     command: ports,
   });
   const createRecordsSource = ({ content }: { readonly content: RecordsFolderContent }) =>
@@ -216,7 +214,7 @@ export const createUpgradeInput = (
         installRoot: located.installRoot,
       }),
     readTeamCatalogues: (teamRuleSets) =>
-      upgradeRuleSetCataloguesOf({
+      readUpgradeRuleSetCatalogues({
         ...located,
         ...teamRuleSets,
         fileText,
@@ -246,13 +244,10 @@ export const createUpgradeInput = (
   };
 };
 
-const UPGRADE_FILES = {
-  settingsFile: SETTINGS_FILE_NAME,
-  versionOneProjectionFile: VERSION_ONE_PROJECTION_FILE_NAME,
-} as const;
-
-export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefused> =>
-  createWrittenRepoPaths(UPGRADE_FILES);
+export const UPGRADE_FILES: UpgradeFiles = {
+  settingsFile: repoPathSchema.parse(SETTINGS_FILE_NAME),
+  versionOneProjectionFile: repoPathSchema.parse(VERSION_ONE_PROJECTION_FILE_NAME),
+};
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
   parse: parseUpgradeArguments,
@@ -268,11 +263,9 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     }
     const placed = { ports, command, located: located.value };
     const pointers = createUpgradeReportPointers(placed);
-    const files = createUpgradeFiles();
-    if (files.outcome === "failed") {
-      return loadFailed({ failure: files.error });
-    }
-    const upgraded = await runUpgrade(createUpgradeInput({ ...placed, pointers, ...files.value }));
+    const upgraded = await runUpgrade(
+      createUpgradeInput({ ...placed, pointers, ...UPGRADE_FILES }),
+    );
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
     }

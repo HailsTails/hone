@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
-import { type Built, createBuildFailure, createBuiltList } from "./build-result.ts";
+import { type Built, createBuiltList, createFileStepFailure } from "./build-result.ts";
 
 export type OutputFile = { readonly path: string; readonly text: string };
 
@@ -27,14 +27,19 @@ const writeOutputFile = (request: {
     path: request.context.path.directoryOf({ path: target }),
   });
   if (directory.outcome === "failed") {
-    return createBuildFailure({
-      label: `create the folder of ${request.file.path}`,
+    return createFileStepFailure({
+      step: "create-folder",
+      path: request.file.path,
       detail: directory.error.detail,
     });
   }
   const written = request.context.writeOutput({ path: target, text: request.file.text });
   return written.outcome === "failed"
-    ? createBuildFailure({ label: `write ${request.file.path}`, detail: written.error.detail })
+    ? createFileStepFailure({
+        step: "write",
+        path: request.file.path,
+        detail: written.error.detail,
+      })
     : { outcome: "ok", value: request.file.path };
 };
 
@@ -44,8 +49,9 @@ export const writePackageOutput = (request: {
 }): Built<BuiltPackage> => {
   const cleared = request.context.clearOutput({ path: request.context.outputRoot });
   if (cleared.outcome === "failed") {
-    return createBuildFailure({
-      label: `clear ${request.context.outputRoot}`,
+    return createFileStepFailure({
+      step: "clear",
+      path: request.context.outputRoot,
       detail: cleared.error.detail,
     });
   }

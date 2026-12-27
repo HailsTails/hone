@@ -5,12 +5,25 @@ import { runnerFailureSchema, runnerFailuresSchema } from "./runner-failure-sche
 
 describe("runnerFailureSchema", () => {
   it.each([
-    { kind: "piece-invalid", pieceRoot: "mechanisms/audit/CD-14", detail: "no check export" },
-    { kind: "tool-failed", detail: "eslint exited 2" },
+    {
+      kind: "piece-invalid",
+      pieceRoot: "mechanisms/audit/CD-14",
+      detail: { kind: "unconverted", text: "no check export" },
+    },
+    { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint exited 2" } },
     { kind: "file-unreadable", file: "src/a.ts", detail: "EACCES" },
-    { kind: "plugin-conflict", detail: "two plugins named team" },
-    { kind: "team-config-unloadable", detail: "eslint.config.js threw" },
-    { kind: "runner-invalid-output", detail: "hit has no snippet" },
+    {
+      kind: "plugin-conflict",
+      detail: { kind: "parser-text", parser: "eslint", text: "two plugins named team" },
+    },
+    {
+      kind: "team-config-unloadable",
+      detail: { kind: "parser-text", parser: "eslint", text: "eslint.config.js threw" },
+    },
+    {
+      kind: "runner-invalid-output",
+      detail: { kind: "case-without-one-verdict", check: "loops#counted", caseName: "class" },
+    },
     { kind: "file-unparseable", file: "src/a.ts", detail: "unexpected token" },
     {
       kind: "setting-undeclared",
@@ -96,7 +109,7 @@ describe("runnerFailureSchema", () => {
   it("refuses a piece-invalid failure with no piece root", () => {
     const parsed = runnerFailureSchema.safeParse({
       kind: "piece-invalid",
-      detail: "no check export",
+      detail: { kind: "unconverted", text: "no check export" },
     });
 
     expect(parsed.success).toBe(false);
@@ -124,12 +137,18 @@ describe("runnerFailureSchema", () => {
 
 describe("runnerFailuresSchema", () => {
   it.each([
-    { name: "one failure", failures: [{ kind: "tool-failed", detail: "crashed" }] },
+    {
+      name: "one failure",
+      failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } }],
+    },
     {
       name: "several failures",
       failures: [
-        { kind: "tool-failed", detail: "crashed" },
-        { kind: "plugin-conflict", detail: "two plugins named acme" },
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } },
+        {
+          kind: "plugin-conflict",
+          detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+        },
       ],
     },
   ] as const)("carries $name across the wire", ({ failures }) => {

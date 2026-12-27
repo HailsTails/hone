@@ -15,7 +15,8 @@ import type {
   ScriptOptionCause,
   UnreadableScriptForm,
 } from "../../../domain/runner/runner-result-types.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 
 export type CheckSubject = { readonly check: CheckAddressText };
 export type ScannedRule<Subject extends object> = {
@@ -673,7 +674,7 @@ const scriptOptionsOf = <Subject extends object>(request: {
   );
 };
 
-const locatedScan = <Subject extends object>(request: {
+const createLocatedScan = <Subject extends object>(request: {
   readonly scan: Result<PackageJsonScan<Subject>, RunnerFailure>;
   readonly locationText: string;
   readonly baseSegments: readonly string[];
@@ -692,7 +693,12 @@ const locatedScan = <Subject extends object>(request: {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `script "${request.script}" in ${request.path} names --suppressions-location ${request.locationText}, which is not a repo path`,
+        detail: {
+          kind: "suppressions-location-outside-repository",
+          file: request.path,
+          script: request.script,
+          location: request.locationText,
+        },
       },
     };
   }
@@ -771,7 +777,7 @@ export const unreadableScriptExceptions = <Subject extends object>(request: {
     })),
   );
 
-const scriptScan = <Subject extends object>(
+const scanScript = <Subject extends object>(
   request: ScriptRequest<Subject>,
 ): Result<PackageJsonScan<Subject>, RunnerFailure> => {
   const commands = shellCommandsOf({ script: request.scriptText });
@@ -787,7 +793,7 @@ const scriptScan = <Subject extends object>(
     )
     .reduce<Result<PackageJsonScan<Subject>, RunnerFailure>>(
       (scan, locationText) =>
-        locatedScan({
+        createLocatedScan({
           scan,
           locationText,
           baseSegments,
@@ -816,7 +822,7 @@ const mergedScriptScan = <Subject extends object>(request: {
   if (request.scan.outcome === "failed") {
     return request.scan;
   }
-  const scanned = scriptScan({
+  const scanned = scanScript({
     path: request.path,
     script: request.script,
     scriptText: request.scriptText,
@@ -853,35 +859,42 @@ export type PackageScripts = Readonly<Record<string, string>>;
 export const trackedPackagePaths = (paths: readonly RepoPath[]): readonly RepoPath[] =>
   paths.filter((path) => basename(path) === "package.json");
 
-export const packageScriptsOf = (request: {
+export const mapTextToPackageScripts = (request: {
   readonly path: RepoPath;
   readonly text: string;
 }): Result<PackageScripts, RunnerFailure> => {
-  const json = parsedJson({ text: request.text });
+  const json = mapTextToJson({ text: request.text });
   if (json.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "tool-failed", detail: `${request.path}: ${json.error}` },
-    };
-  }
-  const packageJson = packageJsonSchema.safeParse(json.value);
-  if (!packageJson.success) {
     return {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `${request.path}: ${z.prettifyError(packageJson.error)}`,
+        detail: { kind: "package-manifest-unparseable", file: request.path, detail: json.error },
       },
     };
   }
-  return { outcome: "ok", value: packageJson.data.scripts ?? {} };
+  const packageJson = readDocumentFields({ schema: packageJsonSchema, document: json.value });
+  if (packageJson.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "package-manifest-refused",
+          file: request.path,
+          fields: packageJson.error,
+        },
+      },
+    };
+  }
+  return { outcome: "ok", value: packageJson.value.scripts ?? {} };
 };
 
 export type PackageScriptsReader = (request: {
   readonly packagePath: RepoPath;
 }) => Result<PackageScripts, RunnerFailure>;
 
-export const packageScriptsReaderOf =
+export const createPackageScriptsReader =
   (request: {
     readonly fileText: Pick<FileTextPort, "read">;
     readonly path: PathPort;
@@ -897,7 +910,7 @@ export const packageScriptsReaderOf =
         error: { kind: "file-unreadable", file: packagePath, detail: text.error.detail },
       };
     }
-    return packageScriptsOf({ path: packagePath, text: text.value });
+    return mapTextToPackageScripts({ path: packagePath, text: text.value });
   };
 
 export type PackageScriptScanRequest<Subject extends object> = {

@@ -499,7 +499,7 @@ describe("runSpeedBaseline", () => {
         kind: "usage-refused",
         refusal: {
           kind: "usage-refused",
-          detail: expect.any(String),
+          problem: { kind: "options-unparsed", parserText: expect.any(String) },
           usage: expect.stringContaining("--base-revision <revision>"),
         },
       },

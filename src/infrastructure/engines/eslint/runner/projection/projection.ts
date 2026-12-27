@@ -1,8 +1,9 @@
 import type { FileRemovalPort } from "../../../../../application/ports/file-system/file-removal-port.ts";
-import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
+import type { ProjectedFileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
@@ -132,7 +133,7 @@ export const projectionState = (request: {
 };
 
 type ProjectionFile = {
-  readonly fileText: FileTextPort;
+  readonly fileText: ProjectedFileTextPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly file: RepoPath;
@@ -158,15 +159,25 @@ export const currentProjection = (
   };
 };
 
-const writtenProjection = (
+const writeProjectionText = (
   request: ProjectionFile & { readonly text: string },
 ): Result<ProjectionWrite, RunnerFailure> => {
   const written = request.fileText.write({
-    path: request.path.join({ segments: [request.repoRoot, request.file] }),
+    path: createAbsolutePath({ root: request.repoRoot, file: request.file }),
     text: request.text,
   });
   if (written.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "tool-failed", detail: written.error.detail } };
+    return {
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "projection-unwritten",
+          file: request.file,
+          detail: written.error.detail,
+        },
+      },
+    };
   }
   return { outcome: "ok", value: { path: request.file, effect: "written" } };
 };
@@ -181,7 +192,7 @@ export const writeProjection = (
   if (projectionState({ current: current.value, generated: request.text }) === "current") {
     return { outcome: "ok", value: { path: request.file, effect: "unchanged" } };
   }
-  return writtenProjection(request);
+  return writeProjectionText(request);
 };
 
 const fileState = (
@@ -215,8 +226,8 @@ export type ProjectionFiles = {
   readonly removeAt: (request: { readonly file: RepoPath }) => Result<void, RunnerFailure>;
 };
 
-export const projectionFilesOver = (request: {
-  readonly fileText: FileTextPort;
+export const createProjectionFiles = (request: {
+  readonly fileText: ProjectedFileTextPort;
   readonly fileRemoval: FileRemovalPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
@@ -228,7 +239,13 @@ export const projectionFilesOver = (request: {
       path: request.path.join({ segments: [request.repoRoot, file] }),
     });
     return removed.outcome === "failed"
-      ? { outcome: "failed", error: { kind: "tool-failed", detail: removed.error.detail } }
+      ? {
+          outcome: "failed",
+          error: {
+            kind: "tool-failed",
+            detail: { kind: "projection-unremoved", file, detail: removed.error.detail },
+          },
+        }
       : { outcome: "ok", value: undefined };
   },
 });

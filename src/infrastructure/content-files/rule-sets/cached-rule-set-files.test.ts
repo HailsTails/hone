@@ -47,7 +47,11 @@ describe("createCachedRuleSetFiles", () => {
       .mockReturnValueOnce({ outcome: "ok", value: { held: "absent" } })
       .mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "rule-set-invalid", path: "/repo/team-rules", detail: "unreadable" },
+        error: {
+          kind: "rule-set-invalid",
+          path: "/repo/team-rules",
+          fault: { kind: "path-not-in-repository", file: "unreadable" },
+        },
       });
     const files = createCachedRuleSetFiles({
       ruleSetFiles: { discipline, piece: vi.fn(), checks: vi.fn(), runner: vi.fn() },
@@ -70,7 +74,11 @@ describe("createCachedRuleSetFiles", () => {
       { outcome: "ok", value: { held: "absent" } },
       {
         outcome: "failed",
-        error: { kind: "rule-set-invalid", path: "/repo/team-rules", detail: "unreadable" },
+        error: {
+          kind: "rule-set-invalid",
+          path: "/repo/team-rules",
+          fault: { kind: "path-not-in-repository", file: "unreadable" },
+        },
       },
     ]);
     expect(discipline).toHaveBeenCalledTimes(2);
@@ -88,7 +96,11 @@ describe("createCachedRuleSetFiles", () => {
       .mockReturnValueOnce({ outcome: "ok", value: { held: "absent" } })
       .mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "rule-set-invalid", path: "/install/eslint", detail: "unreadable" },
+        error: {
+          kind: "rule-set-invalid",
+          path: "/install/eslint",
+          fault: { kind: "path-not-in-repository", file: "unreadable" },
+        },
       });
     const files = createCachedRuleSetFiles({
       ruleSetFiles: { discipline: vi.fn(), piece, checks: vi.fn(), runner: vi.fn() },
@@ -125,7 +137,11 @@ describe("createCachedRuleSetFiles", () => {
       { outcome: "ok", value: { held: "absent" } },
       {
         outcome: "failed",
-        error: { kind: "rule-set-invalid", path: "/install/eslint", detail: "unreadable" },
+        error: {
+          kind: "rule-set-invalid",
+          path: "/install/eslint",
+          fault: { kind: "path-not-in-repository", file: "unreadable" },
+        },
       },
     ]);
     expect(piece).toHaveBeenCalledTimes(2);

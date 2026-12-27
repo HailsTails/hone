@@ -1,7 +1,7 @@
+import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { CheckReport } from "../../../domain/report/check-report.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -16,7 +16,6 @@ import {
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
 import type { ProjectionRequest } from "../../ports/engine/runner-module.ts";
-import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
 import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
@@ -46,16 +45,20 @@ type BeforeInput = Pick<
   "sources" | "readPiece" | "selection" | "versionOne" | "measureVersionOne" | "engine"
 > & {
   readonly check: VersionOneCheckInput;
-  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly projection: VersionOneProjectionPort;
   readonly projectionFile: RepoPath;
+  readonly settingsFile: RepoPath;
 };
 
 type Ready = { readonly selected: SelectionReading; readonly tree: CheckedTree };
 
 const ESLINT = "eslint";
 
-const readSelectionAndTree = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
+const readSelectionAndTree = (request: {
+  readonly check: VersionOneCheckInput;
+  readonly settingsFile: RepoPath;
+}): Result<Ready, LoadFailure> => {
+  const { check } = request;
   const read = check.selectionRepository.read();
   if (read.outcome === "failed") return read;
   const tree = readCheckedTree({
@@ -63,6 +66,7 @@ const readSelectionAndTree = (check: VersionOneCheckInput): Result<Ready, LoadFa
     excluded: read.value.excluded,
     fixtures: [],
     eslintConfigRoots: read.value.eslintConfigRoots,
+    settingsFile: request.settingsFile,
   });
   return tree.outcome === "failed"
     ? tree
@@ -276,7 +280,7 @@ export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
   let readiness: Result<Ready, LoadFailure> | undefined;
   const before: ReadBefore = {
     request,
-    readReady: () => (readiness ??= readSelectionAndTree(request.check)),
+    readReady: () => (readiness ??= readSelectionAndTree(request)),
   };
   return {
     enginePass: createBeforeEnginePass(before),

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { CATALOGUE_NAME } from "../../../src/domain/language-layer/catalogue-name.ts";
 import { DOC_PAGES } from "../../../src/domain/report/doc-page.ts";
 import type { Result } from "../../../src/domain/result.ts";
-import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
+import { mapZodErrorToText } from "../../../src/infrastructure/content-files/zod-text.ts";
 import {
   namedPieceImplementationSchema,
   namedPieceModuleScopeSchema,
@@ -20,12 +21,9 @@ import { CHANGELOG_FILE } from "../../release/changelog.ts";
 import type { ModuleExport } from "../published-manifest/published-manifest.ts";
 import { mapPathToDataShipping } from "../shipped-files/shipped-data.ts";
 import { PUBLIC_TYPE_ENTRIES } from "../type-declarations/package-declarations.ts";
+import type { BuildFailure } from "./build-failure.ts";
 
-export type PlanFailure = {
-  readonly kind: "piece-invalid";
-  readonly path: string;
-  readonly detail: string;
-};
+export type PlanFailure = Extract<BuildFailure, { readonly kind: "piece-invalid" }>;
 
 export type PieceText = { readonly path: string; readonly text: string };
 
@@ -164,10 +162,8 @@ type ParsedPiece = {
   readonly file: PieceFile;
 };
 
-const parsedPieceOf = (request: {
-  readonly piece: PieceText;
-}): Result<ParsedPiece, PlanFailure> => {
-  const document = parsedJson({ text: request.piece.text });
+const readPiece = (request: { readonly piece: PieceText }): Result<ParsedPiece, PlanFailure> => {
+  const document = mapTextToJson({ text: request.piece.text });
   if (document.outcome === "failed") {
     return {
       outcome: "failed",
@@ -185,7 +181,7 @@ const parsedPieceOf = (request: {
         error: {
           kind: "piece-invalid",
           path: request.piece.path,
-          detail: z.prettifyError(parsed.error),
+          detail: mapZodErrorToText({ error: parsed.error }),
         },
       };
 };
@@ -198,41 +194,40 @@ const modulesNamedIn = (request: { readonly settings: PieceModuleSettings }): re
 const pieceFolderOf = (request: { readonly path: string }): string =>
   request.path.slice(0, request.path.lastIndexOf("/"));
 
-const createPieceModuleFolder = (request: {
+type NamedPieceFile = Extract<PieceFile, { readonly kind: "named" }>["file"];
+
+const createModuleFolder = (request: {
   readonly path: string;
-  readonly file: z.infer<typeof namedPieceFileSchema>;
+  readonly folder: string;
+  readonly file: NamedPieceFile;
 }): string => {
   const { implementation, moduleScope } = request.file;
   if (moduleScope === "shared") {
     return createSharedPluginFolderSegments({ installRoot: "" }).slice(1).join("/");
   }
-  if (moduleScope === "runner") {
-    const engine = engineIdSchema.safeParse(NAMED_PIECE_FILE.exec(request.path)?.[1]);
-    if (engine.success) {
-      return createRunnerFolderSegments({ installRoot: "", mechanism: engine.data })
-        .slice(1)
-        .join("/");
-    }
+  const engine = engineIdSchema.safeParse(NAMED_PIECE_FILE.exec(request.path)?.[1]);
+  if (moduleScope === "runner" && engine.success) {
+    return createRunnerFolderSegments({ installRoot: "", mechanism: engine.data })
+      .slice(1)
+      .join("/");
   }
-  const folder = pieceFolderOf({ path: request.path });
-  if (implementation === undefined) return folder;
-  const mechanismFolder = pieceFolderOf({ path: pieceFolderOf({ path: folder }) });
+  if (implementation === undefined) return request.folder;
+  const mechanismFolder = pieceFolderOf({ path: pieceFolderOf({ path: request.folder }) });
   return `${mechanismFolder}/${implementation.symptom}/${implementation.check}`;
 };
 
-const pieceModuleEntries = (request: ParsedPiece): readonly string[] => {
+const mapPieceToModules = (request: ParsedPiece): readonly string[] => {
+  const { path } = request.piece;
+  const folder = pieceFolderOf({ path });
   const { kind, file } = request.file;
   if (kind === "legacy") {
-    const folder = pieceFolderOf({ path: request.piece.path });
     return file.clauses.flatMap(({ settings }) =>
       modulesNamedIn({ settings }).map((module) => `${folder}/${module}`),
     );
   }
-  const { settings } = file;
-  const moduleFolder = createPieceModuleFolder({ path: request.piece.path, file });
-  return settings === undefined
-    ? []
-    : modulesNamedIn({ settings }).map((module) => `${moduleFolder}/${module}`);
+  if (file.settings === undefined) return [];
+  const moduleFolder = createModuleFolder({ path, folder, file });
+  return modulesNamedIn({ settings: file.settings }).map((module) => `${moduleFolder}/${module}`);
 };
 
 type MechanismImport = "by-package-name" | "by-path";
@@ -264,7 +259,7 @@ const exportedModulesOf = (request: {
 }): readonly ModuleExport[] => {
   const pieces = request.pieces.filter((piece) => mechanismImportOf(piece) === "by-package-name");
   return [
-    ...new Set(pieces.flatMap(pieceModuleEntries).map((path) => builtModulePath({ path }))),
+    ...new Set(pieces.flatMap(mapPieceToModules).map((path) => builtModulePath({ path }))),
     ...pieces.flatMap(sharedEslintExport),
   ];
 };
@@ -296,25 +291,34 @@ const builtClauseOf = (request: { readonly clause: unknown }): unknown =>
       )
     : request.clause;
 
-const builtPieceOf = ({ document }: { readonly document: unknown }): unknown => {
-  if (!isRecord(document)) return document;
-  return Object.fromEntries(
-    Object.entries(document).map(([key, field]) => {
-      if (key === "clauses" && Array.isArray(field)) {
-        return [key, field.map((clause: unknown) => builtClauseOf({ clause }))];
-      }
-      if (key === "settings" && document["version"] === 2) {
-        return [key, builtSettingsOf({ settings: field })];
-      }
-      return [key, field];
-    }),
-  );
+const mapFieldToBuiltField = (request: {
+  readonly document: JsonRecord;
+  readonly key: string;
+  readonly field: unknown;
+}): unknown => {
+  const { document, key, field } = request;
+  if (key === "clauses" && Array.isArray(field)) {
+    return field.map((clause: unknown) => builtClauseOf({ clause }));
+  }
+  return key === "settings" && document["version"] === 2
+    ? builtSettingsOf({ settings: field })
+    : field;
 };
 
-const builtPieceText = (request: { readonly document: unknown }): string =>
-  `${JSON.stringify(builtPieceOf({ document: request.document }), null, 2)}\n`;
+const mapPieceToBuiltPiece = ({ document }: { readonly document: unknown }): unknown =>
+  isRecord(document)
+    ? Object.fromEntries(
+        Object.entries(document).map(([key, field]) => [
+          key,
+          mapFieldToBuiltField({ document, key, field }),
+        ]),
+      )
+    : document;
 
-const parsedPieces = (request: {
+const builtPieceText = (request: { readonly document: unknown }): string =>
+  `${JSON.stringify(mapPieceToBuiltPiece({ document: request.document }), null, 2)}\n`;
+
+const mapPieceTextsToParsedPieces = (request: {
   readonly pieces: readonly PieceText[];
 }): Result<readonly ParsedPiece[], PlanFailure> =>
   request.pieces.reduce<Result<readonly ParsedPiece[], PlanFailure>>(
@@ -322,7 +326,7 @@ const parsedPieces = (request: {
       if (sofar.outcome === "failed") {
         return sofar;
       }
-      const parsed = parsedPieceOf({ piece });
+      const parsed = readPiece({ piece });
       return parsed.outcome === "failed"
         ? parsed
         : { outcome: "ok", value: [...sofar.value, parsed.value] };
@@ -342,14 +346,14 @@ export const packagePlanOf = (request: {
   readonly sourcePaths: readonly string[];
   readonly pieces: readonly PieceText[];
 }): Result<PackagePlan, PlanFailure> => {
-  const pieces = parsedPieces({ pieces: request.pieces });
+  const pieces = mapPieceTextsToParsedPieces({ pieces: request.pieces });
   if (pieces.outcome === "failed") {
     return pieces;
   }
   const processEntries = shippedPaths(request).filter((path) =>
     PROCESS_ENTRY_SHAPES.some((shape) => shape.test(path)),
   );
-  const pieceModules = pieces.value.flatMap(pieceModuleEntries);
+  const pieceModules = pieces.value.flatMap(mapPieceToModules);
   return {
     outcome: "ok",
     value: {

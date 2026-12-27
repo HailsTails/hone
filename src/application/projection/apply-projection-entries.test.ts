@@ -111,7 +111,7 @@ describe("applyProjectionEntries", () => {
     expect(written).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "projection",
         failure: { kind: "file-unremovable", file: "hone.eslint.ts", detail: "EACCES" },
       },
     });
@@ -147,7 +147,7 @@ describe("applyProjectionEntries", () => {
     expect(written).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "files",
         failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
       },
     });
@@ -278,7 +278,7 @@ describe("applyProjectionEntries", () => {
     expect(written).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "files",
         failure: { kind: "file-unreadable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
       },
     });
@@ -306,7 +306,7 @@ describe("applyProjectionEntries", () => {
     expect(written).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "files",
         failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
       },
     });

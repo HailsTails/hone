@@ -323,7 +323,6 @@ const WHOLE_WALKER_ONLY_REPORT = {
 describe("adopting named checks with an ESLint check adopted but not run, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const greeting = createRepoPath("src/greeting.ts");
@@ -338,7 +337,7 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
     assert(exceptionsFolder.outcome === "ok");
 
     const checked = await runCheck({
-      eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
+      eslint: createEslintWithoutPeers({ projectionFiles }),
       settings: NOT_RUNNING_NAMING_CONVENTION,
       paths: {
         settingsFile: settingsFile.value,
@@ -444,7 +443,6 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
 describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const greeting = createRepoPath("src/greeting.ts");
@@ -459,7 +457,7 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
     assert(exceptionsFolder.outcome === "ok");
 
     const checked = await runCheck({
-      eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
+      eslint: createEslintWithoutPeers({ projectionFiles }),
       settings: `{
   "version": 2,
   "ruleSets": {},

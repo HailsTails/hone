@@ -106,20 +106,25 @@ it.each([
   {
     namespace: {},
     failure: {
-      kind: "runner-invalid",
-      mechanism: "walker",
-      detail: expect.stringContaining("loadLandingDirectives"),
+      kind: "engine-invalid",
+      engine: "walker",
+      fault: {
+        kind: "module-refused",
+        fields: [
+          { kind: "field-refused", path: ["loadLandingDirectives"], refusal: { kind: "missing" } },
+        ],
+      },
     },
   },
   {
     namespace: { loadLandingDirectives: vi.fn().mockRejectedValue(new Error("compiler missing")) },
     failure: {
-      kind: "runner-failed",
-      mechanism: "walker",
+      kind: "engine-failed",
+      engine: "walker",
       failures: [
         {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("compiler missing"),
+          detail: { kind: "call-threw", detail: "compiler missing" },
         },
       ],
     },

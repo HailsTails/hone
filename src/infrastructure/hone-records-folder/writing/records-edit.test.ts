@@ -94,7 +94,13 @@ describe("adding records to the documents hone-records holds", () => {
       outcome: "failed",
       error: {
         kind: "records-documents",
-        refusals: [{ kind: "document-refused", file: debtFile.value, issues: expect.any(Array) }],
+        refusals: [
+          {
+            kind: "document-refused",
+            file: debtFile.value,
+            fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+          },
+        ],
       },
     });
   });
@@ -182,7 +188,15 @@ describe("removing records from the documents hone-records holds", () => {
       outcome: "failed",
       error: {
         kind: "records-documents",
-        refusals: [{ kind: "document-refused", file: debtFile.value, issues: expect.any(Array) }],
+        refusals: [
+          {
+            kind: "document-refused",
+            file: debtFile.value,
+            fields: [
+              { kind: "field-refused", path: [], refusal: { kind: "wrong-type", type: "object" } },
+            ],
+          },
+        ],
       },
     });
   });
@@ -318,7 +332,7 @@ describe("repointing records at the path their file moved to", () => {
           {
             kind: "document-refused",
             file: debtFile.value,
-            issues: [{ path: ["version"], message: expect.any(String) }],
+            fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
           },
         ],
       },
@@ -347,7 +361,13 @@ describe("repointing records at the path their file moved to", () => {
           {
             kind: "document-refused",
             file: debtFile.value,
-            issues: [{ path: ["records", 1], message: expect.any(String) }],
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["records", 1],
+                refusal: { kind: "wrong-type", type: "object" },
+              },
+            ],
           },
         ],
       },
@@ -456,7 +476,13 @@ describe("recounting debt in the documents hone-records holds", () => {
           {
             kind: "document-refused",
             file: debtFile.value,
-            issues: [{ path: ["records", 1], message: expect.any(String) }],
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["records", 1],
+                refusal: { kind: "wrong-type", type: "object" },
+              },
+            ],
           },
         ],
       },

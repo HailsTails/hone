@@ -1,4 +1,5 @@
 import type { FileNotInGit } from "../../domain/report/run-report.ts";
+import { mapGitFaultToText } from "./git-fault-text.ts";
 import { quoted } from "./printed-text.ts";
 
 export const mapFileNotInGitToLine = (request: { readonly notInGit: FileNotInGit }): string => {
@@ -9,6 +10,6 @@ export const mapFileNotInGitToLine = (request: { readonly notInGit: FileNotInGit
     case "unheld":
       return `${quoted({ text: notInGit.name })}, a name Hone can't hold as a repository path`;
     case "unlisted":
-      return `git could not list them: ${notInGit.failure.command}: ${notInGit.failure.detail}`;
+      return `git could not list them: ${notInGit.failure.command}: ${mapGitFaultToText(notInGit.failure)}`;
   }
 };

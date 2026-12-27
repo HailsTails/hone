@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { OffBlock } from "../../../../../application/ports/engine/projection-steps.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -11,6 +12,7 @@ import type { CurrentProjection, ProjectionFiles } from "../projection/projectio
 import type { ConfigRoot } from "./projection-slices.ts";
 import {
   createNamespaceImports,
+  createNamespacePluginSpecifier,
   type ProjectionRule,
   type ProjectionSource,
   type SliceOrigin,
@@ -269,14 +271,71 @@ export default [
       error: {
         kind: "piece-invalid",
         pieceRoot: "D:\\pieces\\CD-14",
-        detail:
-          "the piece is on a different root from the repository, so the committed projection cannot import it by a relative path",
+        detail: {
+          kind: "on-another-root",
+        },
+      },
+    });
+  });
+});
+
+describe("createNamespacePluginSpecifier", () => {
+  it("is tool-failed, naming the importing folder, when Hone is installed on another drive", () => {
+    const roots = {
+      repoRoot: WINDOWS_REPO_ROOT,
+      importingDirectory: "C:\\repo\\packages\\web",
+      installRoot: "D:\\hone",
+    };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, importingDirectory, installRoot } = roots;
+
+    const specifier = createNamespacePluginSpecifier({
+      importingDirectory,
+      origin: { ...WINDOWS_ORIGIN, repoRoot, installRoot },
+    });
+
+    expect(specifier).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "namespace-plugin-unimportable",
+          importingDirectory: "C:\\repo\\packages\\web",
+        },
       },
     });
   });
 });
 
 describe("createNamespaceImports", () => {
+  it("is tool-failed, naming the reused rules and the importing folder, when Hone is installed on another drive", () => {
+    const roots = {
+      repoRoot: WINDOWS_REPO_ROOT,
+      importingDirectory: "C:\\repo\\packages\\web",
+      installRoot: "D:\\hone",
+    };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, importingDirectory, installRoot } = roots;
+
+    const namespaces = createNamespaceImports({
+      rules: [{ ...CLASS_RULE, source: { kind: "reused", reuses: "typescript-eslint" } }],
+      importingDirectory,
+      origin: { ...WINDOWS_ORIGIN, repoRoot, installRoot },
+    });
+
+    expect(namespaces).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "reused-rules-unimportable",
+          reuses: "typescript-eslint",
+          importingDirectory: "C:\\repo\\packages\\web",
+        },
+      },
+    });
+  });
+
   it("groups each namespace's sources and imports each from the given folder, a reused source by its package entry", () => {
     const packageFolder = createAbsoluteRoot("/repo/packages/a");
     assert(packageFolder.outcome === "ok");
@@ -514,7 +573,7 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
       }),
       removeAt: vi.fn<ProjectionFiles["removeAt"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "tool-failed", detail: "EPERM" },
+        error: { kind: "tool-failed", detail: { kind: "unconverted", text: "EPERM" } },
       }),
     };
 
@@ -529,7 +588,10 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
       trackedPaths: [oldSliceFile],
     });
 
-    expect(writes).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: "EPERM" } });
+    expect(writes).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "EPERM" } },
+    });
   });
 });
 

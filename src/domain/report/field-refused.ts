@@ -1,20 +1,105 @@
-type FieldTypes = readonly ["string", "array", "object"];
+import type { JsonKind } from "../settings/json-values/json-kind.ts";
+
+type FieldTypes = readonly ["string", "array", "object", "number", "integer", "function"];
 
 export type FieldType = FieldTypes[number];
 
-export const FIELD_TYPES: FieldTypes = ["string", "array", "object"];
+export const FIELD_TYPES: FieldTypes = [
+  "string",
+  "array",
+  "object",
+  "number",
+  "integer",
+  "function",
+];
+
+type TextForms = readonly [
+  "catalogue-name",
+  "check-address",
+  "repo-path",
+  "recorded-reach",
+  "package-name",
+  "outside-party",
+  "clause-address",
+  "recorded-text",
+  "repo-path-without-wildcards",
+  "listed-address",
+  "rule-set-name",
+  "discipline-id",
+  "clause-id",
+  "edition",
+  "commit",
+  "absolute-path",
+  "rule-set-location",
+  "check-state",
+  "generated-folder",
+  "generated-wildcards",
+  "generated-ending",
+  "layer-name",
+  "test-file-suffix",
+  "folder-name",
+  "piece-module",
+  "oxlint-rule-id",
+];
+
+export type TextForm = TextForms[number];
+
+export const TEXT_FORMS: TextForms = [
+  "catalogue-name",
+  "check-address",
+  "repo-path",
+  "recorded-reach",
+  "package-name",
+  "outside-party",
+  "clause-address",
+  "recorded-text",
+  "repo-path-without-wildcards",
+  "listed-address",
+  "rule-set-name",
+  "discipline-id",
+  "clause-id",
+  "edition",
+  "commit",
+  "absolute-path",
+  "rule-set-location",
+  "check-state",
+  "generated-folder",
+  "generated-wildcards",
+  "generated-ending",
+  "layer-name",
+  "test-file-suffix",
+  "folder-name",
+  "piece-module",
+  "oxlint-rule-id",
+];
 
 export type FieldRefusal =
   | { readonly kind: "missing" }
   | { readonly kind: "wrong-type"; readonly type: FieldType }
   | { readonly kind: "text-too-short"; readonly minimum: number }
   | { readonly kind: "list-too-short"; readonly minimum: number }
+  | { readonly kind: "list-too-long"; readonly maximum: number }
+  | { readonly kind: "number-too-small"; readonly minimum: number }
   | { readonly kind: "value-not-allowed"; readonly allowed: readonly (string | number)[] }
-  | { readonly kind: "not-a-catalogue-name" }
+  | { readonly kind: "text-misformed"; readonly form: TextForm }
   | { readonly kind: "fits-no-form" }
-  | { readonly kind: "key-not-allowed" };
+  | { readonly kind: "key-not-allowed" }
+  | { readonly kind: "key-renamed"; readonly to: string }
+  | { readonly kind: "entry-out-of-order"; readonly previous: string }
+  | { readonly kind: "kind-unlike-default"; readonly expected: JsonKind }
+  | { readonly kind: "default-not-a-choice" }
+  | { readonly kind: "setting-reserved-for-editions" }
+  | { readonly kind: "setting-held-by-implementation" }
+  | { readonly kind: "value-repeated"; readonly first: number }
+  | { readonly kind: "differs-from-folder"; readonly folder: string }
+  | { readonly kind: "clause-undeclared"; readonly discipline: string }
+  | {
+      readonly kind: "case-edition-undeclared";
+      readonly edition: string;
+      readonly sourceCase: string;
+    };
 
-type FieldPath = readonly (string | number)[];
+export type FieldPath = readonly (string | number)[];
 
 export type FieldRefused = {
   readonly kind: "field-refused";

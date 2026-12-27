@@ -14,13 +14,20 @@ import type {
 } from "../../domain/records/discipline-exceptions/exception-entry.ts";
 import type {
   AuthorisedLocationEntry,
+  ChainJudgement,
   ExceptionReading,
   ExceptionRecord,
   FileCarveOutEntry,
   InvalidRecord,
   RecordPlace,
 } from "../../domain/records/discipline-exceptions/exception-record.ts";
+import type {
+  ImportedKind,
+  ImportRefusal,
+} from "../../domain/records/discipline-exceptions/import-refusal.ts";
 import type { RecordedWhyChain } from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+import type { RecordFault } from "../../domain/records/hone-records/hone-record.ts";
+import type { FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
 import { basePathOf } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -32,19 +39,14 @@ import {
   compareClauseAddresses,
 } from "../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
-import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { FileExceptionWhyChains } from "../../domain/settings/selection/file-exception-why-chains.ts";
 import type { SelectedClause, Selection } from "../../domain/settings/selection/selection.ts";
-import { parsedJson } from "../content-files/parsed-json.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
+import { mapTextToJson } from "../content-files/parsed-json.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
-import {
-  mapImportRefusalToDetail,
-  type ImportedKind,
-  type ImportRefusal,
-} from "./import-refusal.ts";
-import { legacyWhyChainSchema, versionOneWhyChainSchema } from "./version-one-why-chain.ts";
+import { readLegacyWhyChain, readVersionOneWhyChain } from "./version-one-why-chain.ts";
 
 type IndexedRecord = {
   readonly index: number;
@@ -89,13 +91,11 @@ export const isStructuralExceptionEntryEqual: Equal<
   StructuralExceptionEntry
 > = true;
 
-export const exceptionEntriesOfDocument = (request: {
+export const mapDocumentToExceptionEntries = (request: {
   readonly document: unknown;
-}): Result<readonly StructuralExceptionEntry[], { readonly detail: string }> => {
-  const parsed = exceptionsFileSchema.safeParse(request.document);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data.exceptions }
-    : { outcome: "failed", error: { detail: z.prettifyError(parsed.error) } };
+}): Result<readonly StructuralExceptionEntry[], readonly FieldRefused[]> => {
+  const read = readDocumentFields({ schema: exceptionsFileSchema, document: request.document });
+  return read.outcome === "ok" ? { outcome: "ok", value: read.value.exceptions } : read;
 };
 
 const RECORDS_DOCUMENT_KEYS: readonly string[] = Object.keys(exceptionsFileSchema.shape);
@@ -138,9 +138,10 @@ type LegacySource = {
   readonly index: number;
 };
 
-const recordedTextSchema = z
-  .string()
-  .refine((text) => text.trim().length > 0, { error: "must not be blank" });
+const recordedTextSchema = z.stringFormat<TextForm>(
+  "recorded-text",
+  (text) => text.trim().length > 0,
+);
 
 const existingAuthorisationProvenanceSchema = z.strictObject({
   kind: z.literal("existing-authorisation"),
@@ -296,13 +297,13 @@ const sameIdentity = (request: {
     ? "same"
     : "different";
 
-const legacyListing = (request: {
+const readLegacyListing = (request: {
   readonly sourceTextsAtBase: ReadonlyMap<RepoPath, string>;
   readonly source: LegacySource;
   readonly file: RepoPath;
 }): "listed" | "not-listed" => {
   const text = request.sourceTextsAtBase.get(request.source.path);
-  const document = text === undefined ? undefined : parsedJson({ text });
+  const document = text === undefined ? undefined : mapTextToJson({ text });
   if (document === undefined || document.outcome === "failed") {
     return "not-listed";
   }
@@ -315,10 +316,10 @@ const legacyListing = (request: {
 
 const refuseImport = (request: {
   readonly refusal: ImportRefusal;
-  readonly importedKind: ImportedKind;
+  readonly imported: ImportedKind;
 }): Result<never, EntryProblem> => ({
   outcome: "failed",
-  error: { kind: "import-unverified", detail: mapImportRefusalToDetail(request) },
+  error: { kind: "import-unverified", ...request },
 });
 
 const PATH_CHARACTER_BESIDES_DOT = "[\\p{L}\\p{N}\\p{M}_\\/\\-+~@＿／－＋～＠．]";
@@ -388,7 +389,7 @@ const importAgainstBase = <ImportedRecord>(request: {
   ) {
     return refuseImport({
       refusal: { kind: "edited" },
-      importedKind: request.identity.kind,
+      imported: request.identity.kind,
     });
   }
   const fileAtBase = basePathOf({
@@ -400,8 +401,11 @@ const importAgainstBase = <ImportedRecord>(request: {
     source !== "not-legacy-source" &&
     source.directory === LEGACY_DIRECTORY_OF[request.provenance.kind] &&
     source.discipline === request.discipline.toUpperCase() &&
-    legacyListing({ sourceTextsAtBase: baseline.sourceTextsAtBase, source, file: fileAtBase }) ===
-      "listed";
+    readLegacyListing({
+      sourceTextsAtBase: baseline.sourceTextsAtBase,
+      source,
+      file: fileAtBase,
+    }) === "listed";
   return listed
     ? { outcome: "ok", value: request.record }
     : refuseImport({
@@ -411,7 +415,7 @@ const importAgainstBase = <ImportedRecord>(request: {
           file: fileAtBase,
           listing: `${LEGACY_DIRECTORY_OF[request.provenance.kind]}/${request.discipline.toLowerCase()}.json`,
         },
-        importedKind: request.identity.kind,
+        imported: request.identity.kind,
       });
 };
 
@@ -438,33 +442,17 @@ const recordedFile = (request: { readonly file: string }): Result<RepoPath, Entr
     : { outcome: "failed", error: { kind: "file-not-repo-path", file: request.file } };
 };
 
-const LEGACY_CHAIN_NEW_OR_EDITED = `a new or edited entry's whyChain follows the causal contract (docs/why-chain-contract.md in the ${TOOL_IDENTITY.packageName} package); a chain without rootCheck and readback is accepted only while --base-revision holds its entry unchanged`;
-
-const chainRefused = (request: { readonly detail: string }): Result<never, EntryProblem> => ({
-  outcome: "failed",
-  error: { kind: "why-chain-refused", detail: request.detail },
-});
-
-const causalChainOf = (request: {
-  readonly whyChain: unknown;
-  readonly preface: readonly string[];
+const mapChainToRecorded = (request: {
+  readonly chain: Result<RecordedWhyChain, readonly RecordFault[]>;
+  readonly judged: ChainJudgement;
 }): Result<RecordedWhyChain, EntryProblem> => {
-  const parsed = versionOneWhyChainSchema.safeParse(request.whyChain);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
-    : chainRefused({ detail: [...request.preface, z.prettifyError(parsed.error)].join("\n") });
+  const { chain, judged } = request;
+  return chain.outcome === "ok"
+    ? chain
+    : { outcome: "failed", error: { kind: "why-chain-refused", judged, faults: chain.error } };
 };
 
-const legacyChainOf = (request: {
-  readonly whyChain: unknown;
-}): Result<RecordedWhyChain, EntryProblem> => {
-  const parsed = legacyWhyChainSchema.safeParse(request.whyChain);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
-    : chainRefused({ detail: z.prettifyError(parsed.error) });
-};
-
-const judgedWhyChain = (request: {
+const readJudgedWhyChain = (request: {
   readonly whyChain: unknown;
   readonly entry: StructuralExceptionEntry;
   readonly baseline: ExceptionBaseline;
@@ -472,12 +460,16 @@ const judgedWhyChain = (request: {
   judgedAtBase({
     evidence: { whyChain: request.whyChain },
     baseline: request.baseline,
-    inFull: () => causalChainOf({ whyChain: request.whyChain, preface: [] }),
-    unjudged: () => legacyChainOf(request),
+    inFull: () =>
+      mapChainToRecorded({ chain: readVersionOneWhyChain(request), judged: "as-stated" }),
+    unjudged: () => mapChainToRecorded({ chain: readLegacyWhyChain(request), judged: "as-stated" }),
     againstBase: (base) =>
       heldAtBase({ entry: request.entry, baseline: base }) === "held"
-        ? legacyChainOf(request)
-        : causalChainOf({ whyChain: request.whyChain, preface: [LEGACY_CHAIN_NEW_OR_EDITED] }),
+        ? mapChainToRecorded({ chain: readLegacyWhyChain(request), judged: "as-stated" })
+        : mapChainToRecorded({
+            chain: readVersionOneWhyChain(request),
+            judged: "as-new-or-edited",
+          }),
   });
 
 type ClauseSelection = { readonly clause: ClauseAddress; readonly mechanism: EngineId };
@@ -519,7 +511,7 @@ const mapEntryToClauseSelection = (request: {
   if (!address.success) {
     return {
       outcome: "failed",
-      error: { kind: "clause-unparseable", detail: z.prettifyError(address.error) },
+      error: { kind: "clause-unparseable", clause: request.entry.clause },
     };
   }
   const clause = address.data;
@@ -536,7 +528,7 @@ const mapEntryToClauseSelection = (request: {
   return { outcome: "ok", value: { clause, mechanism: standing.selected.mechanism } };
 };
 
-const fileRecordOf = (request: {
+const createFileRecord = (request: {
   readonly evidence: Unjudged<AuthorisedLocationEntry> | Unjudged<FileCarveOutEntry>;
   readonly entry: StructuralExceptionEntry;
   readonly clause: ClauseAddress;
@@ -546,7 +538,7 @@ const fileRecordOf = (request: {
 }): Result<ExceptionRecord, EntryProblem> => {
   const { evidence, entry, clause, mechanism, file, baseline } = request;
   if (evidence.whyChain !== undefined) {
-    const whyChain = judgedWhyChain({ whyChain: evidence.whyChain, entry, baseline });
+    const whyChain = readJudgedWhyChain({ whyChain: evidence.whyChain, entry, baseline });
     return whyChain.outcome === "failed"
       ? whyChain
       : {
@@ -567,7 +559,7 @@ const fileRecordOf = (request: {
   });
 };
 
-const parsedFileRecord = <
+const readFileRecord = <
   Evidence extends Unjudged<AuthorisedLocationEntry> | Unjudged<FileCarveOutEntry>,
 >(request: {
   readonly entry: Exclude<StructuralExceptionEntry, { readonly kind: "clause-wide-carve-out" }>;
@@ -580,22 +572,26 @@ const parsedFileRecord = <
   if (file.outcome === "failed") {
     return file;
   }
-  const evidence = request.schema.safeParse(entry);
-  return evidence.success
-    ? fileRecordOf({ evidence: evidence.data, entry, ...selected, file: file.value, baseline })
+  const evidence = readDocumentFields({ schema: request.schema, document: entry });
+  return evidence.outcome === "ok"
+    ? createFileRecord({ evidence: evidence.value, entry, ...selected, file: file.value, baseline })
     : {
         outcome: "failed",
-        error: { kind: "evidence-refused", detail: z.prettifyError(evidence.error) },
+        error: { kind: "evidence-refused", fields: evidence.error },
       };
 };
 
-const clauseWideRecordOf = (request: {
+const createClauseWideRecord = (request: {
   readonly entry: Extract<StructuralExceptionEntry, { readonly kind: "clause-wide-carve-out" }>;
   readonly selected: ClauseSelection;
   readonly baseline: ExceptionBaseline;
 }): Result<ExceptionRecord, EntryProblem> => {
   const { entry } = request;
-  const whyChain = judgedWhyChain({ whyChain: entry.whyChain, entry, baseline: request.baseline });
+  const whyChain = readJudgedWhyChain({
+    whyChain: entry.whyChain,
+    entry,
+    baseline: request.baseline,
+  });
   return whyChain.outcome === "failed"
     ? whyChain
     : {
@@ -622,21 +618,21 @@ const mapEntryToRecord = (request: {
   }
   switch (entry.kind) {
     case "authorised-location":
-      return parsedFileRecord({
+      return readFileRecord({
         entry,
         schema: request.fileEvidence["authorised-location"],
         selected: selected.value,
         baseline,
       });
     case "file-carve-out":
-      return parsedFileRecord({
+      return readFileRecord({
         entry,
         schema: request.fileEvidence["file-carve-out"],
         selected: selected.value,
         baseline,
       });
     case "clause-wide-carve-out":
-      return clauseWideRecordOf({ entry, selected: selected.value, baseline });
+      return createClauseWideRecord({ entry, selected: selected.value, baseline });
   }
 };
 
@@ -786,14 +782,14 @@ export const importSourcesOf = (request: {
   ...new Set(request.entries.flatMap((entry) => importSourcePathsOf({ entry }))),
 ];
 
-export const exceptionEntriesOfText = (request: {
+export const mapTextToExceptionEntries = (request: {
   readonly text: string;
 }): readonly StructuralExceptionEntry[] => {
-  const document = parsedJson({ text: request.text });
+  const document = mapTextToJson({ text: request.text });
   if (document.outcome === "failed") {
     return [];
   }
-  const entries = exceptionEntriesOfDocument({ document: document.value });
+  const entries = mapDocumentToExceptionEntries({ document: document.value });
   return entries.outcome === "ok" ? entries.value : [];
 };
 

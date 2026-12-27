@@ -115,17 +115,19 @@ describe("runSpeedSample", () => {
     const install = { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE };
     const check = vi.fn<SampleCheck<SampleTimes>>();
     const removeSample = vi.fn<SampleStages["removeSample"]>().mockReturnValue([]);
+    const refusal = {
+      side: "head",
+      failure: {
+        kind: "package-manifest-unresolved",
+        detail: { kind: "parser-text", parser: "node", text: "missing" },
+      },
+    } as const;
 
     const sample = runSpeedSample({
       stages: {
-        writeSample: vi.fn<SampleStages["writeSample"]>().mockReturnValue({
-          kind: "unwritten",
-          copy: paths.firstSample,
-          refusal: {
-            side: "head",
-            failure: { kind: "package-manifest-unresolved", detail: "missing" },
-          },
-        }),
+        writeSample: vi
+          .fn<SampleStages["writeSample"]>()
+          .mockReturnValue({ kind: "unwritten", copy: paths.firstSample, refusal }),
         removeSample,
       },
       check,
@@ -138,27 +140,13 @@ describe("runSpeedSample", () => {
     });
 
     expect({ sample, checked: check.mock.calls, removed: removeSample.mock.calls }).toEqual({
-      sample: {
-        kind: "unprepared",
-        refusal: {
-          side: "head",
-          failure: { kind: "package-manifest-unresolved", detail: "missing" },
-        },
-        leftovers: [],
-      },
+      sample: { kind: "unprepared", refusal, leftovers: [] },
       checked: [],
       removed: [
         [
           {
             repo: "/work/large-repo",
-            sample: {
-              kind: "unwritten",
-              copy: "/work/head/samples/0",
-              refusal: {
-                side: "head",
-                failure: { kind: "package-manifest-unresolved", detail: "missing" },
-              },
-            },
+            sample: { kind: "unwritten", copy: "/work/head/samples/0", refusal },
           },
         ],
       ],

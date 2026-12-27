@@ -2,12 +2,13 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
   createEslintPort,
   type EslintToolchain,
-  governanceConfig,
+  createGovernanceConfig,
   type Rule,
 } from "./eslint-instance.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "./eslint-toolchain.ts";
@@ -50,7 +51,9 @@ const inlineConfigCwd = absolutePathSchema.parse(import.meta.dirname);
 
 const conformanceRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../CD-14`);
 
-const lintsGovernanceText = (request: {
+const LINTED_FILE = createDefaultPathPort({}).join({ segments: [inlineConfigCwd, "src/a.ts"] });
+
+const lintGovernanceText = (request: {
   readonly code: string;
   readonly toolchain: EslintToolchain;
 }) =>
@@ -61,7 +64,7 @@ const lintsGovernanceText = (request: {
         overrideConfigFile: true,
         ignore: false,
         allowInlineConfig: false,
-        overrideConfig: governanceConfig({
+        overrideConfig: createGovernanceConfig({
           plugins: { cd: classAndFunctionPlugin },
           rules: [{ ruleId: "cd/no-class", options: [] }],
           parser: request.toolchain.typescriptParser,
@@ -187,72 +190,99 @@ describe.each(ESLINT_LINES)("lintSourceCases over real $line", ({ modules, eslin
 
 describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", ({ modules }) => {
   it.each([
-    { form: "a disable naming no rule", code: "/* eslint-disable */\nconst a = 1;\n", line: 1 },
+    {
+      form: "a disable naming no rule",
+      code: "/* eslint-disable */\nconst a = 1;\n",
+      message: "/* eslint-disable */",
+      line: 1,
+      column: 1,
+      endLine: 1,
+      endColumn: 21,
+    },
     {
       form: "a disable naming the selected rule",
       code: "const a = 1;\n/* eslint-disable cd/no-class */\n",
+      message: "/* eslint-disable cd/no-class */",
       line: 2,
+      column: 1,
+      endLine: 2,
+      endColumn: 33,
     },
     {
       form: "a disable-line naming the selected rule",
       code: "const a = 1; // eslint-disable-line cd/no-class\n",
+      message: "// eslint-disable-line cd/no-class",
       line: 1,
+      column: 14,
+      endLine: 1,
+      endColumn: 48,
     },
     {
       form: "a disable-next-line naming the selected rule",
       code: "// eslint-disable-next-line cd/no-class\nconst a = 1;\n",
+      message: "// eslint-disable-next-line cd/no-class",
       line: 1,
+      column: 1,
+      endLine: 1,
+      endColumn: 40,
     },
     {
       form: "a disable naming the selected rule among others, with a justification",
       code: "/* eslint-disable no-console, cd/no-class -- generated */\n",
+      message: "/* eslint-disable no-console, cd/no-class -- generated */",
       line: 1,
+      column: 1,
+      endLine: 1,
+      endColumn: 58,
     },
-  ])("reports $form as inline-disable on its line", async ({ code, line }) => {
-    const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
-    assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
+  ])(
+    "reports $form as inline-disable on its line",
+    async ({ code, message, line, column, endLine, endColumn }) => {
+      const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
+      assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-    const linted = await lintsGovernanceText({ code, toolchain: toolchain.value });
+      const linted = await lintGovernanceText({ code, toolchain: toolchain.value });
 
-    expect(linted).toEqual([
-      {
-        filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
-        messages: [
-          {
-            ruleId: "hone-core/inline-config",
-            column: expect.any(Number),
-            endColumn: expect.any(Number),
-            endLine: expect.any(Number),
-            messageId: "inline-disable",
-            message: expect.any(String),
-            line,
-          },
-        ],
-      },
-    ]);
-  });
+      expect(linted).toEqual([
+        {
+          filePath: LINTED_FILE,
+          messages: [
+            {
+              ruleId: "hone-core/inline-config",
+              messageId: "inline-disable",
+              message,
+              line,
+              column,
+              endLine,
+              endColumn,
+            },
+          ],
+        },
+      ]);
+    },
+  );
 
   it("reports a rule-config comment turning the selected rule off as inline-rule-config on its line", async () => {
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-    const linted = await lintsGovernanceText({
+    const linted = await lintGovernanceText({
       code: 'const a = 1;\n/* eslint cd/no-class: "off" */\n',
       toolchain: toolchain.value,
     });
 
     expect(linted).toEqual([
       {
-        filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
+        filePath: LINTED_FILE,
         messages: [
           {
             ruleId: "hone-core/inline-config",
-            column: expect.any(Number),
-            endColumn: expect.any(Number),
-            endLine: expect.any(Number),
             messageId: "inline-rule-config",
-            message: expect.any(String),
+            message: '/* eslint cd/no-class: "off" */',
             line: 2,
+            column: 1,
+            endLine: 2,
+            endColumn: 32,
           },
         ],
       },
@@ -264,37 +294,52 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
       form: "a block disable",
       code: "const a = 1;\n  /* eslint-disable cd/no-class */  \n",
       text: "/* eslint-disable cd/no-class */",
+      messageId: "inline-disable",
+      line: 2,
+      column: 3,
+      endLine: 2,
+      endColumn: 35,
     },
     {
       form: "a line disable",
       code: "const a = 1; // eslint-disable-line cd/no-class\n",
       text: "// eslint-disable-line cd/no-class",
+      messageId: "inline-disable",
+      line: 1,
+      column: 14,
+      endLine: 1,
+      endColumn: 48,
     },
     {
       form: "a rule-config comment",
       code: '/* eslint cd/no-class: "off" */\n',
       text: '/* eslint cd/no-class: "off" */',
+      messageId: "inline-rule-config",
+      line: 1,
+      column: 1,
+      endLine: 1,
+      endColumn: 32,
     },
   ])(
     "carries $form exactly as written in source, trimmed, as its message",
-    async ({ code, text }) => {
+    async ({ code, text, messageId, line, column, endLine, endColumn }) => {
       const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
       assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-      const linted = await lintsGovernanceText({ code, toolchain: toolchain.value });
+      const linted = await lintGovernanceText({ code, toolchain: toolchain.value });
 
       expect(linted).toEqual([
         {
-          filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
+          filePath: LINTED_FILE,
           messages: [
             {
               ruleId: "hone-core/inline-config",
-              column: expect.any(Number),
-              endColumn: expect.any(Number),
-              endLine: expect.any(Number),
-              messageId: expect.any(String),
-              line: expect.any(Number),
+              messageId,
               message: text,
+              line,
+              column,
+              endLine,
+              endColumn,
             },
           ],
         },
@@ -306,23 +351,23 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-    const linted = await lintsGovernanceText({
+    const linted = await lintGovernanceText({
       code: "/* eslint cd/no-class: [ */\n",
       toolchain: toolchain.value,
     });
 
     expect(linted).toEqual([
       {
-        filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
+        filePath: LINTED_FILE,
         messages: [
           {
             ruleId: "hone-core/inline-config",
-            column: expect.any(Number),
-            endColumn: expect.any(Number),
-            endLine: expect.any(Number),
             messageId: "inline-rule-config",
-            message: expect.any(String),
+            message: "/* eslint cd/no-class: [ */",
             line: 1,
+            column: 1,
+            endLine: 1,
+            endColumn: 28,
           },
         ],
       },
@@ -330,28 +375,32 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
   });
 
   it.each([
-    { form: "an enable comment", text: "/* eslint-enable */" },
-    { form: "an enable comment naming the selected rule", text: "/* eslint-enable cd/no-class */" },
+    { form: "an enable comment", text: "/* eslint-enable */", endColumn: 20 },
+    {
+      form: "an enable comment naming the selected rule",
+      text: "/* eslint-enable cd/no-class */",
+      endColumn: 32,
+    },
   ])(
     "reports $form as inline-enable, so a disable it closes is read as line-scoped",
-    async ({ text }) => {
+    async ({ text, endColumn }) => {
       const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
       assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-      const linted = await lintsGovernanceText({ code: `${text}\n`, toolchain: toolchain.value });
+      const linted = await lintGovernanceText({ code: `${text}\n`, toolchain: toolchain.value });
 
       expect(linted).toEqual([
         {
-          filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u),
+          filePath: LINTED_FILE,
           messages: [
             {
               ruleId: "hone-core/inline-config",
-              column: expect.any(Number),
-              endColumn: expect.any(Number),
-              endLine: expect.any(Number),
               messageId: "inline-enable",
-              line: 1,
               message: text,
+              line: 1,
+              column: 1,
+              endLine: 1,
+              endColumn,
             },
           ],
         },
@@ -373,10 +422,8 @@ describe.each(ESLINT_LINES)("the hone-core/inline-config rule over real $line", 
     const toolchain = await loadEslintToolchain({ peers: { location: PEERS.location, modules } });
     assert(toolchain.outcome === "ok", "the toolchain loads from the development install");
 
-    const linted = await lintsGovernanceText({ code, toolchain: toolchain.value });
+    const linted = await lintGovernanceText({ code, toolchain: toolchain.value });
 
-    expect(linted).toEqual([
-      { filePath: expect.stringMatching(/[/\\]src[/\\]a\.ts$/u), messages: [] },
-    ]);
+    expect(linted).toEqual([{ filePath: LINTED_FILE, messages: [] }]);
   });
 });

@@ -1,7 +1,6 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { DOC_PAGES } from "../../../domain/report/doc-page.ts";
-import { assessmentSchema, DEFAULT_ASSESSMENT } from "./assessment.ts";
+import { assessmentSchema, DEFAULT_ASSESSMENT, mapConcernToFault } from "./assessment.ts";
 
 describe("assessmentSchema", () => {
   it("is the default assessment for an empty object", () => {
@@ -27,6 +26,7 @@ describe("assessmentSchema", () => {
   it.each([
     ["eslint", { eslint: { evidence: "hone" } }],
     ["an unknown key", { lint: "skip" }],
+    ["the removed waivedClauses", { waivedClauses: "not-run" }],
   ])("refuses %s, which this release does not assess", (_key, assessment) => {
     const read = assessmentSchema.safeParse(assessment);
 
@@ -45,47 +45,20 @@ describe("assessmentSchema", () => {
   });
 });
 
-describe("assessmentSchema removed waived clauses", () => {
-  it.each(["run", "not-run"])(
-    "refuses waivedClauses %s and says how clauses now state it",
-    (waivedClauses) => {
-      const assessment = { waivedClauses };
+describe("mapConcernToFault", () => {
+  it("tells the removed waivedClauses apart", () => {
+    const concern = "waivedClauses";
 
-      const read = assessmentSchema.safeParse(assessment);
+    const fault = mapConcernToFault({ concern });
 
-      assert(!read.success);
-      expect(read.error.issues).toEqual([
-        {
-          code: "unrecognized_keys",
-          keys: ["waivedClauses"],
-          path: [],
-          message: expect.stringMatching(/^removed: "waivedClauses".*"not-run".*"not-adopted"/),
-        },
-      ]);
-      expect(read.error.issues).toEqual([
-        {
-          code: "unrecognized_keys",
-          keys: ["waivedClauses"],
-          path: [],
-          message: expect.stringContaining(DOC_PAGES.waivedClauses),
-        },
-      ]);
-    },
-  );
+    expect(fault).toEqual({ kind: "waived-clauses-removed" });
+  });
 
-  it("names the removed key apart from a key this version does not assess", () => {
-    const assessment = { waivedClauses: "not-run", eslint: { evidence: "hone" } };
+  it("names a concern assessment doesn't take beside the one it takes", () => {
+    const concern = "lint";
 
-    const read = assessmentSchema.safeParse(assessment);
+    const fault = mapConcernToFault({ concern });
 
-    assert(!read.success);
-    expect(read.error.issues).toEqual([
-      {
-        code: "unrecognized_keys",
-        keys: ["waivedClauses", "eslint"],
-        path: [],
-        message: expect.stringMatching(/^removed: "waivedClauses".*"eslint".*"forfeiture"/),
-      },
-    ]);
+    expect(fault).toEqual({ kind: "assessment-unknown", concern: "lint", taken: ["forfeiture"] });
   });
 });

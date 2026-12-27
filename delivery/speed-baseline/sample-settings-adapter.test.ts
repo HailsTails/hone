@@ -196,7 +196,7 @@ describe("createSampleSettingsPort read", () => {
       error: {
         kind: "sample-settings-refused",
         path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
-        fault: { kind: "malformed", detail: expect.any(String) },
+        fault: { kind: "parser-text", parser: "json", text: expect.stringMatching(/\S/u) },
       },
     });
   });

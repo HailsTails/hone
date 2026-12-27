@@ -4,6 +4,7 @@ import type { RecordCommandsDone } from "../../../application/ports/upgrade/proo
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
@@ -11,12 +12,13 @@ import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { UNLINKED } from "../../command-line/installation/package-link.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   NOTHING_CHANGED,
   type UpgradeFailureOutcome,
   mapOracleRunRefusalToHeading,
-  upgradeFailureOutcomeOf,
+  mapUpgradeFailureToOutcome,
   VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
 } from "./upgrade-refusal-text.ts";
 
@@ -44,7 +46,7 @@ type Row = {
   readonly outcome: UpgradeFailureOutcome;
 };
 
-describe("upgradeFailureOutcomeOf", () => {
+describe("mapUpgradeFailureToOutcome", () => {
   it("reports the original refusal and the file that still needs restoration", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -54,18 +56,48 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "oracle-failed",
       failure: { kind: "check-without-projected-rule", check: "rebinding#parameter-reassignment" },
       removedByVersionOne: [],
-      unrestored: [{ written: "file-replaced", path: oldFile.value, detail: "EBUSY" }],
+      unrestored: [
+        {
+          written: "file-replaced",
+          path: oldFile.value,
+          detail: { kind: "undo-failed", detail: "EBUSY" },
+        },
+      ],
     } satisfies UpgradeFailure;
 
-    const outcome = upgradeFailureOutcomeOf({
+    const outcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(outcome).toEqual({
       code: 1,
       text: expect.stringMatching(
         /^upgrade refused:\n[^\n]*\brebinding#parameter-reassignment\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+      ),
+    });
+  });
+
+  it("names once a file that another took the place of before it was put back", () => {
+    const roots = { repoRoot: REPO_ROOT, oldFile: OLD_FILE };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, oldFile } = roots;
+    const failure = {
+      kind: "oracle-failed",
+      failure: { kind: "check-without-projected-rule", check: "rebinding#parameter-reassignment" },
+      removedByVersionOne: [],
+      unrestored: [{ written: "file-removed", path: oldFile, detail: { kind: "path-exists" } }],
+    } satisfies UpgradeFailure;
+
+    const outcome = mapUpgradeFailureToOutcome({
+      failure,
+      placement: { repoRoot, path: POSIX, link: UNLINKED },
+    });
+
+    expect(outcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /\n[^\n]*\/repo\/disciplines\.eslint\.mjs (?![^\n]*(?:\/repo|\[object))[^\n]*\([^\n)]+\)\n$/u,
       ),
     });
   });
@@ -79,12 +111,18 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "version-one-project-failed",
       failure: { kind: "unexpected-error", detail: "disk full" },
       removedByVersionOne: [],
-      unrestored: [{ written: "file-replaced", path: oldFile.value, detail: "EBUSY" }],
+      unrestored: [
+        {
+          written: "file-replaced",
+          path: oldFile.value,
+          detail: { kind: "undo-failed", detail: "EBUSY" },
+        },
+      ],
     } satisfies UpgradeFailure;
 
-    const outcome = upgradeFailureOutcomeOf({
+    const outcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(outcome).toEqual({
@@ -173,6 +211,27 @@ describe("upgradeFailureOutcomeOf", () => {
       },
     },
     {
+      name: "this version's projection cannot write a file in the repository",
+      failure: {
+        kind: "plan-refused",
+        refusal: {
+          kind: "projection-failed",
+          failure: {
+            context: "files",
+            failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nload failure: file-unwritable hone\.eslint\.mjs EACCES\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
       name: "this version's projection fails twice",
       failure: {
         kind: "plan-refused",
@@ -184,8 +243,14 @@ describe("upgradeFailureOutcomeOf", () => {
               kind: "engine-failed",
               engine: "eslint",
               failures: [
-                { kind: "tool-failed", detail: "the parser crashed" },
-                { kind: "plugin-conflict", detail: "two plugins named acme" },
+                {
+                  kind: "tool-failed",
+                  detail: { kind: "unconverted", text: "the parser crashed" },
+                },
+                {
+                  kind: "plugin-conflict",
+                  detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+                },
               ],
             },
           },
@@ -258,8 +323,11 @@ describe("upgradeFailureOutcomeOf", () => {
             kind: "runner-failed",
             mechanism: "eslint",
             failures: [
-              { kind: "tool-failed", detail: "the parser crashed" },
-              { kind: "plugin-conflict", detail: "two plugins named acme" },
+              { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+              {
+                kind: "plugin-conflict",
+                detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+              },
             ],
           },
         },
@@ -285,8 +353,14 @@ describe("upgradeFailureOutcomeOf", () => {
               kind: "engine-failed",
               engine: "walker",
               failures: [
-                { kind: "tool-failed", detail: "the parser crashed" },
-                { kind: "plugin-conflict", detail: "two plugins named acme" },
+                {
+                  kind: "tool-failed",
+                  detail: { kind: "unconverted", text: "the parser crashed" },
+                },
+                {
+                  kind: "plugin-conflict",
+                  detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+                },
               ],
             },
           },
@@ -311,8 +385,11 @@ describe("upgradeFailureOutcomeOf", () => {
             kind: "runner-failed",
             mechanism: "walker",
             failures: [
-              { kind: "tool-failed", detail: "the parser crashed" },
-              { kind: "plugin-conflict", detail: "two plugins named acme" },
+              { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+              {
+                kind: "plugin-conflict",
+                detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+              },
             ],
           },
         },
@@ -439,9 +516,9 @@ describe("upgradeFailureOutcomeOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual(outcome);
@@ -453,7 +530,7 @@ describe("upgradeFailureOutcomeOf", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure: {
         kind: "oracle-failed",
         failure: {
@@ -466,7 +543,7 @@ describe("upgradeFailureOutcomeOf", () => {
         unrestored: [],
         removedByVersionOne: [],
       },
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -486,14 +563,14 @@ describe("upgradeFailureOutcomeOf", () => {
     });
     assert(clauses.outcome === "ok");
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure: {
         kind: "version-one-uncovered",
         clauses: clauses.value,
         unrestored: [],
         removedByVersionOne: [],
       },
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -512,7 +589,7 @@ describe("upgradeFailureOutcomeOf", () => {
     const claimedMembers = createClauseAddress("CD-2#claimed-members");
     assert(claimedMembers.outcome === "ok");
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure: {
         kind: "oracle-failed",
         failure: {
@@ -525,7 +602,7 @@ describe("upgradeFailureOutcomeOf", () => {
         unrestored: [],
         removedByVersionOne: [],
       },
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -552,9 +629,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -587,9 +664,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -619,9 +696,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -651,9 +728,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -681,9 +758,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -714,9 +791,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [oldProjection.value],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -745,9 +822,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [oldProjection.value],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -774,9 +851,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -803,9 +880,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -832,9 +909,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -866,9 +943,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -894,9 +971,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -925,9 +1002,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -950,9 +1027,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [oldProjection.value],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -979,9 +1056,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1008,9 +1085,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1053,9 +1130,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [oldProjection.value],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1086,9 +1163,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1120,9 +1197,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1174,9 +1251,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1209,9 +1286,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1232,21 +1309,25 @@ describe("upgradeFailureOutcomeOf", () => {
       refusal: {
         kind: "imports-unread",
         folder: pieceFolder.value,
-        failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+        failure: {
+          kind: "engine-invalid",
+          engine: "walker",
+          fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "no readSites" },
+        },
       },
       unrestored: [],
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\nload failure: runner-invalid walker no readSites\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\nload failure: runner-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bno readSites\n[^\n]+\n$/u,
       ),
     });
   });
@@ -1273,9 +1354,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1299,7 +1380,7 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: {
         kind: "run-failed",
         failure: {
-          context: "shared",
+          context: "projection",
           failure: {
             kind: "projection-stale",
             problem: {
@@ -1312,13 +1393,19 @@ describe("upgradeFailureOutcomeOf", () => {
           },
         },
       },
-      unrestored: [{ written: "file-removed", path: settings.value, detail: "EPERM" }],
+      unrestored: [
+        {
+          written: "file-removed",
+          path: settings.value,
+          detail: { kind: "undo-failed", detail: "EPERM" },
+        },
+      ],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1341,9 +1428,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1364,13 +1451,19 @@ describe("upgradeFailureOutcomeOf", () => {
     const failure = {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
-      unrestored: [{ written: "file-created", path: settings.value, detail: "EBUSY" }],
+      unrestored: [
+        {
+          written: "file-created",
+          path: settings.value,
+          detail: { kind: "undo-failed", detail: "EBUSY" },
+        },
+      ],
       removedByVersionOne: [oldProjection.value],
     } satisfies UpgradeFailure;
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1393,9 +1486,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1418,9 +1511,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1444,17 +1537,33 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
       unrestored: [
-        { written: "file-created", path: settings.value, detail: "EBUSY" },
-        { written: "directory-created", path: recordsFolder.value, detail: "EACCES" },
-        { written: "file-replaced", path: oldFile.value, detail: "EPERM" },
-        { written: "file-removed", path: oldFile.value, detail: "EEXIST" },
+        {
+          written: "file-created",
+          path: settings.value,
+          detail: { kind: "undo-failed", detail: "EBUSY" },
+        },
+        {
+          written: "directory-created",
+          path: recordsFolder.value,
+          detail: { kind: "undo-failed", detail: "EACCES" },
+        },
+        {
+          written: "file-replaced",
+          path: oldFile.value,
+          detail: { kind: "undo-failed", detail: "EPERM" },
+        },
+        {
+          written: "file-removed",
+          path: oldFile.value,
+          detail: { kind: "undo-failed", detail: "EEXIST" },
+        },
       ],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1496,9 +1605,9 @@ describe("upgradeFailureOutcomeOf", () => {
       remaining: [oldFile.value, oldSettings.value],
     } satisfies UpgradeFailure;
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1533,9 +1642,9 @@ describe("upgradeFailureOutcomeOf", () => {
       remaining: [oldFile.value],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1558,27 +1667,27 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "/repo/acme/rules/typescript/symptoms/direct-console.md",
-        detail: "symptoms names gone, which the catalogue does not hold",
+        fault: { kind: "path-not-in-repository", file: "/elsewhere/direct-console.md" },
       },
       unrestored: [
         {
           written: "file-created",
           path: directConsole.value,
-          detail: "EBUSY",
+          detail: { kind: "undo-failed", detail: "EBUSY" },
         },
       ],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]+\nload failure: rule-set-invalid \/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md symptoms names gone, which the catalogue does not hold\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]+\nload failure: rule-set-invalid acme\/rules\/typescript\/symptoms\/direct-console\.md [^\n]*\/elsewhere\/direct-console\.md[^\n]*\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
       ),
     });
   });
@@ -1638,9 +1747,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1666,9 +1775,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1694,9 +1803,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1719,9 +1828,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1749,9 +1858,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1774,9 +1883,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1805,9 +1914,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1836,9 +1945,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1859,9 +1968,9 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: { kind: "unknown-clause", address: "CD-1#types" },
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1884,25 +1993,40 @@ describe("upgradeFailureOutcomeOf", () => {
         invalid: [
           {
             place: { layout: "split", file: config.value, index: 4 },
-            problem: { kind: "evidence-refused", detail: "no evidence" },
+            problem: {
+              kind: "evidence-refused",
+              fields: [{ kind: "field-refused", path: ["reason"], refusal: { kind: "missing" } }],
+            },
           },
           {
             place: { layout: "split", file: config.value, index: 7 },
-            problem: { kind: "why-chain-refused", detail: "no chain" },
+            problem: {
+              kind: "why-chain-refused",
+              judged: "as-stated",
+              faults: [{ kind: "answer-missing", position: 3 }, { kind: "root-evidence-missing" }],
+            },
+          },
+          {
+            place: { layout: "split", file: config.value, index: 9 },
+            problem: {
+              kind: "why-chain-refused",
+              judged: "as-new-or-edited",
+              faults: [{ kind: "owner-missing" }],
+            },
           },
         ],
       },
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]+\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b4\b[^\n]*\bevidence-refused\b[^\n]*\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b7\b[^\n]*\bwhy-chain-refused\b[^\n]*\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]+\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b4\b[^\n]*\bevidence-refused\b[^\n]*\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b7\b[^\n]*\bwhy-chain-refused\. whyChain\.whys\.3\.because\b[^\n]*; whyChain\.rootCheck\b[^\n]*\n[^\n]*\b9\b[^\n]*\bwhy-chain-refused\b[^\n]*\bdocs\/why-chain-contract\.md\b[^\n]*\bwhyChain\.owner\b[^\n]*\n[^\n]+\n$/u,
       ),
     });
   });
@@ -1917,9 +2041,9 @@ describe("upgradeFailureOutcomeOf", () => {
       refusal: { kind: "entry-not-json", place: { layout: "split", file: config.value, index: 0 } },
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1944,9 +2068,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1975,9 +2099,9 @@ describe("upgradeFailureOutcomeOf", () => {
       remaining: [outside.value],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -1993,15 +2117,15 @@ describe("upgradeFailureOutcomeOf", () => {
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const placement = { repoRoot: repoRoot.value, path: POSIX };
+    const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
     const refused = { kind: "plan-refused", unrestored: [], removedByVersionOne: [] } as const;
     const entry = { clause: "CD-1#types", file: file.value };
 
-    const carveOut = upgradeFailureOutcomeOf({
+    const carveOut = mapUpgradeFailureToOutcome({
       failure: { ...refused, refusal: { kind: "carve-out-unanswered", ...entry } },
       placement,
     });
-    const location = upgradeFailureOutcomeOf({
+    const location = mapUpgradeFailureToOutcome({
       failure: { ...refused, refusal: { kind: "location-unanswered", ...entry } },
       placement,
     });
@@ -2014,11 +2138,11 @@ describe("upgradeFailureOutcomeOf", () => {
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const placement = { repoRoot: repoRoot.value, path: POSIX };
+    const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
     const refused = { kind: "plan-refused", unrestored: [], removedByVersionOne: [] } as const;
     const split = { file: file.value, line: 2 };
 
-    const expression = upgradeFailureOutcomeOf({
+    const expression = mapUpgradeFailureToOutcome({
       failure: {
         ...refused,
         refusal: {
@@ -2029,7 +2153,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       placement,
     });
-    const unmoved = upgradeFailureOutcomeOf({
+    const unmoved = mapUpgradeFailureToOutcome({
       failure: {
         ...refused,
         refusal: {
@@ -2086,27 +2210,27 @@ describe("upgradeFailureOutcomeOf", () => {
     assert(repoRoot.outcome === "ok");
     const settings = createAbsoluteRoot(SETTINGS);
     assert(settings.outcome === "ok");
-    const placement = { repoRoot: repoRoot.value, path: POSIX };
+    const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
     const refused = { kind: "write-refused", unrestored: [], removedByVersionOne: [] } as const;
     const at = { path: settings.value, detail: "EBUSY" };
 
-    const replacedUnreadable = upgradeFailureOutcomeOf({
+    const replacedUnreadable = mapUpgradeFailureToOutcome({
       failure: { ...refused, failure: { kind: "replaced-file-unreadable", ...at } },
       placement,
     });
-    const removedUnreadable = upgradeFailureOutcomeOf({
+    const removedUnreadable = mapUpgradeFailureToOutcome({
       failure: { ...refused, failure: { kind: "removed-file-unreadable", ...at } },
       placement,
     });
-    const uncreatable = upgradeFailureOutcomeOf({
+    const uncreatable = mapUpgradeFailureToOutcome({
       failure: { ...refused, failure: { kind: "directory-uncreatable", ...at } },
       placement,
     });
-    const unwritable = upgradeFailureOutcomeOf({
+    const unwritable = mapUpgradeFailureToOutcome({
       failure: { ...refused, failure: { kind: "unwritable", ...at } },
       placement,
     });
-    const unremovable = upgradeFailureOutcomeOf({
+    const unremovable = mapUpgradeFailureToOutcome({
       failure: { ...refused, failure: { kind: "unremovable", ...at } },
       placement,
     });
@@ -2126,23 +2250,26 @@ describe("upgradeFailureOutcomeOf", () => {
     assert(repoRoot.outcome === "ok");
     const settings = createAbsoluteRoot(SETTINGS);
     assert(settings.outcome === "ok");
-    const placement = { repoRoot: repoRoot.value, path: POSIX };
+    const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
     const refused = {
       kind: "version-one-run-failed",
       failure: { kind: "run-failed", detail: "disk full" },
       removedByVersionOne: [],
     } as const;
-    const left = { path: settings.value, detail: "EBUSY" };
+    const left = {
+      path: settings.value,
+      detail: { kind: "undo-failed", detail: "EBUSY" },
+    } as const;
 
-    const created = upgradeFailureOutcomeOf({
+    const created = mapUpgradeFailureToOutcome({
       failure: { ...refused, unrestored: [{ written: "file-created", ...left }] },
       placement,
     });
-    const createdFolder = upgradeFailureOutcomeOf({
+    const createdFolder = mapUpgradeFailureToOutcome({
       failure: { ...refused, unrestored: [{ written: "directory-created", ...left }] },
       placement,
     });
-    const replaced = upgradeFailureOutcomeOf({
+    const replaced = mapUpgradeFailureToOutcome({
       failure: { ...refused, unrestored: [{ written: "file-replaced", ...left }] },
       placement,
     });
@@ -2154,10 +2281,10 @@ describe("upgradeFailureOutcomeOf", () => {
   it("words version 1's run failing for the oracle apart from it failing as a proof run", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const placement = { repoRoot: repoRoot.value, path: POSIX };
+    const placement = { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED };
     const unchanged = { unrestored: [], removedByVersionOne: [] };
 
-    const oracle = upgradeFailureOutcomeOf({
+    const oracle = mapUpgradeFailureToOutcome({
       failure: {
         kind: "oracle-failed",
         failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
@@ -2165,7 +2292,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       placement,
     });
-    const run = upgradeFailureOutcomeOf({
+    const run = mapUpgradeFailureToOutcome({
       failure: {
         kind: "version-one-run-failed",
         failure: { kind: "run-failed", detail: "disk full" },
@@ -2181,14 +2308,14 @@ describe("upgradeFailureOutcomeOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure: {
         kind: "version-one-project-failed",
         failure: { kind: "unexpected-error", detail: "disk full" },
         unrestored: [],
         removedByVersionOne: [],
       },
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -2205,14 +2332,14 @@ describe("upgradeFailureOutcomeOf", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure: {
         kind: "version-one-run-failed",
         failure: { kind: "run-failed", detail: "disk full" },
         unrestored: [],
         removedByVersionOne: [],
       },
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -2245,9 +2372,9 @@ describe("upgradeFailureOutcomeOf", () => {
       removedByVersionOne: [],
     };
 
-    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+    const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
       failure,
-      placement: { repoRoot: repoRoot.value, path: POSIX },
+      placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
     });
 
     expect(upgradeFailureOutcome).toEqual({
@@ -2272,9 +2399,9 @@ describe("upgradeFailureOutcomeOf", () => {
         removedByVersionOne: [],
       } satisfies UpgradeFailure;
 
-      const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      const upgradeFailureOutcome = mapUpgradeFailureToOutcome({
         failure,
-        placement: { repoRoot: repoRoot.value, path: POSIX },
+        placement: { repoRoot: repoRoot.value, path: POSIX, link: UNLINKED },
       });
 
       expect(upgradeFailureOutcome).toEqual({

@@ -106,8 +106,8 @@ describe("createRunnerModuleAt", () => {
       loaded: {
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [
             {
               kind: "toolchain-unavailable",
@@ -157,8 +157,8 @@ describe("createRunnerModuleAt", () => {
       loaded: {
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [
             {
               kind: "toolchain-unavailable",
@@ -210,8 +210,8 @@ describe("createRunnerModuleAt", () => {
       loaded: {
         outcome: "failed",
         error: {
-          kind: "runner-failed",
-          mechanism: "eslint",
+          kind: "engine-failed",
+          engine: "eslint",
           failures: [
             {
               kind: "toolchain-unavailable",

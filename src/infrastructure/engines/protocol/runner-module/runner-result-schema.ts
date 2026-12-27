@@ -8,6 +8,7 @@ import {
   type Remedy,
 } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
+import { typescriptTextSchema } from "../child-measurement/passed-on-text-schema.ts";
 import { checkAddressSchema } from "./check-address-schema.ts";
 import { runnerFailureSchema, runnerFailuresSchema } from "./runner-failure-schema.ts";
 import type { DeepReadonly, Equal } from "./type-equality.ts";
@@ -28,13 +29,7 @@ const repoPathsSchema = z.tuple([repoPathSchema], repoPathSchema).readonly();
 const configDiagnosticSchema = z
   .strictObject({
     code: z.int(),
-    message: z
-      .strictObject({
-        kind: z.literal("parser-text"),
-        parser: z.literal("typescript"),
-        text: z.string(),
-      })
-      .readonly(),
+    message: typescriptTextSchema.readonly(),
   })
   .readonly();
 
@@ -107,10 +102,10 @@ export const runnerResultSchema = <Value extends z.ZodType>(request: { readonly 
     z.object({ outcome: z.literal("failed"), error: runnerFailureSchema }).readonly(),
   ]);
 
-export const runnerCallResultSchema = <Value extends z.ZodType>(request: {
+export const createRunnerCallResultSchema = <Value extends z.ZodType>(request: {
   readonly value: Value;
 }) =>
-  z.union([
+  z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("ok"), value: request.value }).readonly(),
     z.object({ outcome: z.literal("failed"), error: runnerFailuresSchema }).readonly(),
   ]);

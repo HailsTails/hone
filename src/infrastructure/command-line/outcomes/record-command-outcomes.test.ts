@@ -1,31 +1,38 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
+import { createPathPort } from "../../node/path-port.ts";
+import { UNLINKED } from "../installation/package-link.ts";
 import type { CommandOutcome } from "./command-outcome.ts";
 import {
   mapLinesToOutcome,
   mapRecordCommandToOutcome,
   mapSettingsFileWriteToOutcome,
-  splitRecordsCommandOutcome,
+  mapRecordsSplitToOutcome,
 } from "./record-command-outcomes.ts";
 
-describe("splitRecordsCommandOutcome", () => {
-  it("prints each file written, then the file removed, and exits 0", () => {
-    const carveOuts = createRepoPath("discipline-exceptions/file-carve-outs/cd-19.json");
-    assert(carveOuts.outcome === "ok");
-    const combined = createRepoPath("discipline-exceptions.json");
-    assert(combined.outcome === "ok");
+const POSIX = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
 
-    const outcome = splitRecordsCommandOutcome({
-      result: {
-        outcome: "ok",
-        value: {
-          effect: "split",
-          writes: [
-            { path: carveOuts.value, effect: "written" },
-            { path: combined.value, effect: "removed" },
-          ],
-        },
+const UNPLACED = { path: POSIX, repoRoot: undefined, link: UNLINKED };
+
+describe("mapRecordsSplitToOutcome", () => {
+  it("prints each file written, then the file removed, and exits 0", () => {
+    const paths = {
+      carveOuts: "discipline-exceptions/file-carve-outs/cd-19.json",
+      combined: "discipline-exceptions.json",
+    };
+    assert(areRepoPaths(paths));
+    const { carveOuts, combined } = paths;
+
+    const outcome = mapRecordsSplitToOutcome({
+      split: {
+        effect: "split",
+        writes: [
+          { path: carveOuts, effect: "written" },
+          { path: combined, effect: "removed" },
+        ],
       },
     });
 
@@ -52,8 +59,8 @@ describe("splitRecordsCommandOutcome", () => {
       const folder = createRepoPath(path);
       assert(folder.outcome === "ok");
 
-      const outcome = splitRecordsCommandOutcome({
-        result: { outcome: "ok", value: { effect, path: folder.value } },
+      const outcome = mapRecordsSplitToOutcome({
+        split: { effect, path: folder.value },
       });
 
       expect(outcome).toEqual({ code: 0, text: expect.stringMatching(text) });
@@ -64,32 +71,14 @@ describe("splitRecordsCommandOutcome", () => {
     const folder = createRepoPath("discipline-exceptions");
     assert(folder.outcome === "ok");
 
-    const alreadySplit = splitRecordsCommandOutcome({
-      result: { outcome: "ok", value: { effect: "already-split", path: folder.value } },
+    const alreadySplit = mapRecordsSplitToOutcome({
+      split: { effect: "already-split", path: folder.value },
     });
-    const noRecords = splitRecordsCommandOutcome({
-      result: { outcome: "ok", value: { effect: "no-records", path: folder.value } },
+    const noRecords = mapRecordsSplitToOutcome({
+      split: { effect: "no-records", path: folder.value },
     });
 
     expect(alreadySplit.text).not.toBe(noRecords.text);
-  });
-
-  it("prints the load failure and exits 2 when the records cannot be split", () => {
-    const outcome = splitRecordsCommandOutcome({
-      result: {
-        outcome: "failed",
-        error: {
-          kind: "records-unsplittable",
-          path: "discipline-exceptions.json",
-          detail: "exceptions[1] names no discipline",
-        },
-      },
-    });
-
-    expect(outcome).toEqual({
-      code: 2,
-      text: "load failure: records-unsplittable discipline-exceptions.json exceptions[1] names no discipline\n",
-    });
   });
 });
 
@@ -115,6 +104,7 @@ describe("mapRecordCommandToOutcome", () => {
       projection: { step: "not-needed" },
       projectCommand: "hone project --repo .",
       upgradeCommand: undefined,
+      shown: UNPLACED,
     });
 
     expect(outcome).toEqual({
@@ -125,25 +115,27 @@ describe("mapRecordCommandToOutcome", () => {
 
   it("prints the command's lines, then each projection file written or removed, leaving out the unchanged ones, and exits 0", () => {
     const lines = ["claimed-type#cast-expressions recorded src/a.ts"];
-    const projection = createRepoPath("hone.eslint.mjs");
-    assert(projection.outcome === "ok");
-    const checks = createRepoPath("hone.eslint.checks.mjs");
-    assert(checks.outcome === "ok");
-    const slice = createRepoPath("packages/shop/hone.eslint.mjs");
-    assert(slice.outcome === "ok");
+    const paths = {
+      projection: "hone.eslint.mjs",
+      checks: "hone.eslint.checks.mjs",
+      slice: "packages/shop/hone.eslint.mjs",
+    };
+    assert(areRepoPaths(paths));
+    const { projection, checks, slice } = paths;
 
     const outcome = mapRecordCommandToOutcome({
       lines,
       projection: {
         step: "projected",
         writes: [
-          { path: projection.value, effect: "written" },
-          { path: checks.value, effect: "unchanged" },
-          { path: slice.value, effect: "removed" },
+          { path: projection, effect: "written" },
+          { path: checks, effect: "unchanged" },
+          { path: slice, effect: "removed" },
         ],
       },
       projectCommand: "hone project --repo .",
       upgradeCommand: undefined,
+      shown: UNPLACED,
     });
 
     expect(outcome).toEqual({
@@ -152,23 +144,29 @@ describe("mapRecordCommandToOutcome", () => {
     });
   });
 
-  it("prints the command's lines, the project command still to run, then the projection's failure, and exits with the failure's code", () => {
+  it("prints the command's lines, the project command still to run, then the projection's failure from the repository, and exits with the failure's code", () => {
     const lines = ["claimed-type#cast-expressions recorded src/a.ts"];
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
 
     const outcome = mapRecordCommandToOutcome({
       lines,
       projection: {
         step: "failed",
-        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        failure: {
+          context: "files",
+          failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+        },
       },
       projectCommand: "hone project --repo .",
       upgradeCommand: undefined,
+      shown: { path: POSIX, repoRoot: repoRoot.value, link: UNLINKED },
     });
 
     expect(outcome).toEqual({
       code: 2,
       text: expect.stringMatching(
-        /^claimed-type#cast-expressions recorded src\/a\.ts\n.*\bhone project --repo \..*\nload failure: config-absent \/repo\b.*\bhone\.config\.json\b.*\n$/u,
+        /^claimed-type#cast-expressions recorded src\/a\.ts\n.*\bhone project --repo \..*\nload failure: file-unwritable hone\.eslint\.mjs EACCES\n$/u,
       ),
     });
   });
@@ -185,12 +183,15 @@ describe("mapSettingsFileWriteToOutcome", () => {
       outcome,
       settingsFile: { written: "written" },
       upgradeCommand: undefined,
+      shown: UNPLACED,
     });
 
     expect(printed).toEqual({ code: 0, text: "claimed-type#cast-expressions pruned src/a.ts\n" });
   });
 
-  it("prints the command's lines, then the settings file's write failure, and exits 2", () => {
+  it("prints the command's lines, then the settings file's write failure from the repository, and exits 2", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
     const outcome: CommandOutcome = {
       code: 0,
       text: "claimed-type#cast-expressions pruned src/a.ts\n",
@@ -203,12 +204,13 @@ describe("mapSettingsFileWriteToOutcome", () => {
         failure: { kind: "file-unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
       },
       upgradeCommand: undefined,
+      shown: { path: POSIX, repoRoot: repoRoot.value, link: UNLINKED },
     });
 
     expect(printed).toEqual({
       code: 2,
       text: expect.stringMatching(
-        /^claimed-type#cast-expressions pruned src\/a\.ts\nload failure: file-unwritable \/repo\/hone\.config\.json\b.*\bEACCES\b.*\n$/su,
+        /^claimed-type#cast-expressions pruned src\/a\.ts\nload failure: file-unwritable hone\.config\.json EACCES\n$/su,
       ),
     });
   });

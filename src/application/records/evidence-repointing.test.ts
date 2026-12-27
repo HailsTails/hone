@@ -434,9 +434,7 @@ describe("hone authorise --repoint over a held location", () => {
             refused: [
               {
                 place: { file: file.value, index: 0 },
-                refusals: [
-                  { kind: "form-refused", issues: [{ path: ["whyChain"], message: "too short" }] },
-                ],
+                refusals: [{ kind: "form-refused", faults: [{ kind: "root-cause-missing" }] }],
               },
             ],
           },
@@ -458,9 +456,7 @@ describe("hone authorise --repoint over a held location", () => {
       outcome: "ok",
       value: {
         judged: "refused",
-        refusals: [
-          { kind: "form-refused", issues: [{ path: ["whyChain"], message: "too short" }] },
-        ],
+        refusals: [{ kind: "form-refused", faults: [{ kind: "root-cause-missing" }] }],
       },
     });
   });

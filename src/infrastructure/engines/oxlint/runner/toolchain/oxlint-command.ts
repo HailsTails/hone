@@ -1,11 +1,13 @@
 import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import type { OxlintStop } from "../../../../../domain/runner/program-stop.ts";
 import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultExecutionPort } from "../../../../node/process/execution-port.ts";
+import { createOxlintText } from "./oxlint-text.ts";
 
 const executable = process.execPath;
 const execution = createDefaultExecutionPort({
@@ -69,32 +71,35 @@ const executeOxlint = (request: OxlintCommand) =>
 
 export const runOxlintCommand = (request: OxlintCommand): Result<string, RunnerFailure> => {
   const executed = executeOxlint(request);
-  if (executed.outcome === "failed") return createToolFailure({ detail: executed.error.detail });
+  if (executed.outcome === "failed")
+    return createToolFailure({ fault: { kind: "oxlint-run-failed", failure: executed.error } });
   const { status, stdout, stderr } = executed.value;
-  return status !== 0 && (status !== 1 || stdout.trim() === "")
-    ? createToolFailure({
-        detail: stderr.trim() || stdout.trim() || `Oxlint exited with status ${status}`,
-      })
-    : { outcome: "ok", value: stdout };
+  if (status === 0 || (status === 1 && stdout.trim() !== ""))
+    return { outcome: "ok", value: stdout };
+  const text = stderr.trim() || stdout.trim();
+  return createToolFailure({
+    fault: text === "" ? { kind: "oxlint-silent-exit", status } : createOxlintText({ text }),
+  });
 };
 
 const readFirstLine = (output: string): string =>
   output.trim().split(LINE_BREAK, 1).join("").trim();
 
-export type TypedOxlintStop = { readonly kind: "stopped"; readonly detail: string };
-
-export const runTypedOxlintCommand = (request: OxlintCommand): Result<string, TypedOxlintStop> => {
+export const runTypedOxlintProcess = (request: OxlintCommand): Result<string, OxlintStop> => {
   const executed = executeOxlint(request);
   if (executed.outcome === "failed")
-    return { outcome: "failed", error: { kind: "stopped", detail: executed.error.detail } };
+    return { outcome: "failed", error: { kind: "oxlint-run-failed", failure: executed.error } };
   const { status, stdout, stderr } = executed.value;
   if (stdout.trimStart().startsWith("{")) return { outcome: "ok", value: stdout };
-  const said = [stderr, stdout].map(readFirstLine).filter((line) => line !== "");
+  const [first, ...rest] = [stderr, stdout]
+    .map(readFirstLine)
+    .filter((line) => line !== "")
+    .map((text) => createOxlintText({ text }));
   return {
     outcome: "failed",
-    error: {
-      kind: "stopped",
-      detail: said.length === 0 ? `Oxlint exited with status ${status}` : said.join("; "),
-    },
+    error:
+      first === undefined
+        ? { kind: "oxlint-silent-exit", status }
+        : { kind: "oxlint-said", said: [first, ...rest] },
   };
 };

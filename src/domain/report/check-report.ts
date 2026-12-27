@@ -4,7 +4,7 @@ import type {
   InvalidRecord,
 } from "../records/discipline-exceptions/exception-record.ts";
 import type { DoublyHeld, ExemptedFinding } from "../records/discipline-exceptions/governance.ts";
-import type { BaseRevisionAvailability } from "../repository/base-revision-availability.ts";
+import type { RecordsBaseAvailability } from "../repository/records-base-availability.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import type { ClauseEditionReading } from "../rule-set/edition-types.ts";
@@ -13,7 +13,7 @@ import type { EngineId } from "../rule-set/identifier-types.ts";
 export type Unmeasured =
   | {
       readonly kind: "forfeiture-unmeasured" | "import-unmeasured" | "legacy-chain-unmeasured";
-      readonly base: BaseRevisionAvailability;
+      readonly base: RecordsBaseAvailability;
     }
   | {
       readonly kind: "mechanism-not-run";

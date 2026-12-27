@@ -15,7 +15,6 @@ import { createRecordsFolder } from "../infrastructure/hone-records-folder/folde
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
-import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { createVersionOneAwareRecordsSource } from "../infrastructure/upgrade/version-one-base/base-standing-records-source.ts";
 import { createFoundTreeRecordsSourceFactory } from "../infrastructure/upgrade/version-one-base/found-tree-records-source.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
@@ -53,6 +52,7 @@ export const createToolPorts = (
   });
   return {
     ...host,
+    settingsFile,
     ...createRunnerEngines({ runnerModuleOf: runnerModuleAt }),
     exceptionRepositoryOf: exceptionRepositories,
     exceptionEntryParser,
@@ -76,13 +76,12 @@ export const createToolPorts = (
         exceptionsFolder: node.exceptionsFolder,
       }),
     }),
-    recordsReader: createRecordsReader({ recordsFolder }),
+    recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
     recordsEditor,
     createFoundTreeRecordsSourceFactory: createFoundTreeRecordsSourceFactory({
       recordsFolder,
       selectionFile: versionOneSettingsFile,
     }),
-    mapLoadFailureToDetail,
     boundCatalogueOf: createBoundCatalogueOf({ directory: node.directory }),
     settingsFormat: SETTINGS_FILE_FORMAT,
     settingsSourcesOf: createSettingsSources,

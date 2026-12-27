@@ -2,16 +2,16 @@ import { assert, describe, expect, it } from "vitest";
 
 import {
   consumerSettingsOf,
-  installedVersionOf,
-  judgedStep,
+  readInstalledVersion,
+  judgeStep,
   mapOutputToPackagePages,
   mapUnavailablePeersToLines,
-  minimumReleaseAgeOf,
-  packageManagerPinOf,
+  readMinimumReleaseAge,
+  readPackageManagerPin,
   packagedConsumerManifest,
   packagedScriptsOf,
   type StepExpectation,
-  toolchainPinsOf,
+  readToolchainPins,
 } from "./install-proof-plan.ts";
 
 declare global {
@@ -94,17 +94,12 @@ describe("mapUnavailablePeersToLines", () => {
     });
 
     assert.isDefined(installed);
+    const expectation = { exitCode: 2, output: missing };
+    const run = { outcome: "exited", exitCode: 2, output: `${installed.text}\n` } as const;
 
-    const judged = judgedStep({
-      label: "eslint-missing project",
-      expectation: { exitCode: 2, output: missing },
-      run: { outcome: "exited", exitCode: 2, output: `${installed.text}\n` },
-    });
+    const judged = judgeStep({ expectation, run });
 
-    expect(judged).toEqual({
-      outcome: "failed",
-      error: expect.stringMatching(/^FAIL: eslint-missing project: .+$/u),
-    });
+    expect(judged.outcome).toBe("failed");
   });
 });
 
@@ -113,21 +108,16 @@ describe("judgedStep", () => {
     const failingReport =
       "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Recipe: Kept recipe. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n";
 
-    const judged = judgedStep({
-      label: "audit check",
+    const judged = judgeStep({
       expectation: FAILING,
       run: { outcome: "exited", exitCode: 1, output: failingReport },
     });
 
-    expect(judged).toEqual({
-      outcome: "ok",
-      value: expect.stringMatching(/^ok: audit check\b.*\b1\b.*$/u),
-    });
+    expect(judged).toEqual({ outcome: "ok", value: null });
   });
 
   it("passes a prose line whatever its wording around the data its pattern names", () => {
-    const judged = judgedStep({
-      label: "audit check",
+    const judged = judgeStep({
       expectation: FAILING,
       run: {
         outcome: "exited",
@@ -137,22 +127,17 @@ describe("judgedStep", () => {
       },
     });
 
-    expect(judged).toEqual({
-      outcome: "ok",
-      value: expect.stringMatching(/^ok: audit check\b.*\b1\b.*$/u),
-    });
+    expect(judged).toEqual({ outcome: "ok", value: null });
   });
 
   it("fails on an exit mismatch, showing the expected and the captured output", () => {
-    const judged = judgedStep({
-      label: "audit check",
-      expectation: SILENT,
-      run: { outcome: "exited", exitCode: 1, output: "" },
-    });
+    const run = { outcome: "exited", exitCode: 1, output: "" } as const;
+
+    const judged = judgeStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^FAIL: audit check: .*\b0\b.*"".*\b1\b.*""$/u),
+      error: { kind: "not-as-expected", expectation: SILENT, run },
     });
   });
 
@@ -196,62 +181,46 @@ describe("judgedStep", () => {
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail",
     },
   ])("fails when $change differs, even with the verdict kept", ({ output }) => {
-    const judged = judgedStep({
-      label: "audit check",
-      expectation: FAILING,
-      run: { outcome: "exited", exitCode: 1, output },
-    });
+    const run = { outcome: "exited", exitCode: 1, output } as const;
+
+    const judged = judgeStep({ expectation: FAILING, run });
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^FAIL: audit check: .+$/u),
-    });
-  });
-
-  it("shows each expected line, a prose line by its pattern, beside the output it got", () => {
-    const judged = judgedStep({
-      label: "audit check",
-      expectation: {
-        exitCode: 1,
-        output: [
-          { kind: "prose", pattern: /^kept: .+$/u },
-          { kind: "exact", text: "verdict: fail" },
-        ],
-      },
-      run: { outcome: "exited", exitCode: 0, output: "verdict: pass\n" },
-    });
-
-    expect(judged).toEqual({
-      outcome: "failed",
-      error: expect.stringMatching(
-        /^FAIL: audit check: .*\b1\b.*"\^kept: \.\+\$\\nverdict: fail\\n".*\b0\b.*"verdict: pass\\n"$/u,
-      ),
+      error: { kind: "not-as-expected", expectation: FAILING, run },
     });
   });
 
   it("fails an expectation of no output on any output", () => {
-    const judged = judgedStep({
-      label: "audit project",
-      expectation: SILENT,
-      run: { outcome: "exited", exitCode: 0, output: "a written\n" },
-    });
+    const run = { outcome: "exited", exitCode: 0, output: "a written\n" } as const;
+
+    const judged = judgeStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^FAIL: audit project: .*\b0\b.*"".*\b0\b.*"a written\\n"$/u),
+      error: { kind: "not-as-expected", expectation: SILENT, run },
     });
   });
 
   it("fails a run that did not exit", () => {
-    const judged = judgedStep({
-      label: "audit project",
-      expectation: SILENT,
-      run: { outcome: "not-exited", detail: "spawn ENOENT" },
-    });
+    const run = {
+      outcome: "not-exited",
+      cause: {
+        kind: "run-failed",
+        failure: {
+          kind: "launch-failed",
+          parserText: { kind: "parser-text", parser: "node", text: "spawn ENOENT" },
+          stdout: "",
+          stderr: "",
+        },
+      },
+    } as const;
+
+    const judged = judgeStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^FAIL: audit project: .*\b0\b.*"".*: spawn ENOENT$/u),
+      error: { kind: "not-as-expected", expectation: SILENT, run },
     });
   });
 });
@@ -279,12 +248,12 @@ describe("mapOutputToPackagePages", () => {
   });
 });
 
-describe("toolchainPinsOf, over this package's own package.json read as a build-time raw module", () => {
+describe("readToolchainPins, over this package's own package.json read as a build-time raw module", () => {
   it("pins only typescript, at its floor, for a TypeScript floor consumer", () => {
     const developmentManifest = packageFiles["../../package.json"];
     assert.isDefined(developmentManifest);
 
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest,
       toolchain: "typescript-floor",
     });
@@ -299,7 +268,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     const developmentManifest = packageFiles["../../package.json"];
     assert.isDefined(developmentManifest);
 
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest,
       toolchain: "current",
     });
@@ -319,7 +288,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     const developmentManifest = packageFiles["../../package.json"];
     assert.isDefined(developmentManifest);
 
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest,
       toolchain: "eslint-9",
     });
@@ -339,7 +308,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     const developmentManifest = packageFiles["../../package.json"];
     assert.isDefined(developmentManifest);
 
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest,
       toolchain: "oxlint-floor",
     });
@@ -360,7 +329,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     const developmentManifest = packageFiles["../../package.json"];
     assert.isDefined(developmentManifest);
 
-    const pins = toolchainPinsOf({
+    const pins = readToolchainPins({
       developmentManifest,
       toolchain: "typescript-config",
     });
@@ -381,7 +350,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     const developmentManifest = packageFiles["../../package.json"];
     assert.isDefined(developmentManifest);
 
-    const pins = toolchainPinsOf({
+    const pins = readToolchainPins({
       developmentManifest,
       toolchain: "without-typescript-eslint-plugin",
     });
@@ -393,7 +362,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails naming a config loader with no development pin", () => {
-    const pins = toolchainPinsOf({
+    const pins = readToolchainPins({
       developmentManifest:
         '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0", "eslint": "^10.15.0", "@typescript-eslint/parser": "^8.73.0", "@typescript-eslint/eslint-plugin": "^8.73.0" }, "devDependencies": { "typescript": "6.0.3", "eslint": "10.15.0", "@typescript-eslint/parser": "8.73.0", "@typescript-eslint/eslint-plugin": "8.73.0" } }',
       toolchain: "typescript-config",
@@ -401,21 +370,30 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
 
     expect(pins).toEqual({
       outcome: "failed",
-      error: {
-        kind: "manifest-invalid",
-        detail: expect.stringMatching(/\bjiti$/u),
-      },
+      error: { kind: "loader-pin-missing", loader: "jiti" },
+    });
+  });
+
+  it("fails naming each pin section it cannot read", () => {
+    const pins = readToolchainPins({
+      developmentManifest: '{ "peerDependencies": [], "devDependencies": 1 }',
+      toolchain: "typescript-floor",
+    });
+
+    expect(pins).toEqual({
+      outcome: "failed",
+      error: { kind: "pin-sections-unread", fields: ["peerDependencies", "devDependencies"] },
     });
   });
 
   it("fails on a manifest that is not JSON", () => {
-    const pins = toolchainPinsOf({ developmentManifest: "{", toolchain: "typescript-floor" });
+    const pins = readToolchainPins({ developmentManifest: "{", toolchain: "typescript-floor" });
 
     expect(pins.outcome).toBe("failed");
   });
 
   it("fails naming a peer whose floor has no development pin", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest:
         '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": {} }',
       toolchain: "typescript-floor",
@@ -423,15 +401,12 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
 
     expect(toolchainPins).toEqual({
       outcome: "failed",
-      error: {
-        kind: "manifest-invalid",
-        detail: expect.stringMatching(/\btypescript-floor\b.* typescript$/u),
-      },
+      error: { kind: "peer-pin-missing", peer: "typescript", pinName: "typescript-floor" },
     });
   });
 
   it("fails when a floor pin aliases a different package than the peer it stands for", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest:
         '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript-legacy@4.8.4" } }',
       toolchain: "typescript-floor",
@@ -440,16 +415,16 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     expect(toolchainPins).toEqual({
       outcome: "failed",
       error: {
-        kind: "manifest-invalid",
-        detail: expect.stringMatching(
-          /\btypescript-floor\b.* npm:typescript-legacy@4\.8\.4\b.* typescript$/u,
-        ),
+        kind: "pin-not-an-alias",
+        peer: "typescript",
+        pin: "npm:typescript-legacy@4.8.4",
+        pinName: "typescript-floor",
       },
     });
   });
 
   it("fails when a pinned package is not a declared peer", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest:
         '{ "peerDependencies": {}, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }',
       toolchain: "typescript-floor",
@@ -457,7 +432,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
 
     expect(toolchainPins).toEqual({
       outcome: "failed",
-      error: { kind: "manifest-invalid", detail: "typescript is not a declared peer" },
+      error: { kind: "peer-undeclared", peer: "typescript" },
     });
   });
 });
@@ -510,7 +485,7 @@ describe("the pnpm a consumer installs with", () => {
     const developmentManifest = packageFiles["../../package.json"];
     assert.isDefined(developmentManifest);
 
-    const packageManagerPin = packageManagerPinOf({
+    const packageManagerPin = readPackageManagerPin({
       developmentManifest,
     });
 
@@ -522,14 +497,11 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("fails naming a manifest that pins no package manager", () => {
-    const packageManagerPin = packageManagerPinOf({ developmentManifest: "{}" });
+    const packageManagerPin = readPackageManagerPin({ developmentManifest: "{}" });
 
     expect(packageManagerPin).toEqual({
       outcome: "failed",
-      error: {
-        kind: "manifest-invalid",
-        detail: "the package pins no packageManager for a consumer to install with",
-      },
+      error: { kind: "package-manager-unpinned", key: "packageManager" },
     });
   });
 
@@ -537,7 +509,7 @@ describe("the pnpm a consumer installs with", () => {
     const workspaceSettings = packageFiles["../../pnpm-workspace.yaml"];
     assert.isDefined(workspaceSettings);
 
-    const minimumReleaseAge = minimumReleaseAgeOf({
+    const minimumReleaseAge = readMinimumReleaseAge({
       workspaceSettings,
     });
 
@@ -545,16 +517,13 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("fails naming pnpm settings that set no release age", () => {
-    const minimumReleaseAge = minimumReleaseAgeOf({
+    const minimumReleaseAge = readMinimumReleaseAge({
       workspaceSettings: "ignoredBuiltDependencies:\n  - esbuild\n",
     });
 
     expect(minimumReleaseAge).toEqual({
       outcome: "failed",
-      error: {
-        kind: "manifest-invalid",
-        detail: "pnpm-workspace.yaml sets no minimumReleaseAge for a consumer to install under",
-      },
+      error: { kind: "release-age-unset", key: "minimumReleaseAge" },
     });
   });
 
@@ -571,9 +540,9 @@ describe("the pnpm a consumer installs with", () => {
   });
 });
 
-describe("installedVersionOf", () => {
+describe("readInstalledVersion", () => {
   it("reads the version an installed package's manifest names", () => {
-    const installedVersion = installedVersionOf({
+    const installedVersion = readInstalledVersion({
       manifestText: '{ "name": "zod", "version": "4.4.3" }',
     });
 
@@ -585,16 +554,19 @@ describe("installedVersionOf", () => {
 
   it("fails naming a manifest that names no version", () => {
     const refusedVersions = [
-      installedVersionOf({ manifestText: '{ "name": "zod" }' }),
-      installedVersionOf({ manifestText: "{" }),
+      readInstalledVersion({ manifestText: '{ "name": "zod" }' }),
+      readInstalledVersion({ manifestText: "{" }),
     ];
 
     expect(refusedVersions).toEqual([
       {
         outcome: "failed",
-        error: { kind: "manifest-invalid", detail: "its package.json names no version" },
+        error: { kind: "version-unnamed", key: "version" },
       },
-      { outcome: "failed", error: { kind: "manifest-invalid", detail: expect.any(String) } },
+      {
+        outcome: "failed",
+        error: { kind: "parser-text", parser: "json", text: expect.any(String) },
+      },
     ]);
   });
 });

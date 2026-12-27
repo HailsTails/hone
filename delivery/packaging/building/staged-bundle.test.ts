@@ -162,7 +162,10 @@ describe("createStagedBundle", () => {
     });
 
     expect({ bundled, removed: removeStage.mock.calls }).toEqual({
-      bundled: { outcome: "failed", error: 'FAIL: bundle: Could not resolve "x"' },
+      bundled: {
+        outcome: "failed",
+        error: { kind: "bundle-failed", detail: 'Could not resolve "x"' },
+      },
       removed: [[{ path: "/tmp/stage-1" }]],
     });
   });
@@ -184,8 +187,10 @@ describe("createStagedBundle's bundle checks", () => {
         ],
         packageRoots: [],
       },
-      error:
-        "FAIL: bundle: an output imports what is neither a node: builtin, a declared peer nor a declared dependency: src/hone.js imports levn",
+      error: {
+        kind: "imports-undeclared",
+        imports: [{ output: "src/hone.js", specifier: "levn" }],
+      },
     },
     {
       failure: "the bundle carries an installed package's code",
@@ -201,8 +206,7 @@ describe("createStagedBundle's bundle checks", () => {
         ],
         packageRoots: ["node_modules/zod"],
       },
-      error:
-        "FAIL: bundle: an output carries an installed package's code, which the package imports by name instead: node_modules/zod is bundled into the package",
+      error: { kind: "package-code-bundled", roots: ["node_modules/zod"] },
     },
     {
       failure: "an entry's code was moved into a shared chunk",
@@ -218,8 +222,10 @@ describe("createStagedBundle's bundle checks", () => {
         ],
         packageRoots: [],
       },
-      error:
-        "FAIL: bundle: an entry would not find the install root from its own module: src/hone.ts is not emitted with its own code at src/hone.js",
+      error: {
+        kind: "entries-misplaced",
+        entries: [{ entryPoint: "src/hone.ts", built: "src/hone.js" }],
+      },
     },
   ])("fails naming the problem when $failure, and removes the stage", async ({ bundle, error }) => {
     const removeStage = vi
@@ -271,7 +277,7 @@ describe("createStagedBundle's failures", () => {
     });
 
     expect({ bundled, bundles: bundle.mock.calls }).toEqual({
-      bundled: { outcome: "failed", error: "FAIL: create the bundling stage: ENOSPC" },
+      bundled: { outcome: "failed", error: { kind: "stage-uncreatable", detail: "ENOSPC" } },
       bundles: [],
     });
   });
@@ -295,7 +301,10 @@ describe("createStagedBundle's failures", () => {
       declared: [],
     });
 
-    expect(bundled).toEqual({ outcome: "failed", error: "FAIL: remove /tmp/stage-1: EBUSY" });
+    expect(bundled).toEqual({
+      outcome: "failed",
+      error: { kind: "file-step-failed", step: "remove", path: "/tmp/stage-1", detail: "EBUSY" },
+    });
   });
 
   it("fails naming the source folder it could not copy into the stage, bundling nothing and removing the stage", async () => {
@@ -323,7 +332,10 @@ describe("createStagedBundle's failures", () => {
     });
 
     expect({ bundled, bundles: bundle.mock.calls, removed: removeStage.mock.calls }).toEqual({
-      bundled: { outcome: "failed", error: "FAIL: stage /pkg/src: EACCES" },
+      bundled: {
+        outcome: "failed",
+        error: { kind: "file-step-failed", step: "stage", path: "/pkg/src", detail: "EACCES" },
+      },
       bundles: [],
       removed: [[{ path: "/tmp/stage-1" }]],
     });
@@ -355,7 +367,10 @@ describe("createStagedBundle's failures", () => {
     });
 
     expect({ bundled, bundles: bundle.mock.calls }).toEqual({
-      bundled: { outcome: "failed", error: "FAIL: stage package.json: ENOSPC" },
+      bundled: {
+        outcome: "failed",
+        error: { kind: "file-step-failed", step: "stage", path: "package.json", detail: "ENOSPC" },
+      },
       bundles: [],
     });
   });
