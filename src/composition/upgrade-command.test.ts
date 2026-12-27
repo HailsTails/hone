@@ -28,6 +28,7 @@ import type { ToolInvocation, ToolPaths } from "./tool-ports.ts";
 import {
   createFoundTreeReach,
   UPGRADE_FILES,
+  createToolUpgradeReads,
   createUpgradeInput,
   createUpgradeReportPointers,
   createVersionOneReads,
@@ -473,6 +474,23 @@ describe("createUpgradeInput's upgrade content", () => {
       outcome: "failed",
       error: { kind: "symptom-catalogue-absent", path: "/install/rules" },
     });
+  });
+});
+
+describe("createToolUpgradeReads", () => {
+  it("reads every rule set's catalogue under the install root, through the ports' catalogue reader", () => {
+    const located = { repoRoot: "/repo", installRoot: "/install" };
+    assert(areAbsolutePaths(located));
+    assert(areRepoPaths(TOOL_PATHS));
+    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
+    const ports = { ...command, ...createPortsAt(TOOL_PATHS) };
+
+    const reads = createToolUpgradeReads({ ports, located });
+
+    expect([reads.installRoot, reads.boundCatalogueOf]).toEqual([
+      "/install",
+      ports.boundCatalogueOf,
+    ]);
   });
 });
 

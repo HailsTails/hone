@@ -20,8 +20,8 @@ export type TeamLayoutProofRequest = {
   readonly effects: ProofEffects;
   readonly repoRoot: AbsolutePath;
   readonly plan: TeamLayoutPlan;
-  readonly readTeamsAfterWriting: () => Result<VersionOneContent, UpgradeLoadFailure>;
-  readonly proofOf: (
+  readonly readVersionOneAfterWriting: () => Result<VersionOneContent, UpgradeLoadFailure>;
+  readonly runProof: (
     versionOne: VersionOneContent,
   ) => Promise<Result<ProofCarriedOver, ProofRefusal>>;
 };
@@ -54,14 +54,14 @@ const writtenLayoutOf = (request: TeamLayoutProofRequest): Result<ProofWrites, P
     : written;
 };
 
-export const provenWithTeamLayout = async (
+export const runTeamLayoutProof = async (
   request: TeamLayoutProofRequest,
 ): Promise<Result<ProofCarriedOver, UpgradeStop>> => {
   const writes = writtenLayoutOf(request);
   if (writes.outcome === "failed") {
     return refused(writes.error);
   }
-  const versionOne = request.readTeamsAfterWriting();
+  const versionOne = request.readVersionOneAfterWriting();
   if (versionOne.outcome === "failed") {
     return refused({
       kind: "team-layout-unreadable",
@@ -70,7 +70,7 @@ export const provenWithTeamLayout = async (
       removedByVersionOne: [],
     });
   }
-  const carried = await request.proofOf(versionOne.value);
+  const carried = await request.runProof(versionOne.value);
   return carried.outcome === "failed"
     ? refused(
         restoredAfterRefusal({

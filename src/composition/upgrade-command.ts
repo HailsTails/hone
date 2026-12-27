@@ -5,7 +5,10 @@ import type { RecordsFolderContent } from "../application/ports/records/records-
 import type { CheckReportPointers } from "../application/ports/upgrade/proof-runs.ts";
 import type { UpgradeCarriedOver } from "../application/ports/upgrade/upgrade-carried-over.ts";
 import type { MeasureVersionOneProjection } from "../application/ports/upgrade/version-one-measurement.ts";
-import { readToolUpgradeContent } from "../application/upgrade/command/tool-upgrade-content.ts";
+import {
+  readToolUpgradeContent,
+  type UpgradeCatalogueReads,
+} from "../application/upgrade/command/tool-upgrade-content.ts";
 import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-tree-git.ts";
 import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
@@ -192,6 +195,35 @@ const createUpgradeImportsRewriter = (request: Placed) =>
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
   });
 
+export const createToolUpgradeReads = (request: {
+  readonly ports: Pick<UpgradeCommandPorts, "fileText" | "path" | "directory" | "boundCatalogueOf">;
+  readonly located: Placed["located"];
+}): UpgradeCatalogueReads => {
+  const { ports, located } = request;
+  const { fileText, path } = ports;
+  return {
+    fileText,
+    path,
+    installRoot: located.installRoot,
+    boundCatalogueOf: ports.boundCatalogueOf,
+    readToolCatalogue: () =>
+      readShippedCatalogue({
+        fileText,
+        directory: ports.directory,
+        path,
+        installRoot: located.installRoot,
+      }),
+    readTeamCatalogues: (teamRuleSets) =>
+      readUpgradeRuleSetCatalogues({
+        ...located,
+        ...teamRuleSets,
+        fileText,
+        directory: ports.directory,
+        path,
+      }),
+  };
+};
+
 export const createUpgradeInput = (
   request: Placed &
     UpgradeFiles & {
@@ -207,28 +239,7 @@ export const createUpgradeInput = (
     located,
     runSettingsOf: ({ repoRoot }) =>
       readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
-    readToolUpgradeContent: () =>
-      readToolUpgradeContent({
-        fileText,
-        path,
-        installRoot: located.installRoot,
-        boundCatalogueOf: ports.boundCatalogueOf,
-        readToolCatalogue: () =>
-          readShippedCatalogue({
-            fileText,
-            directory: ports.directory,
-            path,
-            installRoot: located.installRoot,
-          }),
-        readTeamCatalogues: (teamRuleSets) =>
-          readUpgradeRuleSetCatalogues({
-            ...located,
-            ...teamRuleSets,
-            fileText,
-            directory: ports.directory,
-            path,
-          }),
-      }),
+    readToolUpgradeContent: () => readToolUpgradeContent(createToolUpgradeReads(request)),
     versionOneTeamLayoutsOf: (teamRuleSets) =>
       versionOneTeamLayoutsOf({
         ...located,
