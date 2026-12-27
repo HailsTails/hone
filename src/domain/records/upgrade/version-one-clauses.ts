@@ -5,6 +5,7 @@ import {
 import {
   createHeldCheckContent,
   type HeldCheck,
+  listOwnedChecks,
   mapChecksToHeldChecks,
   type RuleContent,
   type SymptomUnheld,
@@ -22,6 +23,7 @@ import type {
   SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
+import { TOOL_IDENTITY } from "../../rule-set/tool-identity.ts";
 import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 import {
   type ClauseIndex,
@@ -122,7 +124,9 @@ export const createVersionOneContent = (request: {
 export const listToolCheckAddresses = (request: {
   readonly tool: Pick<ToolUpgradeCatalogue, "catalogue">;
 }): readonly CheckAddressText[] =>
-  request.tool.catalogue.checks.map((check) => mapCheckToAddressText({ check }));
+  listOwnedChecks({
+    catalogues: [{ ruleSet: TOOL_IDENTITY.ownRuleSet, catalogue: request.tool.catalogue }],
+  }).map(({ check }) => mapCheckToAddressText({ check }));
 
 export type SymptomReading =
   | { readonly reading: "named"; readonly symptom: SymptomAddress }

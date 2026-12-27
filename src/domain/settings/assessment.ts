@@ -38,21 +38,21 @@ export type ReplacedForfeiture = {
 
 type OverriddenCheck = { readonly forfeiture?: OverrideForfeiture };
 
-export type CheckInForfeiture<Check extends OverriddenCheck> = Omit<Check, "forfeiture"> &
+export type CheckInForfeiture<Overridden extends OverriddenCheck> = Omit<Overridden, "forfeiture"> &
   OverriddenCheck & { readonly replaced?: ReplacedForfeiture };
 
-const createReplacedCheck = <Check extends OverriddenCheck>(request: {
-  readonly check: Check;
+const createReplacedCheck = <Overridden extends OverriddenCheck>(request: {
+  readonly check: Overridden;
   readonly by: ForfeitureAssessment;
-}): CheckInForfeiture<Check> => {
+}): CheckInForfeiture<Overridden> => {
   const { forfeiture, ...rest } = request.check;
   return forfeiture === undefined ? rest : { ...rest, replaced: { forfeiture, by: request.by } };
 };
 
-export const mapChecksToForfeiture = <Check extends OverriddenCheck>(request: {
+export const mapChecksToForfeiture = <Overridden extends OverriddenCheck>(request: {
   readonly requested: AssessmentRequest;
-  readonly checks: readonly Check[];
-}): readonly CheckInForfeiture<Check>[] => {
+  readonly checks: readonly Overridden[];
+}): readonly CheckInForfeiture<Overridden>[] => {
   const by = request.requested.forfeiture;
   return by === undefined
     ? request.checks
