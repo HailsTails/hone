@@ -2,18 +2,18 @@ import { z } from "zod";
 
 import {
   FUNCTION_SITE_TYPES,
-  isSyntaxNode,
+  isSiteNode,
   readNode,
   readNodes,
   type RuleContext,
   type RuleMeta,
-  type SyntaxNode,
+  type SiteNode,
 } from "./rule-sites.ts";
 
-type Identifier = SyntaxNode & {
+type Identifier = SiteNode & {
   readonly name: string;
   readonly range: readonly [number, number];
-  readonly parent: SyntaxNode;
+  readonly parent: SiteNode;
 };
 
 type Reference = {
@@ -29,14 +29,14 @@ type ScopedVariable<ScopeReference> = {
   readonly references: readonly ScopeReference[];
 };
 
-type FunctionSite = SyntaxNode & {
-  readonly params: readonly (SyntaxNode & { readonly range: readonly [number, number] })[];
-  readonly parent: SyntaxNode;
+type FunctionSite = SiteNode & {
+  readonly params: readonly (SiteNode & { readonly range: readonly [number, number] })[];
+  readonly parent: SiteNode;
 };
 
 type SourceCode<ScopeReference = Reference> = {
-  readonly getDeclaredVariables: (site: SyntaxNode) => readonly ScopedVariable<ScopeReference>[];
-  readonly getAncestors: (site: SyntaxNode) => readonly SyntaxNode[];
+  readonly getDeclaredVariables: (site: SiteNode) => readonly ScopedVariable<ScopeReference>[];
+  readonly getAncestors: (site: SiteNode) => readonly SiteNode[];
   readonly getScope: (site: FunctionSite) => {
     readonly variables: readonly ScopedVariable<ScopeReference>[];
   };
@@ -64,10 +64,10 @@ const referenceSchema = z.object({
   isValueReference: z.boolean().optional(),
   identifier: z.custom<Identifier>(
     (node) =>
-      isSyntaxNode(node) &&
+      isSiteNode(node) &&
       typeof node["name"] === "string" &&
       node.range !== undefined &&
-      isSyntaxNode(node["parent"]),
+      isSiteNode(node["parent"]),
   ),
 });
 
@@ -189,7 +189,7 @@ const parameterBindingsOf = (request: {
         ];
   });
 
-const mapClassToOwnership = (classSite: SyntaxNode | undefined): "owned" | "shared" =>
+const mapClassToOwnership = (classSite: SiteNode | undefined): "owned" | "shared" =>
   classSite !== undefined &&
   readNode(classSite["superClass"]) === undefined &&
   readNodes(classSite["implements"]).length === 0
@@ -210,7 +210,7 @@ const KEEPING_USES: readonly { readonly holder: string; readonly position: strin
   { holder: "TSExportAssignment", position: "expression" },
 ];
 
-const mapMemberToBinding = (holder: SyntaxNode): "bound" | "other" => {
+const mapMemberToBinding = (holder: SiteNode): "bound" | "other" => {
   const property = readNode(holder["property"]);
   const name = holder["computed"] === true ? property?.["value"] : property?.["name"];
   return name === "bind" ? "bound" : "other";
@@ -227,7 +227,7 @@ const mapIdentifierToUse = (identifier: Identifier): "handed-over" | "kept" => {
 };
 
 const mapBindingToOwnership = (request: {
-  readonly holders: readonly SyntaxNode[];
+  readonly holders: readonly SiteNode[];
   readonly sourceCode: SourceCode;
 }): "owned" | "shared" =>
   request.holders
