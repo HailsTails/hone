@@ -3,14 +3,11 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { type EslintToolchain } from "../eslint-port/eslint-surface.ts";
+import { createEslintPort, createGovernanceConfig } from "../eslint-port/surface-port.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
-import {
-  createEslintPort,
-  type EslintToolchain,
-  createGovernanceConfig,
-  type Rule,
-} from "./eslint-instance.ts";
+import { type Rule } from "./eslint-instance.ts";
 import { defaultEslintToolchainPeers, loadEslintToolchain } from "./eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "./reused-rule-sources.ts";
 
@@ -69,7 +66,6 @@ const lintGovernanceText = (request: {
         overrideConfig: createGovernanceConfig({
           plugins: { cd: classAndFunctionPlugin },
           rules: [{ ruleId: "cd/no-class", options: [] }],
-          parser: request.toolchain.typescriptParser,
         }),
       },
     })

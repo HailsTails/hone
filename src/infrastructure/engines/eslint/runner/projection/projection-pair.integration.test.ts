@@ -20,10 +20,10 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { readVersionOneAdditions } from "../../../../upgrade/version-one-clauses/version-one-additions.ts";
+import type { EslintToolchain } from "../eslint-port/eslint-surface.ts";
 import { createEslintBindings } from "../pieces/eslint-binding.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
-import type { EslintToolchain } from "../toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,

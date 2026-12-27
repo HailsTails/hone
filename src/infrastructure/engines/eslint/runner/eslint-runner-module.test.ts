@@ -17,11 +17,11 @@ import type { RuleSetName } from "../../../../domain/rule-set/identifier-types.t
 import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/runner-failure.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
+import type { CreateEslint } from "./eslint-port/eslint-surface.ts";
 import { createEslintRunnerModule, type EslintRunnerModule } from "./eslint-runner-module.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
 import { createEslintProjectionFiles } from "./projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "./toolchain/eslint-9/eslint-9-engine.ts";
-import type { CreateEslint } from "./toolchain/eslint-instance.ts";
 
 const INSTALL_ROOT = "/install";
 

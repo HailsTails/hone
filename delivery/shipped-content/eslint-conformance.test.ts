@@ -17,11 +17,11 @@ import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
 } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
+import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/eslint-port/surface-port.ts";
 import { ESLINT_PROJECTED_KINDS } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import type { EslintProjectionFiles } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { createEslintProjectionFiles } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
-import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
