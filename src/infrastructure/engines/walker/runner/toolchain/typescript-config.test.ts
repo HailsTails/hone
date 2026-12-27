@@ -370,6 +370,28 @@ describe("readResolvedModule", () => {
     expect(moduleFile).toBe("node_modules/core/index.d.ts");
   });
 
+  it("places a file through an alias when real paths come back with Windows separators", () => {
+    assert(loaded.outcome === "ok");
+    const from = createRepoPath("src/a.ts");
+    assert(from.outcome === "ok");
+    const disk = textsDisk({ root: "/repository", texts: { "src/a.ts": "", "src/b.ts": "" } });
+    const readRealPath = vi
+      .fn<WalkerDisk["readRealPath"]>()
+      .mockReturnValueOnce("C:\\repository")
+      .mockReturnValueOnce("C:\\repository\\src\\b.ts");
+
+    const resolved = readResolvedModule({
+      syntaxApi: loaded.value.syntaxApi,
+      disk: { ...disk, readRealPath },
+      specifier: "@app/b",
+      from: from.value,
+      options: { baseUrl: "/repository", paths: { "@app/*": ["src/*"] } },
+      usage: "file",
+    });
+
+    expect(resolved).toEqual({ resolved: "file", file: "src/b.ts" });
+  });
+
   it("places a file in a repository reached through a linked root", () => {
     assert(loaded.outcome === "ok");
     const from = createRepoPath("src/a.ts");
