@@ -16,9 +16,9 @@ import { createExceptionRepositories } from "../infrastructure/upgrade/disciplin
 import { exceptionEntryParser } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
 import { createVersionOneAwareRecordsSource } from "../infrastructure/upgrade/version-one-base/base-standing-records-source.ts";
 import { createFoundTreeRecordsSourceFactory } from "../infrastructure/upgrade/version-one-base/found-tree-records-source.ts";
+import { createDiskSelectionRepository } from "../infrastructure/upgrade/version-one-settings/disk-selection-repository.ts";
 import { createCatalogueReader } from "./catalogue-readers.ts";
 import { createRunnerEngines } from "./runner-engines.ts";
-import { createDiskSelectionRepository } from "./selection-repository.ts";
 import type { ToolPaths, ToolPorts } from "./tool-ports.ts";
 import { createChildMeasuredStagesOver, createVersionTwoStages } from "./version-two-stages.ts";
 
