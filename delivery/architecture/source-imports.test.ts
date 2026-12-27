@@ -61,7 +61,7 @@ describe("readSourceImports", () => {
     ]);
   });
 
-  it("fails naming a file it cannot read", () => {
+  it("fails with the file it cannot read and its read failure", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
@@ -82,7 +82,14 @@ describe("readSourceImports", () => {
       readImports: vi.fn<ReadImports<ModuleImport>>(),
     });
 
-    expect(sources).toEqual({ outcome: "failed", error: "a.ts: EACCES" });
+    expect(sources).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-unread",
+        file: "a.ts",
+        failure: { kind: "unreadable", path: "/repo/a.ts", detail: "EACCES" },
+      },
+    });
   });
 
   it("fails when the source files cannot be listed", () => {
@@ -102,12 +109,18 @@ describe("readSourceImports", () => {
       readImports: vi.fn<ReadImports<ModuleImport>>(),
     });
 
-    expect(sources).toEqual({ outcome: "failed", error: "/repo: EACCES" });
+    expect(sources).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "root-unlisted",
+        failure: { kind: "directory-unreadable", path: "/repo", detail: "EACCES" },
+      },
+    });
   });
 });
 
 describe("createRepositoryImportsReader when TypeScript cannot be loaded", () => {
-  it("names each failure on its own line", async () => {
+  it("fails with each of the loader's failures", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const load = vi
@@ -130,6 +143,18 @@ describe("createRepositoryImportsReader when TypeScript cannot be loaded", () =>
 
     const sources = await readImports({ repoRoot: repoRoot.value });
 
-    expect(sources).toEqual({ outcome: "failed", error: "tool-failed\nplugin-conflict" });
+    expect(sources).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "parser-unloaded",
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
+          {
+            kind: "plugin-conflict",
+            detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+          },
+        ],
+      },
+    });
   });
 });
