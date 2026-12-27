@@ -147,6 +147,28 @@ describe.each([
       fixtures: [],
     } satisfies Partial<NamedEslintRunRequest>;
 
+    const ROOT_PROJECTION_APPLIED = {
+      outcome: "ok",
+      value: [
+        { path: "hone.eslint.mjs", effect: "written" },
+        { path: "hone.eslint.checks.mjs", effect: "written" },
+        { path: "hone.eslint.d.mts", effect: "written" },
+        { path: "hone.eslint.checks.d.mts", effect: "written" },
+      ],
+    };
+
+    const PACKAGE_PROJECTION_APPLIED = {
+      outcome: "ok",
+      value: [
+        { path: "hone.eslint.mjs", effect: "written" },
+        { path: "hone.eslint.checks.mjs", effect: "written" },
+        { path: "packages/a/hone.eslint.mjs", effect: "written" },
+        { path: "hone.eslint.d.mts", effect: "written" },
+        { path: "hone.eslint.checks.d.mts", effect: "written" },
+        { path: "packages/a/hone.eslint.d.mts", effect: "written" },
+      ],
+    };
+
     const MONOREPO_WRITTEN = [DONE, DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN];
 
     const NOT_INCLUDED_REPORT = {
@@ -230,6 +252,7 @@ describe.each([
       {
         name: "applies a package config's projection under ESLint 10.11.0 running `eslint .`",
         folder: "package-config-applied-10.11.0",
+        applied: PACKAGE_PROJECTION_APPLIED,
         rootConfig: BARE_CONFIG,
         packageConfig: TEAM_CONFIG,
         eslintPackage: ESLINT_10_PACKAGE,
@@ -239,6 +262,7 @@ describe.each([
       {
         name: "applies a package config's projection under ESLint 9.39.5 running `eslint --flag v10_config_lookup_from_file .`",
         folder: "package-config-applied-9.39.5",
+        applied: PACKAGE_PROJECTION_APPLIED,
         rootConfig: BARE_CONFIG,
         packageConfig: TEAM_CONFIG,
         eslintPackage: ESLINT_9_PACKAGE,
@@ -248,6 +272,7 @@ describe.each([
       {
         name: "finds no projection in effect under ESLint 9 run from the root, which loads only the root config",
         folder: "package-config-from-the-root",
+        applied: ROOT_PROJECTION_APPLIED,
         rootConfig: BARE_CONFIG,
         packageConfig: TEAM_CONFIG,
         eslintPackage: ESLINT_9_PACKAGE,
@@ -257,6 +282,7 @@ describe.each([
       {
         name: "finds no projection in effect where a package config drops it under ESLint 10.11.0 running `eslint .`",
         folder: "root-config-dropped-10.11.0",
+        applied: PACKAGE_PROJECTION_APPLIED,
         rootConfig: TEAM_CONFIG,
         packageConfig: BARE_CONFIG,
         eslintPackage: ESLINT_10_PACKAGE,
@@ -266,6 +292,7 @@ describe.each([
       {
         name: "finds no projection in effect where a package config drops it under ESLint 9.39.5 running `eslint --flag v10_config_lookup_from_file .`",
         folder: "root-config-dropped-9.39.5",
+        applied: PACKAGE_PROJECTION_APPLIED,
         rootConfig: TEAM_CONFIG,
         packageConfig: BARE_CONFIG,
         eslintPackage: ESLINT_9_PACKAGE,
@@ -275,6 +302,7 @@ describe.each([
       {
         name: "applies the root config's projection to every package under ESLint 9 run from the root",
         folder: "root-config-from-the-root",
+        applied: ROOT_PROJECTION_APPLIED,
         rootConfig: TEAM_CONFIG,
         packageConfig: BARE_CONFIG,
         eslintPackage: ESLINT_9_PACKAGE,
@@ -328,7 +356,7 @@ describe.each([
       const outcome = await runner.run(request);
 
       expect({ written, applied, outcome }).toEqual({
-        applied: expect.objectContaining({ outcome: "ok" }),
+        applied: team.applied,
         written: MONOREPO_WRITTEN,
         outcome: { outcome: "ok", value: team.report },
       });

@@ -516,7 +516,15 @@ describe.each<EslintLineRow>([
 
     const outcome = await runner.run(request);
 
-    expect(applied).toMatchObject({ outcome: "ok" });
+    expect(applied).toEqual({
+      outcome: "ok",
+      value: [
+        { path: "hone.eslint.mjs", effect: "written" },
+        { path: "hone.eslint.checks.mjs", effect: "unchanged" },
+        { path: "hone.eslint.d.mts", effect: "unchanged" },
+        { path: "hone.eslint.checks.d.mts", effect: "unchanged" },
+      ],
+    });
     assert(outcome.outcome === "ok");
     expect(outcome.value.hits).toEqual([
       {
@@ -573,7 +581,15 @@ describe.each<EslintLineRow>([
 
     const outcome = await runner.run(request);
 
-    expect(applied).toMatchObject({ outcome: "ok" });
+    expect(applied).toEqual({
+      outcome: "ok",
+      value: [
+        { path: "hone.eslint.mjs", effect: "written" },
+        { path: "hone.eslint.checks.mjs", effect: "unchanged" },
+        { path: "hone.eslint.d.mts", effect: "unchanged" },
+        { path: "hone.eslint.checks.d.mts", effect: "unchanged" },
+      ],
+    });
     assert(outcome.outcome === "ok");
     expect(outcome.value.nativeExceptions).toEqual([]);
     expect(outcome.value.projection).toBe("current");

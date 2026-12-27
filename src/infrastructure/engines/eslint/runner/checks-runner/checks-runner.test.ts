@@ -20,6 +20,8 @@ import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.
 import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import { editionSchema } from "../../../../content-files/edition.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { createDefaultFileRemovalPort } from "../../../../node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
@@ -128,6 +130,13 @@ const CLASS_KEYWORD_ANSWER = {
   symptom: "authored-class-or-this",
   check: "class-keyword",
 } as const;
+
+const CLASS_LINT_MESSAGE = {
+  ruleId: "hone/authored-class-or-this#class-keyword",
+  line: 1,
+  column: 1,
+  message: "class",
+};
 
 const INSTALL_ROOT = "/install";
 
@@ -952,17 +961,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     assert(isEveryValue(built, isRepoPath));
     const { kept, suppressions } = built;
     const paths = { checksProjection, checksDeclaration, kept, suppressions };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const hit = {
-      ruleId: "hone/authored-class-or-this#class-keyword",
-      line: 1,
-      column: 1,
-      message: "class",
-    };
     const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
       outcome: "ok",
-      value: [{ filePath: `${SCRATCH_REPO_ROOT}/kept.ts`, messages: [hit] }],
+      value: [{ filePath: `${SCRATCH_REPO_ROOT}/kept.ts`, messages: [CLASS_LINT_MESSAGE] }],
     });
 
     const outcome = await createQueryRunner({
@@ -982,7 +983,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      bindings: [{ ...CLASS_BINDING, edition: editionSchema.parse("1") }],
       trackedPaths: [paths.kept, paths.suppressions],
     });
 
@@ -3631,11 +3632,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const projectionFiles = createEslintProjectionFiles();
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
-    const built = createRepoPath("kept.ts");
-    assert(built.outcome === "ok");
-    const paths = { checksProjection, checksDeclaration, kept: built.value };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration, kept: repoPathSchema.parse("kept.ts") };
     const createGovernanceInstance = vi
       .fn<EslintPort["createGovernanceInstance"]>()
       .mockReturnValue(lintingNothing());
@@ -3653,9 +3650,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         ...eslint,
         reusedRuleSources: {
           readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
-          read: vi
-            .fn<ReusedRuleSourcesPort["read"]>()
-            .mockResolvedValue({ outcome: "ok", value: READING_NO_SOURCE }),
+          read: () => Promise.resolve({ outcome: "ok", value: READING_NO_SOURCE }),
         },
         createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
         createGovernanceInstance,
@@ -3663,6 +3658,8 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       modules: { load },
     });
     const loc = { start: { line: 2, column: 0 }, end: { line: 2, column: 40 } };
+    const staticMembersDisable =
+      " eslint-disable-line hone/authored-class-or-this#static-members-only";
     const getAllComments = vi.fn<SourceCode["getAllComments"]>().mockReturnValue([
       {
         type: "Line",
@@ -3670,18 +3667,14 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         loc,
       },
       { type: "Line", value: " eslint-disable-line hone/authored-class-or-this#gone", loc },
-      {
-        type: "Line",
-        value: " eslint-disable-line hone/authored-class-or-this#static-members-only",
-        loc,
-      },
+      { type: "Line", value: staticMembersDisable, loc },
     ]);
     const report = vi.fn<Rule.RuleContext["report"]>();
 
     await runner.run({
       ...createClassCheckRequest(paths),
       checks: [CLASS_KEYWORD_CHECK, { ...CLASS_KEYWORD_CHECK, name: "static-members-only" }],
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      bindings: [{ ...CLASS_BINDING, edition: editionSchema.parse("1") }],
     });
     const [[{ plugins }]] = createGovernanceInstance.mock.calls;
     const loaded = eslintPluginModuleSchema.parse({ default: plugins["hone"] });
@@ -4510,17 +4503,11 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
     const { test, production } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const hit = {
-      ruleId: "hone/authored-class-or-this#class-keyword",
-      line: 1,
-      column: 1,
-      message: "class",
-    };
     const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
       outcome: "ok",
       value: [
-        { filePath: `${SCRATCH_REPO_ROOT}/src/__tests__/a.ts`, messages: [hit] },
-        { filePath: `${SCRATCH_REPO_ROOT}/src/a.ts`, messages: [hit] },
+        { filePath: `${SCRATCH_REPO_ROOT}/src/__tests__/a.ts`, messages: [CLASS_LINT_MESSAGE] },
+        { filePath: `${SCRATCH_REPO_ROOT}/src/a.ts`, messages: [CLASS_LINT_MESSAGE] },
       ],
     });
 
