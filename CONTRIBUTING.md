@@ -13,7 +13,7 @@ Hone's customer is a tech lead and their engineers, and the AI agents working fo
 - **Meet a codebase where it is.** Existing code almost always holds debt, and it can be hard to pay. A team declares how it treats each check: not adopted, adopted with its engine not run, or held as debt ([the declared states](rules/SPIRIT.md#not-adopted-not-run-held-as-debt-escaped)). It chooses which run assesses forfeiture, or holds debt to its counts with `no-new-findings` while it starts ([ADOPTING.md](ADOPTING.md#5-run-the-check) step 5). A new feature fits codebases in each of those states, not only a clean one.
 - **Keep the trade-off visible.** Deferring a cost is allowed. Hiding it is not. A debt record shows what is owed. Touching its file forfeits it, or under `no-new-findings` holds it to its count, so the change that touches the file pays it or at least adds none. A run that leaves something to another run says so in its report, and its verdict is a partial assessment. A new option leaves the same trail.
 - **Make the unthinking path face the friction.** An agent, or an engineer in a hurry, meets the finding and makes a conscious choice: fix the cause, or write a record that does the reasoning. A record is more work than the fix ([records](rules/records.md)). The tool writes only debt; the check's forfeiture decides whether it holds. Every record that needs an owner's reason is written by the person or agent who gives it.
-- **Be a platform.** A team chooses which checks to adopt and adds its own rule sets ([docs/extending.md](docs/extending.md)). The core names no discipline and no mechanism.
+- **Be a platform.** A team chooses which checks to adopt and adds its own rule sets ([docs/extending.md](docs/extending.md)). The core names no check and no engine.
 - **Read the team's own tools as they are.** An adopter's ESLint or Oxlint config is read as native exceptions Hone reports, never as a waiver. Another tool's setting, such as a test runner's coverage `exclude`, waives no Hone rule.
 
 ## What Hone does not aim for
@@ -41,7 +41,7 @@ corepack pnpm run check
 corepack pnpm run self-check --target origin/main --typed-checks elsewhere
 ```
 
-`check` runs the type check, the oxfmt formatting check and the tests; `format` writes the formatting. `self-check` runs Hone's own disciplines on this repository against the base revision. It leaves the checks that read types to CI, so it needn't wait for the type checker; drop `--typed-checks elsewhere` to run them too.
+`check` runs the type check, the oxfmt formatting check and the tests; `format` writes the formatting. `self-check` runs the checks Hone selects for itself on this repository against the base revision. It leaves the checks that read types to CI, so it needn't wait for the type checker; drop `--typed-checks elsewhere` to run them too.
 
 If you change how the package is built or what it ships, also run:
 
