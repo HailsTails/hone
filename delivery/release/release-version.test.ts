@@ -50,38 +50,38 @@ describe("versionOf", () => {
   it.each([
     {
       text: "1.2",
-      error: expect.stringMatching(/(?<![\w.])1\.2(?![\w+-]|\.\d)/u),
+      shown: /(?<![\w.])1\.2(?![\w+-]|\.\d)/u,
     },
     {
       text: "v1.2.3",
-      error: expect.stringMatching(/(?<![\w.])v1\.2\.3(?![\w+-]|\.\d)/u),
+      shown: /(?<![\w.])v1\.2\.3(?![\w+-]|\.\d)/u,
     },
     {
       text: "01.2.3",
-      error: expect.stringMatching(/(?<![\w.])01\.2\.3(?![\w+-]|\.\d)/u),
+      shown: /(?<![\w.])01\.2\.3(?![\w+-]|\.\d)/u,
     },
     {
       text: "1.2.3-pre",
-      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre(?![\w+-]|\.\d)/u),
+      shown: /(?<![\w.])1\.2\.3-pre(?![\w+-]|\.\d)/u,
     },
     {
       text: "1.2.3-pre.01",
-      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre\.01(?![\w+-]|\.\d)/u),
+      shown: /(?<![\w.])1\.2\.3-pre\.01(?![\w+-]|\.\d)/u,
     },
     {
       text: "1.2.3+build.1",
-      error: expect.stringMatching(/(?<![\w.])1\.2\.3\+build\.1(?![\w+-]|\.\d)/u),
+      shown: /(?<![\w.])1\.2\.3\+build\.1(?![\w+-]|\.\d)/u,
     },
     {
       text: "1.2.3-pre.1.2",
-      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre\.1\.2(?![\w+-]|\.\d)/u),
+      shown: /(?<![\w.])1\.2\.3-pre\.1\.2(?![\w+-]|\.\d)/u,
     },
-  ])("refuses $text", ({ text, error }) => {
+  ])("refuses $text, naming it", ({ text, shown }) => {
     const version = versionOf({ text });
 
     expect(version).toEqual({
       outcome: "failed",
-      error,
+      error: expect.stringMatching(shown),
     });
   });
 });
