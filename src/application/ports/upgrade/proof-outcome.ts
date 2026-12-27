@@ -8,7 +8,7 @@ import type { RecordLine } from "../../../domain/records/upgrade/records-mapping
 import type { UpgradeDrop } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import type { PlanRefusal } from "./plan-refusal.ts";
 import type { ProofRunFailure } from "./proof-runs.ts";

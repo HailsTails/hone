@@ -1,12 +1,12 @@
 import type {
   ExceptionReading,
   ExceptionRecord,
-} from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import { applyGovernance } from "../../../domain/records/discipline-exceptions/governance.ts";
-import type { CheckReport } from "../../../domain/report/check-report.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
+import { applyGovernance } from "../../../domain/records/upgrade/discipline-exceptions/governance.ts";
+import type { CheckReport } from "../../../domain/report/upgrade/check-report.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
+import type { SelectionReading } from "../../../domain/settings/upgrade/selection/selection.ts";
 import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
 import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 

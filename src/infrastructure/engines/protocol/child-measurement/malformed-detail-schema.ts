@@ -3,7 +3,7 @@ import { z } from "zod";
 import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
 import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
-import { EXCEPTION_KINDS } from "../../../../domain/records/discipline-exceptions/exception-entry.ts";
+import { EXCEPTION_KINDS } from "../../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { MalformedDetail } from "../../../../domain/report/malformed-detail.ts";
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { checkAddressSchema } from "../runner-module/check-address-schema.ts";

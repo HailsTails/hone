@@ -1,6 +1,6 @@
 import type { Branded } from "../repository/branded.ts";
-import type { ClauseAddress } from "./clause-address-types.ts";
 import type { EngineId } from "./identifier-types.ts";
+import type { ClauseAddress } from "./upgrade/clause-address-types.ts";
 
 export type Edition = Branded<string, "Edition">;
 

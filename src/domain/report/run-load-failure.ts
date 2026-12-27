@@ -15,7 +15,7 @@ import {
   mapVersionOneSourceToFailure,
   type VersionOneRunFailure,
   type VersionOneSelectionFailure,
-} from "./version-one-load-failure.ts";
+} from "./upgrade/version-one-load-failure.ts";
 
 export type RunLoadFailureSource =
   | VersionOneRunFailure

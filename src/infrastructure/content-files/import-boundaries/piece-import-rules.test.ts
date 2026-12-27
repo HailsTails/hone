@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   mapImportsToPieceFindings,

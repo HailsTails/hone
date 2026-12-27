@@ -12,7 +12,7 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { VersionOneCommandRequest } from "../application/ports/upgrade/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createRuleContent } from "../domain/language-layer/rule-content.ts";

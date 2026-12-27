@@ -1,8 +1,8 @@
-import type { CreateExceptionBaseReader } from "../../../application/ports/records/exception-repository.ts";
 import type {
   RecordsFolderRequest,
   RecordsSourceOf,
 } from "../../../application/ports/records/records-source-of.ts";
+import type { CreateExceptionBaseReader } from "../../../application/ports/upgrade/exception-repository.ts";
 import type { RecordsAtRevision } from "../../../domain/records/hone-records/hone-record.ts";
 import { createBaseStandingRecords } from "../../../domain/records/upgrade/base-standing-documents.ts";
 import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
@@ -15,12 +15,12 @@ import {
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import {
   type ClauseIndex,
   createClauseIndex,
   createMemberClauseIndex,
-} from "../../../domain/rule-set/clause-address.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";

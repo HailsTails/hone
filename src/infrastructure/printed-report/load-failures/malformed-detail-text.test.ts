@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
-import { CLAUSE_ADDRESS_FORM } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { CLAUSE_ADDRESS_FORM } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 
 describe("mapMalformedDetailToText", () => {

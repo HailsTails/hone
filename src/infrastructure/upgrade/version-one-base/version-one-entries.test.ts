@@ -2,8 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { type VersionOneReads, createVersionOneEntries } from "./version-one-entries.ts";
 
 const createEntriesReading = (request: {

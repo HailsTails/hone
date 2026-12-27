@@ -7,7 +7,7 @@ import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-o
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
+import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import {
   type TeamRuleSet,

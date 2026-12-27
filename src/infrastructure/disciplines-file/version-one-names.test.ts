@@ -1,10 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
+import { createMemberClauseIndex } from "../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../domain/rule-set/upgrade/create-clause-address.ts";
 import SHIPPED_NAMES from "./version-one-names.json" with { type: "json" };
 import {
   mapClauseToNamedChecks,

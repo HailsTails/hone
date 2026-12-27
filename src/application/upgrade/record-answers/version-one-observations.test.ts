@@ -7,14 +7,14 @@ import {
   type UpgradeCatalogue,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import {
   createMemberClauseIndex,
   readClauseEntries,
-} from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import {
   mapRecordsToVersionOneAnsweredFiles,
   createVersionOneNames,

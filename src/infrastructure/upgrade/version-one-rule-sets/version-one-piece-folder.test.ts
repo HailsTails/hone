@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
 import {
   createPieceFolderSegments,
   createVersionOneEnginesFolderSegments,

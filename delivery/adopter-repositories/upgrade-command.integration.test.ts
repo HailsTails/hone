@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import type { RunnerModuleOf } from "../../src/application/ports/engine/runner-location.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
-import type { VersionOneCommandRequest } from "../../src/application/ports/version-one-command-request.ts";
+import type { VersionOneCommandRequest } from "../../src/application/ports/upgrade/version-one-command-request.ts";
 import { INSTALLED_PORTS, createToolSubcommands } from "../../src/composition/run-tool-command.ts";
 import { createRunnerEngines } from "../../src/composition/runner-engines.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseAddress } from "../../../src/domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
+import type { ClauseAddress } from "../../../src/domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../src/domain/rule-set/upgrade/create-clause-address.ts";
 import type {
   CatalogueFile,
   SymptomWire,

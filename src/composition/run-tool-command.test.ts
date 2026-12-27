@@ -7,10 +7,10 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ShownPathOfRepository } from "../application/ports/installation/shown-path-of.ts";
-import type { ExceptionEntryParser } from "../application/ports/records/exception-entries.ts";
-import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
-import type { SelectionRepositoryOf } from "../application/ports/selection/selection-repository.ts";
-import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { ExceptionEntryParser } from "../application/ports/upgrade/exception-entries.ts";
+import type { ExceptionRepositoryOf } from "../application/ports/upgrade/exception-repository.ts";
+import type { SelectionRepositoryOf } from "../application/ports/upgrade/selection-repository.ts";
+import type { VersionOneCommandRequest } from "../application/ports/upgrade/version-one-command-request.ts";
 import type { Subcommand } from "../domain/command-line/command-options.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";

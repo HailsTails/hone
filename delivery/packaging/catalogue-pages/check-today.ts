@@ -1,5 +1,8 @@
-import type { ClauseAddress } from "../../../src/domain/rule-set/clause-address-types.ts";
-import { createClauseIndex, readClauseEntry } from "../../../src/domain/rule-set/clause-address.ts";
+import type { ClauseAddress } from "../../../src/domain/rule-set/upgrade/clause-address-types.ts";
+import {
+  createClauseIndex,
+  readClauseEntry,
+} from "../../../src/domain/rule-set/upgrade/clause-address.ts";
 import type {
   CatalogueFile,
   SymptomWire,

@@ -9,23 +9,23 @@ import type { FileRemovalPort } from "../../application/ports/file-system/file-r
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../application/ports/git-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type {
-  RecordsOnDiskOf,
-  VersionOneRead,
-  VersionOneReadOf,
-} from "../../application/ports/records/version-one-reading.ts";
-import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { TeamNameMissing } from "../../application/ports/upgrade/plan-refusal.ts";
 import type { ProofCarriedOver } from "../../application/ports/upgrade/proof-outcome.ts";
 import type { ProofRunsOf } from "../../application/ports/upgrade/proof-runs.ts";
+import type { RunSettingsOf } from "../../application/ports/upgrade/selection-repository.ts";
+import type { VersionOneCommandPorts } from "../../application/ports/upgrade/version-one-command-request.ts";
+import type {
+  RecordsOnDiskOf,
+  VersionOneRead,
+  VersionOneReadOf,
+} from "../../application/ports/upgrade/version-one-read.ts";
 import type {
   ImportsRewrittenOf,
   VersionOneTeamClause,
   VersionOneTeamLayout,
 } from "../../application/ports/upgrade/version-one-team-layout.ts";
-import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { LoadFailure } from "../../domain/command-line/load-failure.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
@@ -46,14 +46,14 @@ import { areAbsolutePaths } from "../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
+import type { ClauseAddress } from "../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../domain/rule-set/upgrade/create-clause-address.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import type { FoundTreeReach } from "./record-commands.ts";
 import {

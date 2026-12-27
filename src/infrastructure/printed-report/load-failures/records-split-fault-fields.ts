@@ -1,4 +1,4 @@
-import type { RecordsSplitFault } from "../../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
+import type { RecordsSplitFault } from "../../../domain/records/upgrade/discipline-exceptions/exceptions-file-fault.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 

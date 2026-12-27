@@ -2,22 +2,18 @@ import { mapCheckToAddressText } from "../../language-layer/check-address-text.t
 import { mapCheckToBoundEngines } from "../../language-layer/rule-content.ts";
 import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 import {
   type ClauseIndex,
   clauseAddressText,
   createMemberClauseIndex,
   readClauseEntries,
   readClauseEntry,
-} from "../../rule-set/clause-address.ts";
+} from "../../rule-set/upgrade/clause-address.ts";
 import type { JsonSettingValues } from "../../settings/clause-settings/json-setting-values.ts";
 import { DEFAULT_CONVENTIONS } from "../../settings/conventions.ts";
 import type { ListedAddress } from "../../settings/listed-address.ts";
 import { reportOutputOfVersionOne } from "../../settings/report-output.ts";
-import type {
-  ClauseChoice,
-  ConsumerSelectionFile,
-} from "../../settings/selection/selection-file.ts";
 import {
   type CheckState,
   createEslintConfigLookupChoice,
@@ -26,6 +22,10 @@ import {
   RENAMED_SETTINGS,
   type SettingsFile,
 } from "../../settings/settings-file.ts";
+import type {
+  ClauseChoice,
+  ConsumerSelectionFile,
+} from "../../settings/upgrade/selection/selection-file.ts";
 import { mapClauseToChecks } from "./clause-checks.ts";
 import type { UpgradeDrop, UpgradeRefusal, UpgradeRefusals } from "./upgrade-refusal.ts";
 import type { VersionOneContent } from "./version-one-clauses.ts";

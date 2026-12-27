@@ -1,7 +1,7 @@
 import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { RECORDS_VERSION, createNamedRecordsFile } from "../hone-records/records-layout.ts";
 import { mapClauseToChecks } from "./clause-checks.ts";

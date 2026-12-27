@@ -1,7 +1,7 @@
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
 import type { Result } from "../../../domain/result.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type {
   CarveOutUnanswered,
   LocationUnanswered,

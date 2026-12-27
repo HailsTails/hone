@@ -1,11 +1,11 @@
 import { mapCheckToEngineBinding } from "../../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
 import {
   mapAddressToNamedCheck,
   mapClauseToChecks,
 } from "../../../domain/records/upgrade/clause-checks.ts";
+import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
+import type { GovernanceResult } from "../../../domain/records/upgrade/discipline-exceptions/governance.ts";
 import {
   mapFindingToSymptomReading,
   type VersionOneContent,
@@ -15,12 +15,12 @@ import type {
   GovernedRun,
 } from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import {
   clauseAddressText,
   compareClauseAddresses,
-} from "../../../domain/rule-set/clause-address.ts";
-import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type {
   AuthorisedLocationRecord,
   CarveOutAnswered,

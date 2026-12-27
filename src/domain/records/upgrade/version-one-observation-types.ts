@@ -1,8 +1,8 @@
 import type { Anchor } from "../../finding/anchor.ts";
 import type { ReportedSpecifics } from "../../language-layer/specifics.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
+import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 import type { Remedy, ScriptOptionCause } from "../../runner/runner-result-types.ts";
 
 type Hit = {

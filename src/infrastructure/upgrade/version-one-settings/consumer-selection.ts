@@ -1,42 +1,42 @@
 import type { ModuleExtension } from "../../../application/ports/host/module-extension.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
-import type { SelectionRepository } from "../../../application/ports/selection/selection-repository.ts";
+import type { SelectionRepository } from "../../../application/ports/upgrade/selection-repository.ts";
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AddressedCheck } from "../../../domain/language-layer/check-address-text.ts";
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import {
-  type ClauseIndex,
-  clauseAddressText,
-  findFirstOfEachDiscipline,
-  readClauseEntries,
-  readClauseEntry,
-} from "../../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type {
   ClauseExceptions,
   ClauseSettingDeclarations,
 } from "../../../domain/rule-set/rule-set-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import {
+  type ClauseIndex,
+  clauseAddressText,
+  findFirstOfEachDiscipline,
+  readClauseEntries,
+  readClauseEntry,
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { defaultClauseSettings } from "../../../domain/settings/clause-settings/default-clause-settings.ts";
 import { editionPinOf } from "../../../domain/settings/clause-settings/edition-pin.ts";
 import type { JsonSettingValues } from "../../../domain/settings/clause-settings/json-setting-values.ts";
 import { createSettledEdition } from "../../../domain/settings/clause-settings/settled-edition.ts";
+import { RENAMED_SETTINGS } from "../../../domain/settings/settings-file.ts";
 import type {
   ConsumerSelectionFile,
   ListedClause,
   UnrunState,
-} from "../../../domain/settings/selection/selection-file.ts";
+} from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import type {
   ClauseBinding,
   ClauseEditionReading,
   SelectionReading,
-} from "../../../domain/settings/selection/selection.ts";
-import { RENAMED_SETTINGS } from "../../../domain/settings/settings-file.ts";
+} from "../../../domain/settings/upgrade/selection/selection.ts";
 import type { RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
 import { mapGivenToClauseSettings } from "./clause-settings.ts";

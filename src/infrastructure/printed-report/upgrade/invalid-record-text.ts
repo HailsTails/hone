@@ -1,9 +1,9 @@
-import { EVIDENCE_FIELDS } from "../../../domain/records/discipline-exceptions/exception-baseline.ts";
-import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import { EVIDENCE_FIELDS } from "../../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
+import type { InvalidRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type {
   ImportedKind,
   ImportRefusal,
-} from "../../../domain/records/discipline-exceptions/import-refusal.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/import-refusal.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import {

@@ -7,12 +7,12 @@ import type {
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import {
   type ClauseIndex,
   createMemberClauseIndex,
   readClauseEntry,
-} from "../../../domain/rule-set/clause-address.ts";
-import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { readPieceSights } from "../../content-files/rule-sets/installed-pieces.ts";
 import type { CatalogueFile } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {

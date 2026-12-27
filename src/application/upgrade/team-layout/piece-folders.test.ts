@@ -3,10 +3,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import type {
   ImportsRewrittenOf,
   VersionOnePiece,

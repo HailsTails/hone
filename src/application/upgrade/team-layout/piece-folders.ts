@@ -3,7 +3,7 @@ import type { CheckNames } from "../../../domain/language-layer/check-address-te
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import type { PlanRefusal } from "../../ports/upgrade/plan-refusal.ts";
 import type {
   ImportsRewrittenOf,

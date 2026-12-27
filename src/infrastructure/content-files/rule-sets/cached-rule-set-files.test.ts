@@ -2,8 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
+import { createClauseId } from "../../../domain/rule-set/upgrade/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
 import { createCachedRuleSetFiles } from "./cached-rule-set-files.ts";
 import type { RuleSetFiles } from "./rule-set-files.ts";
 

@@ -3,8 +3,8 @@ import {
   type CheckAddressText,
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import { mapClauseToChecks } from "../../../domain/records/upgrade/clause-checks.ts";
+import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type {
@@ -13,17 +13,17 @@ import type {
 } from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import type { NativeException } from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import {
   type ClauseIndex,
   createGroupedClauseIndex,
   readClauseEntry,
-} from "../../../domain/rule-set/clause-address.ts";
-import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+} from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { CheckHit, CheckNativeException } from "../../../domain/runner/check-observations.ts";
 import type { AnsweredFile } from "../../../domain/runner/checks-run-report.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { SelectedClause } from "../../../domain/settings/selection/selection.ts";
+import type { SelectedClause } from "../../../domain/settings/upgrade/selection/selection.ts";
 import type { EngineFindings, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
 
 type VersionOneNames = ReadonlyMap<EngineId, ReadonlyMap<CheckAddressText, ClauseAddress>>;

@@ -8,9 +8,9 @@ import type { GitPort } from "../../ports/git-port.ts";
 import type { ModuleExtension } from "../../ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../../ports/host/module-loader-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
-import type { ExceptionEntryParser } from "../../ports/records/exception-entries.ts";
-import type { ExceptionRepository } from "../../ports/records/exception-repository.ts";
-import type { SelectionRepository } from "../../ports/selection/selection-repository.ts";
+import type { ExceptionEntryParser } from "../../ports/upgrade/exception-entries.ts";
+import type { ExceptionRepository } from "../../ports/upgrade/exception-repository.ts";
+import type { SelectionRepository } from "../../ports/upgrade/selection-repository.ts";
 
 export type VersionOneCheckInput = {
   readonly repoRoot: AbsolutePath;

@@ -5,7 +5,7 @@ import {
   UNPINNED_FORFEITURE_ASSESSMENTS,
   type UnpinnedForfeitureAssessment,
 } from "../../../domain/settings/assessment.ts";
-import type { VersionOneSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
+import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 
 const ASSESSMENT_CONCERNS = {

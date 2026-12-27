@@ -1,6 +1,6 @@
 import type { Result } from "../result.ts";
 import { findCausalFaults } from "./causal-faults.ts";
-import type { LegacyWhyChain } from "./discipline-exceptions/version-one-why-chain.ts";
+import type { LegacyWhyChain } from "./upgrade/discipline-exceptions/version-one-why-chain.ts";
 import type { WhyChainFault } from "./why-chain-fault.ts";
 import type { FiveOf, Why, WhyChain } from "./why-chain.ts";
 

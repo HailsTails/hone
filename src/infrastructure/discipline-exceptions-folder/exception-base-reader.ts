@@ -2,8 +2,8 @@ import type { GitPort, GitTreePort } from "../../application/ports/git-port.ts";
 import type {
   CreateExceptionBaseReader,
   ExceptionBaseReader,
-} from "../../application/ports/records/exception-repository.ts";
-import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
+} from "../../application/ports/upgrade/exception-repository.ts";
+import type { StructuralExceptionEntry } from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";

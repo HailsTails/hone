@@ -1,9 +1,9 @@
 import type { OffBlock } from "../../../application/ports/engine/projection-steps.ts";
 import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 
 export type ClauseRule = { readonly address: ClauseAddress; readonly ruleId: string };
 

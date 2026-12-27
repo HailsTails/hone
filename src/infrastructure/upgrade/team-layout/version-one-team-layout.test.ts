@@ -13,13 +13,13 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
-import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
-import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
+import { createClauseId } from "../../../domain/rule-set/upgrade/create-clause-id.ts";
+import { createDisciplineId } from "../../../domain/rule-set/upgrade/create-discipline-id.ts";
+import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   readVersionOneTeamLayout,

@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
-import type { VersionOneCommandRequest } from "../../src/application/ports/version-one-command-request.ts";
+import type { VersionOneCommandRequest } from "../../src/application/ports/upgrade/version-one-command-request.ts";
 import type { VersionTwoCheckRun } from "../../src/composition/check-command.ts";
 import { INSTALLED_PORTS } from "../../src/composition/run-tool-command.ts";
 import type {

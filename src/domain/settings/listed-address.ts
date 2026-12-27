@@ -5,7 +5,6 @@ import {
   isCheckAddressText,
 } from "../language-layer/check-address-text.ts";
 import type { CheckAddress } from "../language-layer/symptom-catalogue.ts";
-import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { RULE_SET_SEPARATOR } from "../rule-set/rule-set-facts.ts";
 import {
   type OwnedName,
@@ -13,6 +12,7 @@ import {
   ownedNameText,
   sameOwnedName,
 } from "../rule-set/rule-set-identity.ts";
+import type { ClauseAddress } from "../rule-set/upgrade/clause-address-types.ts";
 
 export type ListedAddress = {
   readonly ruleSet: ClauseAddress["ruleSet"];

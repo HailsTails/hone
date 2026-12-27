@@ -7,14 +7,14 @@ import {
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { clauseAddressText } from "../../rule-set/clause-address.ts";
+import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
+import { clauseAddressText } from "../../rule-set/upgrade/clause-address.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
-import type { ExceptionRecord } from "../discipline-exceptions/exception-record.ts";
 import type { NamedFolderKind } from "../hone-records/named-folder-kind.ts";
 import { createNamedRecordsFile } from "../hone-records/records-layout.ts";
 import { type FiledRecordsDocument, createRecordsDocuments } from "../records-documents.ts";
 import { mapClauseToChecks } from "./clause-checks.ts";
+import type { ExceptionRecord } from "./discipline-exceptions/exception-record.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 import type { HeldVersionOneContent } from "./version-one-clauses.ts";
 
@@ -145,9 +145,7 @@ const listUniqueChecks = <Each extends CheckAddress>(request: {
 const mapRecordToParty = (request: {
   readonly record: WrittenRecord;
 }): Pick<PlacedRecordLine, "outsideParty"> =>
-  "outsideParty" in request.record && request.record.outsideParty !== undefined
-    ? { outsideParty: request.record.outsideParty }
-    : {};
+  "outsideParty" in request.record ? { outsideParty: request.record.outsideParty } : {};
 
 const createPlacedRecordLine = (request: {
   readonly origin: RecordOrigin;

@@ -4,28 +4,28 @@ import {
   authorisationStandingOf,
   type ExceptionBaseline,
   UNMEASURED_EXCEPTION_BASELINE,
-} from "../../domain/records/discipline-exceptions/exception-baseline.ts";
+} from "../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
 import {
   legacyChainsIn,
   type PlacedEntry,
   recordImportOf,
   type StructuralExceptionEntry,
-} from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { ExceptionRecord } from "../../domain/records/discipline-exceptions/exception-record.ts";
+} from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { ExceptionRecord } from "../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type {
   LegacyWhyChain,
   VersionOneWhyChain,
-} from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+} from "../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
-import { createClauseId } from "../../domain/rule-set/create-clause-id.ts";
-import { createDisciplineId } from "../../domain/rule-set/create-discipline-id.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
-import type { Selection } from "../../domain/settings/selection/selection.ts";
+import type { ClauseAddress } from "../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../domain/rule-set/upgrade/create-clause-address.ts";
+import { createClauseId } from "../../domain/rule-set/upgrade/create-clause-id.ts";
+import { createDisciplineId } from "../../domain/rule-set/upgrade/create-discipline-id.ts";
+import type { Selection } from "../../domain/settings/upgrade/selection/selection.ts";
 import {
   mapDocumentToExceptionEntries,
   mapTextToExceptionEntries,

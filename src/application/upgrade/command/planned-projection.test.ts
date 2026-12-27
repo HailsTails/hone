@@ -13,7 +13,7 @@ import type { PathPort } from "../../ports/host/path-port.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
-import type { VersionOneCommandRequest } from "../../ports/version-one-command-request.ts";
+import type { VersionOneCommandRequest } from "../../ports/upgrade/version-one-command-request.ts";
 import {
   type PlannedProjectionPorts,
   createPlannedProjection,

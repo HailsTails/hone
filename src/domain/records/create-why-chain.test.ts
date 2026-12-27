@@ -6,7 +6,7 @@ import {
   type LegacyWhyChainDraft,
   type WhyChainDraft,
 } from "./create-why-chain.ts";
-import type { LegacyWhyChain } from "./discipline-exceptions/version-one-why-chain.ts";
+import type { LegacyWhyChain } from "./upgrade/discipline-exceptions/version-one-why-chain.ts";
 import type { WhyChain } from "./why-chain.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {

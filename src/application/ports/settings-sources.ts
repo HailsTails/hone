@@ -11,11 +11,11 @@ import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.t
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { CheckScope } from "../../domain/rule-set/authored-rule-set-types.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import type { ClauseEditions } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import type { ClauseExceptions } from "../../domain/rule-set/rule-set-types.ts";
 import type { RuleSetsFailure } from "../../domain/rule-set/rule-sets-failure.ts";
+import type { ClauseAddress } from "../../domain/rule-set/upgrade/clause-address-types.ts";
 import type { EngineFailure } from "../../domain/runner/engine-failure.ts";
 import type { TypeNeed } from "../../domain/runner/type-need.ts";
 import type { CheckSettingDeclarations } from "../../domain/settings/clause-settings/check-setting-declarations.ts";

@@ -8,7 +8,7 @@ import {
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FormatsOfToday } from "../../disciplines-file/version-one-names.ts";
 import {

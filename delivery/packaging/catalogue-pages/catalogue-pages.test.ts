@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
-import { createMemberClauseIndex } from "../../../src/domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
+import { createMemberClauseIndex } from "../../../src/domain/rule-set/upgrade/clause-address.ts";
+import { createClauseAddress } from "../../../src/domain/rule-set/upgrade/create-clause-address.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
 import { createCataloguePages } from "./catalogue-pages.ts";

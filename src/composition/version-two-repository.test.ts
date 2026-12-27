@@ -9,7 +9,7 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
-import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { VersionOneCommandRequest } from "../application/ports/upgrade/version-one-command-request.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";

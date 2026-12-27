@@ -1,5 +1,5 @@
 import type { CatalogueFault } from "../../../domain/language-layer/catalogue-fault.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
 
 const HELD_TWICE = "more than once";

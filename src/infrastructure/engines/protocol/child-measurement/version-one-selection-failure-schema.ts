@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { VersionOneSelectionFailure } from "../../../../domain/report/version-one-load-failure.ts";
+import type { VersionOneSelectionFailure } from "../../../../domain/report/upgrade/version-one-load-failure.ts";
 import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 

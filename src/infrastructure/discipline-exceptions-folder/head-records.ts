@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-import type { ExceptionBaseline } from "../../domain/records/discipline-exceptions/exception-baseline.ts";
-import type { PlacedEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { ExceptionRecord } from "../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ExceptionBaseline } from "../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
+import type { PlacedEntry } from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { ExceptionRecord } from "../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
 import type { HeadRecord, HeadRecordsRefusal } from "../../domain/records/upgrade/head-records.ts";
 import type { CarriedEntry } from "../../domain/records/upgrade/records-mapping.ts";
 import type { Result } from "../../domain/result.ts";
-import type { FileExceptionWhyChains } from "../../domain/settings/selection/file-exception-why-chains.ts";
-import type { Selection } from "../../domain/settings/selection/selection.ts";
+import type { FileExceptionWhyChains } from "../../domain/settings/upgrade/selection/file-exception-why-chains.ts";
+import type { Selection } from "../../domain/settings/upgrade/selection/selection.ts";
 import { parseExceptionEntries } from "./exception-records.ts";
 
 export type HeadRecordsRequest = {

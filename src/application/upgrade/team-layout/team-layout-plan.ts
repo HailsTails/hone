@@ -6,9 +6,9 @@ import {
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
-import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/version-one-names-location.ts";
-import type { RuleSetLocation } from "../../../domain/settings/selection/selection-file.ts";
+import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
+import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/upgrade/version-one-names-location.ts";
+import type { RuleSetLocation } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import type { PlanRefusal, TeamNameMissing } from "../../ports/upgrade/plan-refusal.ts";
 import type {
   ImportsRewrittenOf,

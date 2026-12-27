@@ -1,13 +1,13 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type { ExceptionRepository } from "../../../application/ports/records/exception-repository.ts";
+import type { ExceptionRepository } from "../../../application/ports/upgrade/exception-repository.ts";
+import type { SelectionRepository } from "../../../application/ports/upgrade/selection-repository.ts";
 import type {
   RecordsOnDisk,
   VersionOneRead,
   VersionOneReadFailure,
-} from "../../../application/ports/records/version-one-reading.ts";
-import type { SelectionRepository } from "../../../application/ports/selection/selection-repository.ts";
+} from "../../../application/ports/upgrade/version-one-read.ts";
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
-import { UNMEASURED_EXCEPTION_BASELINE } from "../../../domain/records/discipline-exceptions/exception-baseline.ts";
+import { UNMEASURED_EXCEPTION_BASELINE } from "../../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";

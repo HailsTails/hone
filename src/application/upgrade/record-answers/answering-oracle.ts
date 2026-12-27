@@ -1,4 +1,4 @@
-import { applyGovernance } from "../../../domain/records/discipline-exceptions/governance.ts";
+import { applyGovernance } from "../../../domain/records/upgrade/discipline-exceptions/governance.ts";
 import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
 import type { RecordAnswerOracle } from "../../ports/upgrade/record-answer-oracle.ts";

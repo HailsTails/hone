@@ -1,11 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { DOC_PAGES } from "../../../domain/report/doc-page.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { CHECK_SETTINGS_LISTINGS } from "../../../domain/settings/check-choices.ts";
-import type { VersionOneSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
+import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
 import { mapFailureToText } from "./failure-fields-table.ts";
 import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
 

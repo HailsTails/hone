@@ -1,16 +1,16 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { UNMEASURED_EXCEPTION_BASELINE } from "../../domain/records/discipline-exceptions/exception-baseline.ts";
-import type { PlacedEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { VersionOneWhyChain } from "../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+import { UNMEASURED_EXCEPTION_BASELINE } from "../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
+import type { PlacedEntry } from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import type { VersionOneWhyChain } from "../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
 import type { HeadRecord, HeadRecordsRefusal } from "../../domain/records/upgrade/head-records.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
-import type { Selection } from "../../domain/settings/selection/selection.ts";
+import type { ClauseAddress } from "../../domain/rule-set/upgrade/clause-address-types.ts";
+import { createClauseAddress } from "../../domain/rule-set/upgrade/create-clause-address.ts";
+import type { Selection } from "../../domain/settings/upgrade/selection/selection.ts";
 import { headRecordsOf } from "./head-records.ts";
 
 const RECORDS_FILE = "discipline-exceptions.json";
