@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
-import { eslintOptionsOf, lintedFileOf } from "./eslint-instance.ts";
+import { createEslintOptions, lintedFileOf } from "./eslint-instance.ts";
 
 const PARSER = await eslint9ToolchainModules.typescriptParser();
 
@@ -12,12 +12,12 @@ const NO_LOOKUP = { flags: [] };
 
 const NAMED_LOOKUP = { flags: ["a-lookup-flag"] };
 
-describe("eslintOptionsOf, which asks ESLint for the configuration nearest each file", () => {
+describe("createEslintOptions, which asks ESLint for the configuration nearest each file", () => {
   it("passes the options through unchanged when the boundary names no lookup flag", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
 
-    const eslintOptions = eslintOptionsOf({
+    const eslintOptions = createEslintOptions({
       nearestLookup: NO_LOOKUP,
       parser: PARSER,
       options: { cwd: optionsCwd.value },
@@ -32,7 +32,7 @@ describe("eslintOptionsOf, which asks ESLint for the configuration nearest each 
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
 
-    const eslintOptions = eslintOptionsOf({
+    const eslintOptions = createEslintOptions({
       nearestLookup: NAMED_LOOKUP,
       parser: PARSER,
       options: { cwd: optionsCwd.value },
@@ -48,7 +48,7 @@ describe("eslintOptionsOf, which asks ESLint for the configuration nearest each 
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
 
-    const eslintOptions = eslintOptionsOf({
+    const eslintOptions = createEslintOptions({
       nearestLookup: NAMED_LOOKUP,
       parser: PARSER,
       options: {
@@ -68,12 +68,12 @@ describe("eslintOptionsOf, which asks ESLint for the configuration nearest each 
   });
 });
 
-describe("eslintOptionsOf for a question about one path", () => {
+describe("createEslintOptions for a question about one path", () => {
   it("matches the named paths with a files-only override block", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
 
-    const eslintOptions = eslintOptionsOf({
+    const eslintOptions = createEslintOptions({
       nearestLookup: NO_LOOKUP,
       parser: PARSER,
       options: {
@@ -90,12 +90,12 @@ describe("eslintOptionsOf for a question about one path", () => {
     });
   });
 });
-describe("eslintOptionsOf for ignore patterns", () => {
+describe("createEslintOptions for ignore patterns", () => {
   it("passes the patterns to ESLint as its own ignorePatterns option", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
 
-    const eslintOptions = eslintOptionsOf({
+    const eslintOptions = createEslintOptions({
       nearestLookup: NO_LOOKUP,
       parser: PARSER,
       options: {
@@ -115,12 +115,12 @@ describe("eslintOptionsOf for ignore patterns", () => {
   });
 });
 
-describe("eslintOptionsOf for the governance block", () => {
+describe("createEslintOptions for the governance block", () => {
   it("gives the block the TypeScript parser of the toolchain, keeping its files, plugins and rules", () => {
     const optionsCwd = createAbsoluteRoot(OPTIONS_CWD);
     assert(optionsCwd.outcome === "ok");
 
-    const eslintOptions = eslintOptionsOf({
+    const eslintOptions = createEslintOptions({
       nearestLookup: NO_LOOKUP,
       parser: PARSER,
       options: {
