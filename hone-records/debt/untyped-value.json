@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "untyped-value#assigned-any",
-      "file": "delivery/packaging/published-manifest/published-manifest.ts",
-      "findings": 1
-    },
-    {
-      "answers": "untyped-value#assigned-any",
       "file": "delivery/release/release-version.test.ts",
       "findings": 1
     },
