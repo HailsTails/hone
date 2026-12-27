@@ -1,0 +1,4 @@
+{
+  "misses": "A wrapper's importers in inner layers. inner-layer-imports-outer checks those.",
+  "settingsTracedTo": "The layers convention identifies adapter and root folders."
+}

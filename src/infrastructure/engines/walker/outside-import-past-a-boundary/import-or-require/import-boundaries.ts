@@ -26,12 +26,15 @@ import {
 } from "../../runner/pieces/source-scope.ts";
 import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
 import type { WalkerPiece, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxTree, SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
+import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 import { createSchemaReader, SCHEMA_CHECK } from "./schema-use.ts";
+import { createTextReader, type ImportSide, TEXT_CHECK } from "./text-use.ts";
 
 type FileReading = "ts-and-tsx" | "every-script";
 
 type ConfinedCheck = ConfinedModule & { readonly files: FileReading };
+
+const READER_CHECKS: ReadonlySet<string> = new Set([SCHEMA_CHECK, TEXT_CHECK]);
 
 const EVERY_FORM_EDITION: WrittenEdition = "2";
 
@@ -149,23 +152,35 @@ const createOutsideReader = (
 ) => {
   const { file, sourceFile, syntaxApi, repository, parties, report } = request;
   const layer = mapFileToLayer(request);
+  const testFile = testFileEligibility({ file, testFiles: repository.testFiles });
   const harnesses =
-    testFileEligibility({ file, testFiles: repository.testFiles }) === "eligible"
-      ? readHarnesses({ syntaxApi, sourceFile })
-      : new Set<string>();
-  const imports = parties.filter(({ binding }) => binding.address !== SCHEMA_CHECK);
+    testFile === "eligible" ? readHarnesses({ syntaxApi, sourceFile }) : new Set<string>();
+  const imports = parties.filter(({ binding }) => !READER_CHECKS.has(binding.address));
   const schema = createSchemaReader({ parties, role: layer?.role, syntaxApi, sourceFile, report });
+  const mapSpecifierToSide = ({
+    specifier,
+    form,
+  }: {
+    readonly specifier: string;
+    readonly form: WrittenImport["form"];
+  }): ImportSide => {
+    const target = mapImportToTarget({ ...request, specifier, form, reach: "declared" });
+    return target !== undefined && request.files.has(target.target) ? "ours" : "outside";
+  };
+  const text = createTextReader({
+    parties,
+    role: layer?.role,
+    testFile,
+    syntaxApi,
+    sourceFile,
+    report,
+    mapSpecifierToSide: (specifier) => mapSpecifierToSide({ specifier, form: "import-from" }),
+  });
   const readImport = (written: WrittenImport, earlier: "reported" | "unreported") => {
     if (written.form === "module-mock" || written.specifier.site === "computed") return;
     const specifier = written.specifier.text;
     if (harnesses.has(specifier)) return;
-    const target = mapImportToTarget({
-      ...request,
-      specifier,
-      form: written.form,
-      reach: "declared",
-    });
-    if (target !== undefined && request.files.has(target.target)) return;
+    if (mapSpecifierToSide({ specifier, form: written.form }) === "ours") return;
     const party = dependencyOf({ specifier: mapSpecifierToBareNodeName(specifier) });
     const bindings = mapOutsideImportToBindings({ parties: imports, party, role: layer?.role });
     if (bindings.length === 0 && earlier === "unreported") {
@@ -182,12 +197,16 @@ const createOutsideReader = (
       },
     });
   };
-  return { readInference: schema.readInference, readImport };
+  const readNode = (node: SyntaxNode) => {
+    schema.readInference(node);
+    text.readNode(node);
+  };
+  return { readNode, readImport };
 };
 
 const readParties = (bindings: readonly CheckBinding[]) => {
   const configured = readConfiguredParties({
-    bindings: bindings.filter((binding) => binding.address !== SCHEMA_CHECK),
+    bindings: bindings.filter((binding) => !READER_CHECKS.has(binding.address)),
     setting: "confinedOutsideDependencies",
   });
   if (configured.outcome === "failed") return configured;
@@ -196,7 +215,10 @@ const readParties = (bindings: readonly CheckBinding[]) => {
     setting: "schemaLibraries",
   });
   if (schema.outcome === "failed") return schema;
-  return { outcome: "ok", value: [...configured.value, ...schema.value] } as const;
+  const text = bindings
+    .filter((binding) => binding.address === TEXT_CHECK)
+    .map((binding) => ({ binding, names: [] }));
+  return { outcome: "ok", value: [...configured.value, ...schema.value, ...text] } as const;
 };
 
 export const check: WalkerPiece = {
@@ -240,7 +262,7 @@ export const check: WalkerPiece = {
                   repository,
                 });
           return ({ node }) => {
-            outside?.readInference(node);
+            outside?.readNode(node);
             mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).forEach((written) => {
               const earlier =
                 byEdition["not-reached"] === undefined

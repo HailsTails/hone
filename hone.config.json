@@ -69,6 +69,7 @@
     "test-switched-off#skipped-tests": "eslint",
     "test-switched-off#tests-without-assertions": "walker",
     "test-steps-run-together#test-body": "walker",
+    "text-past-its-reader#parse-or-stringify": "walker",
     "text-past-its-reader#test-body": "walker",
     "throw-between-our-units#throw-statement": "walker",
     "throw-or-catch-in-a-test#throw-statement": "walker",

@@ -903,3 +903,64 @@ it.each([
     expect(hits).toEqual(expected);
   },
 );
+
+it("hands the text check its own binding and judges a parse of our own by the repository's files", () => {
+  const file = repoPathSchema.parse("src/order.ts");
+  const edition = createEdition("4");
+  assert(edition.outcome === "ok");
+  const outside = {
+    ...BINDING_WITH_NO_SETTINGS,
+    edition: edition.value,
+    settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
+  } satisfies CheckBinding;
+  const text = {
+    ...BINDING_WITH_NO_SETTINGS,
+    address: "text-past-its-reader#parse-or-stringify",
+    edition: edition.value,
+  } satisfies CheckBinding;
+  const prepared = check.createPreparedCheck({
+    bindings: [outside, text],
+    repository: {
+      files: repoPathSchema.array().parse([file, "src/own.ts"]),
+      readPresence: () => "present",
+      disk: EMPTY_DISK,
+      testFiles: DEFAULT_TEST_FILES,
+      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    },
+    layers: [
+      { name: "domain", role: "domain", folders: [repoPathSchema.parse("src")], reaches: [] },
+    ],
+    syntaxApi: SYNTAX_API,
+  });
+  assert(prepared.outcome === "ok");
+  const selected = prepared.value.createFileCheck({ file, readText: createUnreadableText(file) });
+  assert(selected.outcome === "ok");
+  assert(selected.value.kind === "syntax");
+  const sourceFile = parseSource(
+    'import * as YAML from "yaml";\nimport { parse } from "./own.ts";\nYAML.parse(a);\nparse(b);\n',
+  );
+  const observers = selected.value.createObservers({ sourceFile, createAnchor: createAnchorAt() });
+  const { readNode } = observers;
+  assert.isDefined(readNode);
+  const read = (node: SyntaxNode): void => {
+    readNode({ node });
+    node.forEachChild(read);
+  };
+
+  read(sourceFile);
+  const hits = observers.readHits();
+
+  expect(hits).toEqual([
+    {
+      check: ADDRESS,
+      anchor: { line: 1, column: 0 },
+      snippet: "outside import: yaml — use its adapter",
+      specifics: { "outside-party": { dependency: "yaml" } },
+    },
+    {
+      check: "text-past-its-reader#parse-or-stringify",
+      anchor: { line: 1, column: 0 },
+      snippet: "text parsed or built outside its adapter: YAML.parse",
+    },
+  ]);
+});

@@ -504,6 +504,11 @@ const AVAILABLE_CHECKS = [
   },
   {
     position: 3,
+    name: "parse-or-stringify",
+    engines: [{ name: "walker" }],
+  },
+  {
+    position: 4,
     name: "throw-statement",
     engines: [{ name: "walker" }, { name: "eslint" }],
   },
@@ -718,7 +723,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     expect(settings.value.selection.excluded).toEqual(["vendor"]);
     expect(settings.value.selection.eslintConfigRoots).toEqual([]);
     expect("uncovered" in settings.value.selection).toBe(false);
-    expect(settings.value.available).toHaveLength(4);
+    expect(settings.value.available).toHaveLength(5);
   });
 
   it("version 2 leaves the same clause not adopted", () => {
