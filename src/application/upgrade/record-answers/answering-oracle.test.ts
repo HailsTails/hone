@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
 import type {
   Check,
   Engine,
@@ -17,6 +16,10 @@ import {
   type ToolUpgradeCatalogue,
   type VersionOneContent,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type {
+  Finding,
+  GovernedRun,
+} from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";

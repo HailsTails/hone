@@ -8,7 +8,6 @@ import { createUpgradeBefore } from "../../src/application/upgrade/record-answer
 import type { VersionOneCheckInput } from "../../src/application/upgrade/record-answers/version-one-check-input.ts";
 import { createRunnerEngines } from "../../src/composition/runner-engines.ts";
 import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
-import type { Finding } from "../../src/domain/finding/governance.ts";
 import type {
   Check,
   Symptom,
@@ -18,6 +17,7 @@ import {
   createVersionOneContent,
   type ToolUpgradeCatalogue,
 } from "../../src/domain/records/upgrade/version-one-clauses.ts";
+import type { Finding } from "../../src/domain/records/upgrade/version-one-observation-types.ts";
 import type { ListedEntry } from "../../src/domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";

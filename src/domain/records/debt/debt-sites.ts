@@ -7,7 +7,7 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
-import type { UnprojectedFolderReport } from "../../runner/mechanism-run.ts";
+import type { UnprojectedFolderReport } from "../../runner/unprojected-folder.ts";
 import { findingSitesOf } from "../answering/answering.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "../answering/finding-counts.ts";
 import type { Site } from "../answering/record-reach.ts";

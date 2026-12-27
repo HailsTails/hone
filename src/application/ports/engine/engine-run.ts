@@ -15,9 +15,9 @@ import type {
   BoundFilesWithoutTypes,
   MisnamedRuleId,
 } from "../../../domain/runner/checks-run-report.ts";
-import type { UnprojectedFolderReport } from "../../../domain/runner/mechanism-run.ts";
 import type { NotIncludedCause } from "../../../domain/runner/projection-cause.ts";
 import type { StaleProjectionState } from "../../../domain/runner/runner-result-types.ts";
+import type { UnprojectedFolderReport } from "../../../domain/runner/unprojected-folder.ts";
 import type { AssessingRun } from "../../../domain/settings/assessment.ts";
 import type { GeneratedFiles, Layer } from "../../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../../domain/settings/eslint-config-lookup.ts";

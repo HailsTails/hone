@@ -1,4 +1,3 @@
-import type { Finding } from "../../finding/governance.ts";
 import {
   type CheckAddressText,
   mapCheckToAddressText,
@@ -34,6 +33,7 @@ import {
 import { mapRemedyToForm } from "../../runner/remedy-form.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
+import type { Finding } from "./version-one-observation-types.ts";
 
 export type VersionOneFormSight = { readonly form: string; readonly symptom: SymptomAddress };
 

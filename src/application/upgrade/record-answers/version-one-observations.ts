@@ -1,4 +1,3 @@
-import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
 import {
   mapTextToCheckNames,
   type CheckAddressText,
@@ -8,6 +7,11 @@ import type { ExceptionRecord } from "../../../domain/records/discipline-excepti
 import { mapClauseToChecks } from "../../../domain/records/upgrade/clause-checks.ts";
 import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type {
+  Finding,
+  GovernedRun,
+} from "../../../domain/records/upgrade/version-one-observation-types.ts";
+import type { NativeException } from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
@@ -18,7 +22,6 @@ import {
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckHit, CheckNativeException } from "../../../domain/runner/check-observations.ts";
 import type { AnsweredFile } from "../../../domain/runner/checks-run-report.ts";
-import type { NativeException } from "../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectedClause } from "../../../domain/settings/selection/selection.ts";
 import type { EngineFindings, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";

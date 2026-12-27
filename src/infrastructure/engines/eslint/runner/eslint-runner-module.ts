@@ -7,8 +7,8 @@ import type {
   ProjectionStepsPlatform,
 } from "../../../../application/ports/engine/projection-steps.ts";
 import type { Result } from "../../../../domain/result.ts";
+import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
-import type { NativeException } from "../../../../domain/runner/runner-result-types.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
 import type {
   NamedChecksRunner,
@@ -41,13 +41,13 @@ import { createEslintPort, type EslintToolchain } from "./toolchain/eslint-insta
 export type EslintRunnerModule = {
   readonly namedChecksRunner: NamedChecksRunner<NamedEslintRunRequest> & {
     readonly fileScope: RunnerFileScope;
-    readonly projectedKinds: readonly NativeException["kind"][];
+    readonly projectedKinds: readonly CheckNativeException["kind"][];
   };
   readonly namedConfigurationRun: NamedConfigurationRun;
   readonly projectionSteps: (platform: ProjectionStepsPlatform) => ProjectionSteps;
 };
 
-export const ESLINT_PROJECTED_KINDS: readonly NativeException["kind"][] = [
+export const ESLINT_PROJECTED_KINDS: readonly CheckNativeException["kind"][] = [
   "config-override",
   "inline-disable",
 ];

@@ -1,11 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { Finding } from "../../finding/governance.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
-import type { NativeException } from "../../runner/runner-result-types.ts";
+import type { Finding, NativeException } from "../upgrade/version-one-observation-types.ts";
 import type { ExceptionRecord } from "./exception-record.ts";
 import { applyGovernance, type GovernanceRequest } from "./governance.ts";
 import type { VersionOneWhyChain } from "./version-one-why-chain.ts";

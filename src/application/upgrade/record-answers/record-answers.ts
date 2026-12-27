@@ -1,4 +1,3 @@
-import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
 import { mapCheckToEngineBinding } from "../../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
@@ -11,6 +10,10 @@ import {
   mapFindingToSymptomReading,
   type VersionOneContent,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type {
+  Finding,
+  GovernedRun,
+} from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
@@ -41,25 +44,32 @@ const attributionFailureOf = (request: { readonly finding: Finding }): OracleFai
   check: request.finding.check,
 });
 
+const mapClauseToNamedChecks = (request: {
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
+  readonly clause: ClauseAddress;
+  readonly address: string | undefined;
+}): readonly Check[] => {
+  const { clauseChecks } = request.versionOne;
+  const named = mapAddressToNamedCheck({ ...request, clauseChecks });
+  switch (named.named) {
+    case "unnamed":
+      return mapClauseToChecks({ ...request, clauseChecks });
+    case "check":
+      return [named.check];
+    case "not-of-the-clause":
+      return [];
+  }
+};
+
 const mapClauseToMeasuredChecks = (request: {
   readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
   readonly clause: ClauseAddress;
   readonly address: string | undefined;
   readonly mechanism: EngineId;
-}): readonly Check[] => {
-  const { clauseChecks } = request.versionOne;
-  const { clause } = request;
-  const named = mapAddressToNamedCheck({ clauseChecks, clause, address: request.address });
-  const checks =
-    named.named === "unnamed"
-      ? mapClauseToChecks({ clauseChecks, clause })
-      : named.named === "check"
-        ? [named.check]
-        : [];
-  return checks.filter(
+}): readonly Check[] =>
+  mapClauseToNamedChecks(request).filter(
     (check) => mapCheckToEngineBinding({ check, engine: request.mechanism }) === "bound",
   );
-};
 
 const mapFindingToChecks = (
   request: Pick<RecordAnswersRequest, "versionOne"> & { readonly finding: Finding },

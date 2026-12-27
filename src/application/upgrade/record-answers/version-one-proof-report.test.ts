@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { Finding } from "../../../domain/finding/governance.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { Finding } from "../../../domain/records/upgrade/version-one-observation-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";

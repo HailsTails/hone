@@ -2,7 +2,7 @@ import type { OffBlock } from "../../../../../application/ports/engine/projectio
 import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { createOutermostFolders } from "../../../../../domain/repository/outermost-folders.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { UnprojectedFolderReport } from "../../../../../domain/runner/mechanism-run.ts";
+import type { UnprojectedFolderReport } from "../../../../../domain/runner/unprojected-folder.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { createNestedRepositories } from "../../../../../domain/settings/nested-repositories.ts";
 import type { SettingsFileName } from "../../../../../domain/settings/settings-file.ts";
