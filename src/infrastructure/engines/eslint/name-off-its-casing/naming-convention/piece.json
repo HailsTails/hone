@@ -6,7 +6,7 @@
   },
   "conventions": ["generated", "casing"],
   "settings": {
-    "pluginNamespace": "hone-cd6",
+    "pluginNamespace": "hone-name-off-its-casing-naming-convention",
     "reuses": "typescript-eslint",
     "rule": "naming-convention",
     "reusesByEdition": {

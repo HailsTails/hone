@@ -50,7 +50,7 @@ const PIECE_TEXT =
   '{"version":2,"anchor":{"kind":"file"},"implementation":{"symptom":"test-switched-off","check":"focused-tests"},"settings":{"rule":"skipped-tests"}}';
 
 const SHARED_PIECE_TEXT =
-  '{"version":2,"anchor":{"kind":"keyword","keyword":"only"},"settings":{"pluginNamespace":"hone-cd27","pluginModule":"eslint-plugin.ts","rule":"focused-tests"}}';
+  '{"version":2,"anchor":{"kind":"keyword","keyword":"only"},"settings":{"pluginNamespace":"hone-test-switched-off","pluginModule":"eslint-plugin.ts","rule":"focused-tests"}}';
 
 const PIECE_READ: ReturnType<FileTextPort["read"]> = { outcome: "ok", value: PIECE_TEXT };
 
@@ -322,7 +322,7 @@ describe("buildHonePlugin for a piece that reuses an outside rule", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value:
-        '{"version":2,"anchor":{"kind":"keyword","keyword":"function"},"settings":{"pluginNamespace":"hone-cd40","reuses":"typescript-eslint","rule":"max-params"}}',
+        '{"version":2,"anchor":{"kind":"keyword","keyword":"function"},"settings":{"pluginNamespace":"hone-positional-parameters","reuses":"typescript-eslint","rule":"max-params"}}',
     });
     const load = vi.fn<ModuleLoaderPort["load"]>();
     const parameterCount: PluginCheck = {
@@ -385,7 +385,7 @@ describe("buildHonePlugin for a piece that reuses an outside rule", () => {
       const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "ok",
         value:
-          '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-cd6","reuses":"typescript-eslint","reusesByEdition":{"3":"typescript-eslint-extended"},"rule":"naming-convention"}}',
+          '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-name-off-its-casing","reuses":"typescript-eslint","reusesByEdition":{"3":"typescript-eslint-extended"},"rule":"naming-convention"}}',
       });
       const namingConvention: PluginCheck = {
         name: "naming-convention",
@@ -414,7 +414,7 @@ describe("buildHonePlugin for a piece that reuses an outside rule", () => {
 });
 
 const NAMING_PIECE_TEXT =
-  '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-cd6","reuses":"typescript-eslint","reusesByEdition":{"3":"typescript-eslint-extended"},"rule":"naming-convention"}}';
+  '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-name-off-its-casing","reuses":"typescript-eslint","reusesByEdition":{"3":"typescript-eslint-extended"},"rule":"naming-convention"}}';
 
 const NAMING_CONVENTION_CHECK: PluginCheck = {
   name: "naming-convention",
@@ -458,7 +458,7 @@ describe("buildHonePluginWithEditions", () => {
       .mockReturnValueOnce({
         outcome: "ok",
         value:
-          '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-cd8","reuses":"typescript-eslint","rule":"max-params"}}',
+          '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-name-off-its-casing","reuses":"typescript-eslint","rule":"max-params"}}',
       })
       .mockReturnValueOnce(namingPiece);
     const parameterCount: PluginCheck = {

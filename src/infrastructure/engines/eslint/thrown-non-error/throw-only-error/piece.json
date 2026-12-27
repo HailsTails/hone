@@ -5,7 +5,7 @@
     "keyword": "throw"
   },
   "settings": {
-    "pluginNamespace": "hone-cd10",
+    "pluginNamespace": "hone-thrown-non-error-throw-only-error",
     "pluginModule": "throw-only-error.ts",
     "rule": "throw-only-error"
   },

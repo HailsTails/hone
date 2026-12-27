@@ -1,39 +1,14 @@
 import type { NamespacePluginStatements } from "../../../application/ports/engine/projection-steps.ts";
 import type { VersionTwoImports } from "../../../application/ports/upgrade/version-one-projection-port.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
+import { mapSpecifierToVersionOneNamespace } from "./version-one-plugins.ts";
 
 export type VersionOneImport = {
   readonly statement: string;
   readonly importName: string;
   readonly namespace: string;
 };
-
-type VersionOneNamespace = { readonly discipline: number; readonly namespace: string };
-
-const VERSION_ONE_NAMESPACES: readonly VersionOneNamespace[] = [
-  { discipline: 1, namespace: "hone-cd1" },
-  { discipline: 2, namespace: "hone-cd2" },
-  { discipline: 6, namespace: "hone-cd6" },
-  { discipline: 7, namespace: "hone-cd7" },
-  { discipline: 10, namespace: "hone-cd10" },
-  { discipline: 14, namespace: "hone" },
-  { discipline: 27, namespace: "hone-cd27" },
-  { discipline: 40, namespace: "hone-cd40" },
-  { discipline: 41, namespace: "hone-cd41" },
-  { discipline: 42, namespace: "hone-cd42" },
-  { discipline: 44, namespace: "hone-cd44" },
-];
-
-const createVersionOneSpecifier = (request: { readonly discipline: number }): string => {
-  const stem = `cd${request.discipline}`;
-  return `${TOOL_IDENTITY.packageName}/mechanisms/eslint/CD-${request.discipline}/${stem}/${stem}.eslint-plugin.js`;
-};
-
-export const VERSION_ONE_PLUGIN_NAMESPACES: ReadonlyMap<string, string> = new Map(
-  VERSION_ONE_NAMESPACES.map((entry) => [createVersionOneSpecifier(entry), entry.namespace]),
-);
 
 const IMPORT_STATEMENT = /^import ([A-Za-z_$][\w$]*) from "([^"\\\n]*)";/gm;
 
@@ -42,7 +17,7 @@ export const findVersionOneImports = (request: {
 }): readonly VersionOneImport[] =>
   [...request.text.matchAll(IMPORT_STATEMENT)].flatMap(([statement, importName, specifier]) => {
     const namespace =
-      specifier === undefined ? undefined : VERSION_ONE_PLUGIN_NAMESPACES.get(specifier);
+      specifier === undefined ? undefined : mapSpecifierToVersionOneNamespace({ specifier });
     return namespace === undefined || importName === undefined
       ? []
       : [{ statement, importName, namespace }];

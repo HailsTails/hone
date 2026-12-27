@@ -5,7 +5,7 @@
     "keyword": "else"
   },
   "settings": {
-    "pluginNamespace": "hone-cd42",
+    "pluginNamespace": "hone-work-inside-a-condition-else-after-an-exit",
     "pluginModule": "else-after-an-exit.ts",
     "rule": "useless-else"
   },

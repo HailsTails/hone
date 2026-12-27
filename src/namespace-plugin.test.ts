@@ -58,7 +58,7 @@ describe("createNamespacePlugin", () => {
   it("gives a new plugin when the namespace differs", () => {
     const implicitAnyLet = { create: () => ({}) };
     const first = createNamespacePlugin({
-      namespace: "hone-cd1",
+      namespace: "hone-untyped-value",
       rules: { "implicit-any-let": implicitAnyLet },
     });
 
@@ -73,12 +73,12 @@ describe("createNamespacePlugin", () => {
   it("gives a new plugin when the same rule objects are held under other names", () => {
     const implicitAnyLet = { create: () => ({}) };
     const first = createNamespacePlugin({
-      namespace: "hone-cd1",
+      namespace: "hone-untyped-value",
       rules: { "implicit-any-let": implicitAnyLet },
     });
 
     const second = createNamespacePlugin({
-      namespace: "hone-cd1",
+      namespace: "hone-untyped-value",
       rules: { "no-implicit-any-let": implicitAnyLet },
     });
 

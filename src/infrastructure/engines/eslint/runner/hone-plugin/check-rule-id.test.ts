@@ -98,7 +98,7 @@ describe("checkOfRuleId", () => {
   it.each([
     { name: "a check no ESLint engine runs", ruleId: "hone/rebinding#test-body" },
     { name: "an address the catalogue does not hold", ruleId: "hone/loop-keyword#nowhere" },
-    { name: "another plugin's rule", ruleId: "hone-cd15/loop-keyword#loops" },
+    { name: "another plugin's rule", ruleId: "hone-loop-keyword/loop-keyword#loops" },
     { name: "a rule id that splits the address with a slash", ruleId: "hone/loop-keyword/loops" },
     { name: "a rule id with no check", ruleId: "hone/loop-keyword" },
   ] as const)("resolves $name to none", ({ ruleId }) => {

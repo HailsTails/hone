@@ -5,7 +5,7 @@
     "keyword": "="
   },
   "settings": {
-    "pluginNamespace": "hone-cd44",
+    "pluginNamespace": "hone-rebinding-parameter-reassignment",
     "reuses": "eslint",
     "rule": "no-param-reassign"
   }

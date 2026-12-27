@@ -80,6 +80,6 @@ const throwOnlyError = siteRule({
 });
 
 export default {
-  meta: { name: "hone-cd10", version: "0.0.0-local" },
+  meta: { name: "hone-throw-only-error", version: "0.0.0-local" },
   rules: { "throw-only-error": throwOnlyError },
 };

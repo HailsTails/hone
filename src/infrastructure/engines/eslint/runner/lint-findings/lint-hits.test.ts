@@ -43,10 +43,17 @@ describe("createNamedMessageReading", () => {
 
     const reading = createNamedMessageReading({
       file: filePath.value,
-      messages: [{ ruleId: "hone-cd6/naming-convention", line: 1, column: 5, message: "name" }],
+      messages: [
+        {
+          ruleId: "hone-name-off-its-casing/naming-convention",
+          line: 1,
+          column: 5,
+          message: "name",
+        },
+      ],
       selected: [
         {
-          ruleId: "hone-cd6/naming-convention",
+          ruleId: "hone-name-off-its-casing/naming-convention",
           check: "name-off-its-casing#naming-convention",
           reported: ["flagged-name"],
         },

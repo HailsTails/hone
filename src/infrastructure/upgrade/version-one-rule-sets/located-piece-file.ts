@@ -1,14 +1,17 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../../application/ports/upgrade/rule-set-files.ts";
+import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { PieceSettings } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { mapTypedSettingDeclarationsToDeclared } from "../../../domain/settings/check-settings/typed-setting-declarations.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { mapCheckToVersionOneNamespace } from "../eslint-projection/version-one-plugins.ts";
 import { readClausePiece, readInstalledNames } from "../version-one-clauses/clause-pieces.ts";
 import { createPieceFolderSegments } from "./version-one-piece-folder.ts";
 import { readPieceFile } from "./version-one-rule-set-reader.ts";
@@ -23,6 +26,17 @@ type PieceRequest = {
 };
 
 type LocatedPieceEntry = LocatedPieceFile["clauses"][number];
+
+const createVersionOneEslintSettings = (request: {
+  readonly settings: PieceSettings;
+  readonly check: CheckAddressText;
+}): PieceSettings => {
+  const { settings, check } = request;
+  const pluginNamespace = mapCheckToVersionOneNamespace({ check });
+  return pluginNamespace === undefined
+    ? { ...settings, authoredCheck: check }
+    : { ...settings, authoredCheck: check, pluginNamespace };
+};
 
 const readInstalledPieceFile = (
   request: PieceRequest,
@@ -50,7 +64,7 @@ const readInstalledPieceFile = (
       const { pieceRoot, settings, declarations, editions } = installed.value.piece;
       const legacySettings =
         request.mechanism === "eslint"
-          ? { ...settings, authoredCheck: installed.value.check }
+          ? createVersionOneEslintSettings({ settings, check: installed.value.check })
           : settings;
       return {
         outcome: "ok",

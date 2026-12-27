@@ -124,7 +124,7 @@ const NON_NULL_ASSERTIONS_PIECE = {
   anchor: { kind: "keyword", keyword: "!" },
   pieceRoot: path.join({ segments: [ESLINT_ROOT, "claimed-type", "non-null-assertions"] }),
   settings: {
-    pluginNamespace: "hone-cd2",
+    pluginNamespace: "hone-claimed-type-non-null-assertions",
     reuses: "eslint",
     rule: "no-restricted-syntax",
   },
@@ -182,6 +182,7 @@ const VERSION_ONE_BINDING_ROWS = [
         ...NON_NULL_ASSERTIONS_PIECE,
         settings: {
           ...NON_NULL_ASSERTIONS_PIECE.settings,
+          pluginNamespace: "hone-cd2",
           authoredCheck: "claimed-type#non-null-assertions",
         },
         clauseSettings: {},

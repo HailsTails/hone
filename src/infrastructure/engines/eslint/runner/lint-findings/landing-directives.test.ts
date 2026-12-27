@@ -25,7 +25,7 @@ it.each([
       anchor: { kind: "file" },
       pieceRoot: "/install/eslint/test-switched-off/skipped-tests",
       settings: {
-        pluginNamespace: "hone-cd27",
+        pluginNamespace: "hone-test-switched-off",
         pluginModule: "cd27/cd27.eslint-plugin.ts",
         rule: "skipped-tests",
       },

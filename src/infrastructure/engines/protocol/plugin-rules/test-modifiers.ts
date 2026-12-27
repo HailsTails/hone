@@ -144,6 +144,6 @@ const skippedTests = skippedRule({
 });
 
 export default {
-  meta: { name: "hone-cd27", version: "0.0.0-local" },
+  meta: { name: "hone-test-modifiers", version: "0.0.0-local" },
   rules: { "focused-tests": focusedTests, "skipped-tests": skippedTests },
 };

@@ -8,7 +8,7 @@ import {
   PLUGIN_NAMESPACE_SHAPE,
 } from "./plugin-namespace.ts";
 
-it.each(["hone", "hone-core", "hone-cd1", "acme"])(
+it.each(["hone", "hone-core", "hone-untyped-value", "acme"])(
   "leaves Hone's own rule set free to use the namespace %s",
   (pluginNamespace) => {
     const ruleSet = TOOL_IDENTITY.ownRuleSet;

@@ -10,18 +10,7 @@ import {
   loadEslintToolchain,
 } from "../../eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
-import cd42Plugin from "./else-after-an-exit.ts";
-
-const PIECE_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/..`);
-
-const loadedPlugin = eslintPluginModuleSchema.parse({ default: cd42Plugin }).default;
-
-const PEERS = defaultEslintToolchainPeers({
-  installRoot: `${import.meta.dirname}/../../../../..`,
-  installForm: "source",
-});
-
-const loadedToolchain = await loadEslintToolchain({ peers: PEERS });
+import elseAfterAnExitPlugin from "./else-after-an-exit.ts";
 
 const flagCases = [
   {
@@ -112,16 +101,22 @@ describe("useless-else rule through the ESLint runner's lintSourceCases", () => 
     async ({ fileName, ...sourceCase }) => {
       const path = createRepoPath(fileName);
       assert(path.outcome === "ok");
+      const plugin = eslintPluginModuleSchema.parse({ default: elseAfterAnExitPlugin }).default;
+      const peers = defaultEslintToolchainPeers({
+        installRoot: `${import.meta.dirname}/../../../../..`,
+        installForm: "source",
+      });
+      const loadedToolchain = await loadEslintToolchain({ peers });
       assert(loadedToolchain.outcome === "ok");
       const eslint = createEslintPort({
         toolchain: loadedToolchain.value,
-        reusedRuleSources: createReusedRuleSourcesPort(PEERS),
+        reusedRuleSources: createReusedRuleSourcesPort(peers),
       });
 
       const findings = await eslint.lintSourceCases({
-        cwd: PIECE_ROOT,
-        plugin: loadedPlugin,
-        pluginNamespace: "hone-cd42",
+        cwd: absolutePathSchema.parse(`${import.meta.dirname}/..`),
+        plugin,
+        pluginNamespace: "hone-work-inside-a-condition",
         rule: "useless-else",
         options: [],
         cases: [{ ...sourceCase, fileName: path.value }],

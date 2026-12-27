@@ -89,4 +89,84 @@ describe("readLocatedPieceFile", () => {
       });
     },
   );
+
+  it.each([
+    {
+      name: "the version 1 namespace of a check version 1 ran on ESLint",
+      installedClauses:
+        '{"version":1,"clauses":[{"clause":"CD-40#parameter-count","sight":{"kind":"one-symptom","symptom":"positional-parameters"},"checks":["positional-parameters#parameter-count"],"anchor":{"kind":"file"}}],"recordKinds":{}}',
+      authoredCheck: "positional-parameters#parameter-count",
+      pieceRoot: "/install/src/infrastructure/engines/eslint/positional-parameters/parameter-count",
+      pluginNamespace: "hone-cd40",
+    },
+    {
+      name: "the piece's own namespace for a check version 1 never ran on ESLint",
+      installedClauses:
+        '{"version":1,"clauses":[{"clause":"CD-40#parameter-count","sight":{"kind":"one-symptom","symptom":"wide-input"},"checks":["wide-input#unread-parameter"],"anchor":{"kind":"file"}}],"recordKinds":{}}',
+      authoredCheck: "wide-input#unread-parameter",
+      pieceRoot: "/install/src/infrastructure/engines/eslint/wide-input/unread-parameter",
+      pluginNamespace: "hone-of-today",
+    },
+  ])("gives an ESLint clause its check and $name", (row) => {
+    const cd40 = createDisciplineId("CD-40");
+    assert(cd40.outcome === "ok");
+    const parameterCount = createClauseId("parameter-count");
+    assert(parameterCount.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const piece =
+      '{"version":2,"anchor":{"kind":"file"},"settings":{"pluginNamespace":"hone-of-today","reuses":"eslint","rule":"max-params"}}';
+
+    const locatedPieceFile = readLocatedPieceFile({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => installRoot.value }),
+      fileText: {
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: row.installedClauses })
+          .mockReturnValueOnce({ outcome: "ok", value: piece }),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      mechanism: "eslint",
+      discipline: {
+        version: 1,
+        id: cd40.value,
+        clauses: [
+          {
+            kind: "mechanical",
+            id: parameterCount.value,
+            mechanisms: ["eslint"],
+            anchor: { kind: "file" },
+            exceptions: "allowed",
+            cases: { flag: [], allow: [] },
+          },
+        ],
+      },
+    });
+
+    expect(locatedPieceFile).toEqual({
+      outcome: "ok",
+      value: {
+        version: 1,
+        discipline: "CD-40",
+        mechanism: "eslint",
+        clauses: [
+          {
+            clause: "parameter-count",
+            pieceRoot: row.pieceRoot,
+            settings: {
+              pluginNamespace: row.pluginNamespace,
+              reuses: "eslint",
+              rule: "max-params",
+              authoredCheck: row.authoredCheck,
+            },
+            editions: { declared: ["1"], default: "1", latest: "1" },
+            clauseSettings: {},
+          },
+        ],
+      },
+    });
+  });
 });
