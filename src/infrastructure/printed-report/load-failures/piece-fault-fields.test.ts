@@ -61,6 +61,22 @@ describe("PIECE_FAULT_FIELDS", () => {
       },
       carried: /\bsymptom-a#check-b\b.*\boxlint\b.*\beslint\b/u,
     },
+    {
+      fault: { kind: "oxlint-plugin-on-team-check", address: "symptom-a#check-b" },
+      carried: /\bsymptom-a#check-b\b/u,
+    },
+    {
+      fault: { kind: "oxlint-naming-options-typed", address: "symptom-a#check-b" },
+      carried: /\bsymptom-a#check-b\b/u,
+    },
+    {
+      fault: {
+        kind: "oxlint-rule-reads-no-types",
+        rule: "eslint/no-console",
+        untyped: ["eslint/max-params", "eslint/no-var"],
+      },
+      carried: /\beslint\/no-console\b.*\beslint\/max-params\b.*\beslint\/no-var$/u,
+    },
     { fault: { kind: "namespace-reserved", namespace: "acme" }, carried: /\bacme\b/u },
     {
       fault: { kind: "rule-selected-twice", namespace: "acme", rule: "no-loops" },

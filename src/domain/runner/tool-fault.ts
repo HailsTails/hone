@@ -1,7 +1,9 @@
 import type { FieldRefused } from "../report/field-refused.ts";
+import type { InstallRootCause } from "../report/install-root-cause.ts";
 import type { ParserText } from "../report/parser-text.ts";
 import type { UnconvertedText } from "../report/unconverted-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { OxlintFault } from "./oxlint-fault.ts";
 import type { PieceFault } from "./piece-fault.ts";
 
 export type HonePluginFault =
@@ -84,7 +86,8 @@ type ProjectionFileFault =
 
 export type ToolFault =
   | UnconvertedText
-  | ParserText<"eslint">
+  | ParserText<"eslint" | "oxlint">
+  | OxlintFault
   | HonePluginFault
   | EslintMajorUnsupported
   | ImportFault
@@ -96,6 +99,12 @@ export type ToolFault =
       readonly kind: "namespace-plugin-unbuilt";
       readonly namespace: string;
       readonly fault: PieceFault;
+    }
+  | { readonly kind: "working-directory-unusable"; readonly path: string }
+  | {
+      readonly kind: "install-root-unresolvable";
+      readonly url: string;
+      readonly cause: InstallRootCause;
     }
   | { readonly kind: "version-one-plugin-missing"; readonly namespace: string }
   | { readonly kind: "rule-enabled-twice"; readonly namespace: string; readonly rule: string }

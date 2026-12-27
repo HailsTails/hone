@@ -246,8 +246,8 @@ describe("observeProjection", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: "Oxlint reported a disable in an unrequested file: src/other.ts",
+          kind: "oxlint-disable-unrequested",
+          files: ["src/other.ts"],
         },
       },
     });
@@ -767,7 +767,7 @@ describe("observeProjection", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "Oxlint printed half a report" },
+        detail: { kind: "oxlint-typed-rules-unmeasured" },
       },
     } as const;
 
@@ -817,5 +817,46 @@ describe("observeProjection", () => {
         measured: [{ file: VALUE_TEST, check: FLOATING_PROMISE }],
       },
     });
+  });
+
+  it("says which source could not be read, and lints nothing", () => {
+    const configured = vi.fn<typeof runConfiguredOxlint>();
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce(PROJECTION_READ)
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "C:/repo/src/value.ts", detail: "EACCES" },
+      });
+
+    const observation = observeProjection({
+      ...REQUEST,
+      scope: { ...ROOT_SCOPE, files: [VALUE] },
+      rules: [],
+      fileText: { ...REQUEST.fileText, read },
+      configured,
+    });
+
+    expect(observation).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: "src/value.ts", detail: "EACCES" },
+    });
+    expect(configured).not.toHaveBeenCalled();
+  });
+
+  it("runs Oxlint in a package scope's own folder, and at the repository root for the root scope", () => {
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: { state: "not-included", overriding: undefined },
+    });
+    const request = { ...REQUEST, rules: [], configured };
+
+    observeProjection({ ...request, scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] } });
+    observeProjection({ ...request, scope: { ...ROOT_SCOPE, files: [VALUE] } });
+
+    const [[inPackage], [atRoot]] = configured.mock.calls;
+
+    expect(inPackage.folder).toBe("C:/repo/packages/app");
+    expect(atRoot.folder).toBe("C:/repo");
   });
 });

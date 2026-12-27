@@ -1,11 +1,15 @@
 import { z } from "zod";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
-import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 
 export const OXLINT_SUPPRESSIONS = "oxlint-suppressions.json";
@@ -34,18 +38,15 @@ export const readSuppressions = (request: {
       error: { kind: "file-unreadable", file: request.location, detail: read.error.detail },
     };
   }
-  try {
-    return { outcome: "ok", value: suppressionCounts.parse(JSON.parse(read.value)) };
-  } catch (thrown) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: {
-          kind: "unconverted",
-          text: `${request.location}: ${failureDetailOf({ thrown })}`,
-        },
-      },
-    };
+  const { location } = request;
+  const document = mapTextToJson({ text: read.value });
+  if (document.outcome === "failed") {
+    return createToolFailure({
+      fault: { kind: "suppressions-unparseable", location, detail: document.error },
+    });
   }
+  const counts = readDocumentFields({ schema: suppressionCounts, document: document.value });
+  return counts.outcome === "failed"
+    ? createToolFailure({ fault: { kind: "suppressions-refused", location, fields: counts.error } })
+    : counts;
 };

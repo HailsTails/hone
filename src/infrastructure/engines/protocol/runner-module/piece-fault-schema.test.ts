@@ -34,6 +34,13 @@ describe("pieceFaultSchema", () => {
       engine: "oxlint",
       runner: "eslint",
     },
+    { kind: "oxlint-plugin-on-team-check", address: "symptom-a#check-b" },
+    { kind: "oxlint-naming-options-typed", address: "symptom-a#check-b" },
+    {
+      kind: "oxlint-rule-reads-no-types",
+      rule: "eslint/no-console",
+      untyped: ["eslint/max-params"],
+    },
     { kind: "root-not-absolute" },
     { kind: "on-another-root" },
     { kind: "namespace-reserved", namespace: "hone" },

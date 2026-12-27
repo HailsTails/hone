@@ -45,8 +45,41 @@ describe("runOxlintProcess", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: expect.stringMatching(/ENOENT$/) },
+        detail: {
+          kind: "oxlint-run-failed",
+          failure: {
+            kind: "launch-failed",
+            parserText: {
+              kind: "parser-text",
+              parser: "node",
+              text: expect.stringMatching(/ENOENT$/),
+            },
+            stdout: "",
+            stderr: "",
+          },
+        },
       },
+    });
+  });
+
+  it("fails as the tool when Oxlint measured fewer rules than it was asked for", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const cli = `${import.meta.dirname}/../../../../../../node_modules/oxlint/bin/oxlint`;
+
+    const diagnostics = runOxlintProcess({
+      cli,
+      folder,
+      config: "disable-inspection.json",
+      targets: ["oxlint-diagnostics.ts"],
+      files: ["oxlint-diagnostics.ts"],
+      rules: 1,
+      options: [],
+      purpose: "lint",
+    });
+
+    expect(diagnostics).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: { kind: "oxlint-request-unmeasured" } },
     });
   });
 });
@@ -55,7 +88,7 @@ describe("readOxlintJson", () => {
   it("reads the JSON Oxlint wrote", () => {
     const text = '{"diagnostics":[]}';
 
-    const read = readOxlintJson({ text, absent: "Oxlint wrote nothing" });
+    const read = readOxlintJson({ text, output: "configuration" });
 
     expect(read).toEqual({ outcome: "ok", value: { diagnostics: [] } });
   });
@@ -63,13 +96,17 @@ describe("readOxlintJson", () => {
   it("reports the text Oxlint wrote in place of JSON", () => {
     const text = "  Failed to parse oxlint configuration file.\n";
 
-    const read = readOxlintJson({ text, absent: "Oxlint wrote nothing" });
+    const read = readOxlintJson({ text, output: "configuration" });
 
     expect(read).toEqual({
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "Failed to parse oxlint configuration file." },
+        detail: {
+          kind: "parser-text",
+          parser: "oxlint",
+          text: "Failed to parse oxlint configuration file.",
+        },
       },
     });
   });
@@ -79,22 +116,25 @@ describe("readOxlintJson", () => {
       "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789";
     const text = `${kept}tail`;
 
-    const read = readOxlintJson({ text, absent: "Oxlint wrote nothing" });
+    const read = readOxlintJson({ text, output: "configuration" });
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: kept } },
+      error: { kind: "tool-failed", detail: { kind: "parser-text", parser: "oxlint", text: kept } },
     });
   });
 
   it("names what is missing when Oxlint wrote nothing", () => {
     const text = " \n";
 
-    const read = readOxlintJson({ text, absent: "Oxlint wrote nothing" });
+    const read = readOxlintJson({ text, output: "configuration" });
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "Oxlint wrote nothing" } },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "oxlint-output-empty", output: "configuration" },
+      },
     });
   });
 });
@@ -182,7 +222,8 @@ describe("readOxlintDiagnostics", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
+          kind: "parser-text",
+          parser: "oxlint",
           text: 'Failed to open file src/bad-encoding.ts with error "stream did not contain valid UTF-8"',
         },
       },
@@ -199,8 +240,46 @@ describe("readOxlintDiagnostics", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
+          kind: "parser-text",
+          parser: "oxlint",
           text: "Failed to setup JS plugin options:\nRule does not accept options",
+        },
+      },
+    });
+  });
+
+  it("says Oxlint returned no diagnostics when it wrote nothing", () => {
+    const read = readOxlintDiagnostics({ text: "", purpose: "lint" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "oxlint-output-empty", output: "diagnostics" },
+      },
+    });
+  });
+
+  it("names the refused field of JSON that is not Oxlint's diagnostics", () => {
+    const read = readOxlintDiagnostics({
+      text: '{"diagnostics":[],"number_of_files":"one","number_of_rules":1}',
+      purpose: "lint",
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "oxlint-output-refused",
+          output: "diagnostics",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["number_of_files"],
+              refusal: { kind: "wrong-type", type: "number" },
+            },
+          ],
         },
       },
     });
@@ -236,6 +315,38 @@ describe("mapDiagnosticsToSites", () => {
           spanText: "item_count",
         },
       ],
+    });
+  });
+
+  it.each([
+    {
+      name: "the source's own name when the file was asked for",
+      filename: "sources/0/value.ts",
+      file: "src/value.ts",
+    },
+    {
+      name: "Oxlint's name for a file that was not asked for",
+      filename: "sources/9/other.ts",
+      file: "sources/9/other.ts",
+    },
+  ])("gives a message with no place and $name", ({ filename, file }) => {
+    const sites = mapDiagnosticsToSites({
+      diagnostics: [{ filename, message: "Expected a semicolon", labels: [] }],
+      files: ["sources/0/value.ts"],
+      sources: [{ fileName: "src/value.ts", source: "const value = 1" }],
+      rules: ["typescript/no-explicit-any"],
+    });
+
+    expect(sites).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "oxlint-message-unplaced",
+          file,
+          message: { kind: "parser-text", parser: "oxlint", text: "Expected a semicolon" },
+        },
+      },
     });
   });
 });

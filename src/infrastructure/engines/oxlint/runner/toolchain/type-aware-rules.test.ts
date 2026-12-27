@@ -20,26 +20,31 @@ describe("readTypeAwareRules", () => {
     expect(rules.value).not.toContain("typescript/no-explicit-any");
   });
 
-  it.each(["not JSON", '[{ "scope": "typescript", "value": "await-thenable" }]'])(
-    "fails as the tool when Oxlint lists %s",
-    (listed) => {
-      vi.spyOn(command, "runOxlintCommand").mockReturnValue({ outcome: "ok", value: listed });
-
-      const rules = readTypeAwareRules({ cli: "/oxlint", folder: FOLDER });
-
-      expect(rules).toEqual({
-        outcome: "failed",
-        error: { kind: "tool-failed", detail: { kind: "unconverted", text: expect.any(String) } },
-      });
+  it.each([
+    { listed: "", detail: { kind: "oxlint-output-empty", output: "rules" } },
+    { listed: "not JSON", detail: { kind: "parser-text", parser: "oxlint", text: "not JSON" } },
+    {
+      listed: '[{ "scope": "typescript", "value": "await-thenable" }]',
+      detail: {
+        kind: "oxlint-output-refused",
+        output: "rules",
+        fields: [{ kind: "field-refused", path: [0, "type_aware"], refusal: { kind: "missing" } }],
+      },
     },
-  );
+  ])("fails as the tool with $detail.kind when Oxlint lists '$listed'", ({ listed, detail }) => {
+    vi.spyOn(command, "runOxlintCommand").mockReturnValue({ outcome: "ok", value: listed });
+
+    const rules = readTypeAwareRules({ cli: "/oxlint", folder: FOLDER });
+
+    expect(rules).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail } });
+  });
 
   it("passes on the failure of an Oxlint that cannot list its rules", () => {
     const failed = {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "Oxlint exited with status 2" },
+        detail: { kind: "oxlint-silent-exit", status: 2 },
       },
     } as const;
     vi.spyOn(command, "runOxlintCommand").mockReturnValue(failed);

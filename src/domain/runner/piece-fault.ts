@@ -50,6 +50,13 @@ export type PieceFault =
       readonly engine: EngineId;
       readonly runner: EngineId;
     }
+  | { readonly kind: "oxlint-plugin-on-team-check"; readonly address: string }
+  | { readonly kind: "oxlint-naming-options-typed"; readonly address: string }
+  | {
+      readonly kind: "oxlint-rule-reads-no-types";
+      readonly rule: string;
+      readonly untyped: readonly string[];
+    }
   | { readonly kind: "root-not-absolute" }
   | { readonly kind: "on-another-root" }
   | NamespaceReserved

@@ -47,8 +47,9 @@ describe("mapRootResolutionToToolchainLoad", () => {
           {
             kind: "tool-failed",
             detail: {
-              kind: "unconverted",
-              text: "Hone could not resolve its install root from https://example.invalid/runner.js: the text is not a file: URL",
+              kind: "install-root-unresolvable",
+              url: "https://example.invalid/runner.js",
+              cause: { kind: "entry-unresolved", detail: "the text is not a file: URL" },
             },
           },
         ],

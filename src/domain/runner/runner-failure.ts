@@ -1,6 +1,7 @@
 import type { Result } from "../result.ts";
 import type { RunnerFailure, RunnerFailures } from "./runner-failure-types.ts";
 import type { RunnerOutputFault } from "./runner-output-fault.ts";
+import type { ToolFault } from "./tool-fault.ts";
 
 export type {
   FoundPeer,
@@ -21,10 +22,10 @@ export const createInvalidOutputFailure = (request: {
 });
 
 export const createToolFailure = (request: {
-  readonly detail: string;
+  readonly fault: ToolFault;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
   outcome: "failed",
-  error: { kind: "tool-failed", detail: { kind: "unconverted", text: request.detail } },
+  error: { kind: "tool-failed", detail: request.fault },
 });
 
 const thrownMessage = (request: { readonly thrown: unknown }): string =>

@@ -37,6 +37,7 @@ type TextForms = readonly [
   "test-file-suffix",
   "folder-name",
   "piece-module",
+  "oxlint-rule-id",
 ];
 
 export type TextForm = TextForms[number];
@@ -67,6 +68,7 @@ export const TEXT_FORMS: TextForms = [
   "test-file-suffix",
   "folder-name",
   "piece-module",
+  "oxlint-rule-id",
 ];
 
 export type FieldRefusal =

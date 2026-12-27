@@ -1,4 +1,4 @@
-import type { ParserText } from "../../../domain/report/parser-text.ts";
+import type { ParserText } from "../report/parser-text.ts";
 
 export type TemporaryDirectoryFailure =
   | { readonly kind: "inside-repository" }

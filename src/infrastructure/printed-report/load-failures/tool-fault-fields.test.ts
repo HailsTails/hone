@@ -36,6 +36,23 @@ describe("TOOL_FAULT_FIELDS", () => {
       fault: { kind: "parser-text", parser: "eslint", text: "visitor is not a function" },
       carried: /^visitor is not a function$/u,
     },
+    {
+      fault: { kind: "parser-text", parser: "oxlint", text: "Failed to parse configuration" },
+      carried: /^Failed to parse configuration$/u,
+    },
+    { fault: { kind: "oxlint-silent-exit", status: 37 }, carried: /\b37$/u },
+    {
+      fault: { kind: "working-directory-unusable", path: "work/here" },
+      carried: /\bwork\/here\b/u,
+    },
+    {
+      fault: {
+        kind: "install-root-unresolvable",
+        url: "file:///install/runner.js",
+        cause: { kind: "entry-unresolved", detail: "not a file URL" },
+      },
+      carried: /\bfile:\/\/\/install\/runner\.js\b.*\bnot a file URL\b/u,
+    },
     { fault: { kind: "eslint-major-unsupported", version: "8.57.0" }, carried: /\b8\.57\.0$/u },
     {
       fault: { kind: "hone-plugin-unimportable", importingDirectory: "/repo/apps/web" },

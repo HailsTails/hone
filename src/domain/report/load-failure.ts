@@ -6,11 +6,8 @@ import type { RuleSetFault } from "../rule-set/rule-set-fault.ts";
 import type { RunnerFailures } from "../runner/runner-failure.ts";
 import type { RunnerModuleFault } from "../runner/runner-module-fault.ts";
 import type { GitFailedDetail } from "./git-failed-detail.ts";
+import type { InstallRootCause } from "./install-root-cause.ts";
 import type { MalformedDetail } from "./malformed-detail.ts";
-
-export type InstallRootCause =
-  | { readonly kind: "entry-unresolved"; readonly detail: string }
-  | { readonly kind: "root-not-absolute"; readonly foldersAbove: number };
 
 export type LoadFailure =
   | { readonly kind: "arguments-invalid"; readonly detail: string }

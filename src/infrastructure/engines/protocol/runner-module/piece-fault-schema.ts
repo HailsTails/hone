@@ -39,6 +39,13 @@ export const pieceFaultSchema = z.discriminatedUnion("kind", [
     engine: engineIdSchema,
     runner: engineIdSchema,
   }),
+  z.strictObject({ kind: z.literal("oxlint-plugin-on-team-check"), address: z.string() }),
+  z.strictObject({ kind: z.literal("oxlint-naming-options-typed"), address: z.string() }),
+  z.strictObject({
+    kind: z.literal("oxlint-rule-reads-no-types"),
+    rule: z.string(),
+    untyped: z.array(z.string()).readonly(),
+  }),
   z.strictObject({ kind: z.literal("root-not-absolute") }),
   z.strictObject({ kind: z.literal("on-another-root") }),
   z.strictObject({ kind: z.literal("namespace-held-by-hone"), ...unownedNamespace }),

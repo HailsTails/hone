@@ -8,10 +8,7 @@ import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
-import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
 import { runInTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
-import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import {
   type CoveringTsconfig,
@@ -28,10 +25,12 @@ import {
   type OxlintSite,
   readOxlintDiagnostics,
 } from "./oxlint-diagnostics.ts";
+import {
+  mapWorkspaceFailureToRunnerFailure,
+  OXLINT_CONFIGURATION,
+  writeWorkspaceFile,
+} from "./oxlint-workspace.ts";
 import { listLooselyTyped, type LooselyTyped } from "./strictness-coverage.ts";
-
-const path = createDefaultPathPort({});
-const text = createDefaultFileTextPort({});
 
 const TSCONFIG_ERROR = "typescript(tsconfig-error)";
 
@@ -187,9 +186,7 @@ const runTypedBatch = (batch: BatchRequest): Result<TypedObservation, RunnerFail
   if (read.outcome === "failed") return read;
   const { diagnostics, number_of_files, number_of_rules } = read.value;
   if (number_of_files !== sources.length || number_of_rules !== ruleIds.length)
-    return createToolFailure({
-      detail: "Oxlint did not measure the files and rules that need types",
-    });
+    return createToolFailure({ fault: { kind: "oxlint-typed-rules-unmeasured" } });
   const refusals = new Map(
     diagnostics
       .filter(({ code }) => code === TSCONFIG_ERROR)
@@ -236,22 +233,19 @@ const runInTemporaryFolder = (
   const ran = runInTemporaryDirectory({
     outside: request.repoRoot,
     use: (folder): Result<TypedObservation, RunnerFailure> => {
-      const config = path.join({ segments: [folder, ".oxlintrc.json"] });
-      const written = text.write({
-        path: config,
-        text: JSON.stringify(createMeasurementConfiguration(request.rules)),
+      const written = writeWorkspaceFile({
+        folder,
+        file: OXLINT_CONFIGURATION,
+        contents: JSON.stringify(createMeasurementConfiguration(request.rules)),
       });
       return written.outcome === "failed"
-        ? createToolFailure({ detail: written.error.detail })
-        : runTypedBatches({ ...request, config });
+        ? written
+        : runTypedBatches({ ...request, config: written.value });
     },
   });
-  if (ran.outcome === "ok") return ran;
-  return ran.error.kind === "temporary-directory-failed"
-    ? createToolFailure({
-        detail: mapTemporaryDirectoryFailureToText({ failure: ran.error.failure }),
-      })
-    : { outcome: "failed", error: ran.error };
+  return ran.outcome === "failed"
+    ? mapWorkspaceFailureToRunnerFailure({ failure: ran.error })
+    : ran;
 };
 
 const createUncoveredObservation = (files: readonly RepoPath[]): TypedObservation => ({
@@ -290,37 +284,50 @@ const createStrictObservation = (request: {
   };
 };
 
+type Tsconfigs = ReadonlyMap<RepoPath, CoveringTsconfig>;
+
+const readTsconfigs = (
+  request: TypedRequest & { readonly readTsconfig: ReadTsconfig },
+): Result<Tsconfigs, RunnerFailure> => {
+  const { repoRoot, readTsconfig, sources } = request;
+  try {
+    const files = sources.map(({ file }) => file);
+    return { outcome: "ok", value: mapFilesToTsconfigs({ repoRoot, readTsconfig, files }) };
+  } catch (thrown) {
+    return createToolFailure({
+      fault: { kind: "oxlint-tsconfigs-unread", detail: failureDetailOf({ thrown }) },
+    });
+  }
+};
+
+const runCoveredSources = (
+  request: TypedRequest & { readonly tsconfigs: Tsconfigs },
+): Result<TypedObservation, RunnerFailure> => {
+  const { tsconfigs } = request;
+  const { covered = [], uncovered = [] } = Object.groupBy(request.sources, ({ file }) =>
+    tsconfigs.has(file) ? "covered" : "uncovered",
+  );
+  return joinObservations([
+    { outcome: "ok", value: createUncoveredObservation(uncovered.map(({ file }) => file)) },
+    covered.length === 0
+      ? NOTHING_TYPED
+      : runInTemporaryFolder({
+          ...request,
+          sources: listSourcesByTsconfig({ sources: covered, tsconfigs }),
+        }),
+  ]);
+};
+
 export const createRunTypedOxlint =
   (ports: { readonly readTsconfig: ReadTsconfig }): RunTypedOxlint =>
   (request) => {
     if (request.rules.length === 0 || request.sources.length === 0) return NOTHING_TYPED;
-    try {
-      const tsconfigs = mapFilesToTsconfigs({
-        repoRoot: request.repoRoot,
-        readTsconfig: ports.readTsconfig,
-        files: request.sources.map(({ file }) => file),
-      });
-      const { covered = [], uncovered = [] } = Object.groupBy(request.sources, ({ file }) =>
-        tsconfigs.has(file) ? "covered" : "uncovered",
-      );
-      const observed = joinObservations([
-        { outcome: "ok", value: createUncoveredObservation(uncovered.map(({ file }) => file)) },
-        covered.length === 0
-          ? NOTHING_TYPED
-          : runInTemporaryFolder({
-              ...request,
-              sources: listSourcesByTsconfig({ sources: covered, tsconfigs }),
-              tsconfigs,
-            }),
-      ]);
-      const rules = [...new Set(request.rules.map(({ id }) => id))];
-      return observed.outcome === "failed"
-        ? observed
-        : {
-            outcome: "ok",
-            value: createStrictObservation({ observation: observed.value, rules, tsconfigs }),
-          };
-    } catch (thrown) {
-      return createToolFailure({ detail: failureDetailOf({ thrown }) });
-    }
+    const read = readTsconfigs({ ...request, ...ports });
+    if (read.outcome === "failed") return read;
+    const tsconfigs = read.value;
+    const observed = runCoveredSources({ ...request, tsconfigs });
+    if (observed.outcome === "failed") return observed;
+    const rules = [...new Set(request.rules.map(({ id }) => id))];
+    const observation = createStrictObservation({ observation: observed.value, rules, tsconfigs });
+    return { outcome: "ok", value: observation };
   };

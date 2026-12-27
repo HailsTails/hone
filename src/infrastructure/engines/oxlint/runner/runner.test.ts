@@ -17,6 +17,7 @@ import { FIRST_EDITION } from "../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { createProjectionPlan } from "./projection/project.ts";
+import { UNTYPED_RULES } from "./rule-type-need.ts";
 import { createOxlintRunner } from "./runner.ts";
 import type { ConfiguredOxlintResult, runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import type { LoadTypedOxlint } from "./toolchain/load-typed-oxlint.ts";
@@ -1195,7 +1196,7 @@ describe("createOxlintRunner", () => {
     const file = repoPathSchema.parse("src/value.ts");
     const unloadable: RunnerFailure = {
       kind: "tool-failed",
-      detail: { kind: "unconverted", text: "TypeScript cannot be loaded" },
+      detail: { kind: "oxlint-tsconfigs-unread", detail: "TypeScript cannot be loaded" },
     };
 
     const loadTyped = vi
@@ -1229,7 +1230,7 @@ describe("createOxlintRunner", () => {
   it("passes on the failure to list Oxlint's type-aware rules, and lints nothing", async () => {
     const unlisted: RunnerFailure = {
       kind: "tool-failed",
-      detail: { kind: "unconverted", text: "Oxlint listed no rules" },
+      detail: { kind: "oxlint-output-empty", output: "rules" },
     };
     const lint = vi.fn<RunOxlint>();
 
@@ -1267,7 +1268,11 @@ describe("createOxlintRunner", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/hone",
-          detail: { kind: "unconverted", text: expect.stringMatching(/\beslint\/no-console\b/u) },
+          detail: {
+            kind: "oxlint-rule-reads-no-types",
+            rule: "eslint/no-console",
+            untyped: UNTYPED_RULES,
+          },
         },
       ],
     });
@@ -1362,5 +1367,49 @@ describe("createOxlintRunner", () => {
         { check: FLOATING_PROMISE_BINDING.address, caseName: "a matcher", flaggedLines: [2] },
       ],
     });
+  });
+
+  it("fails as the tool, naming the config, when an Oxlint config that governs a file is not tracked", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const configured = vi.fn<typeof runConfiguredOxlint>();
+    const runner = createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured,
+      readToolchain: vi.fn<typeof readOxlintToolchain>(),
+      readTypeAwareRules: LISTS_TYPE_AWARE_RULES,
+      loadTyped: LOADS_NOTHING_TYPED,
+      fileText: {
+        exists: vi
+          .fn<FileTextPort["exists"]>()
+          .mockReturnValueOnce("absent")
+          .mockReturnValue("present"),
+        read: vi.fn<FileTextPort["read"]>(),
+      },
+    });
+
+    const report = await runner.run({
+      ...PLAIN_RUN_REQUEST,
+      repoRoot: repoRoot.value,
+      files: [file.value],
+      trackedPaths: [file.value],
+      bindings: [],
+    });
+
+    expect(report).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "tool-failed",
+          detail: {
+            kind: "oxlint-config-not-tracked",
+            file: expect.stringMatching(/\.oxlintrc\.jsonc$/u),
+          },
+        },
+      ],
+    });
+    expect(configured).not.toHaveBeenCalled();
   });
 });
