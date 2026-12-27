@@ -2,6 +2,7 @@ import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
+import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import { loadEslintBoundary } from "./eslint-boundary-load.ts";
 import {
@@ -102,7 +103,9 @@ describe("loadEslintToolchain over the development install", () => {
       });
       assert(toolchain.outcome === "ok");
       const cwd = absolutePathSchema.parse(import.meta.dirname);
-      const filePath = absolutePathSchema.parse(`${import.meta.dirname}/a.ts`);
+      const filePath = absolutePathSchema.parse(
+        createDefaultPathPort({}).join({ segments: [import.meta.dirname, "a.ts"] }),
+      );
 
       const linted = await toolchain.value
         .createEslint({
