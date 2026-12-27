@@ -10,6 +10,11 @@ export type CheckSettingValueRefusal =
       readonly setting: string;
       readonly entry: string;
       readonly engine: ParserText<"regular-expression">;
+    }
+  | {
+      readonly kind: "not-a-located-pattern-list";
+      readonly setting: string;
+      readonly given: ReadonlyJsonValue;
     };
 
 export type EditionUndeclared = {

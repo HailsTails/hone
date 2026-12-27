@@ -1050,15 +1050,17 @@ describe("createConventionsByReaders", () => {
       ],
     });
 
-    expect(pieceConventions).toEqual({ generated });
+    expect(pieceConventions).toEqual({ generated, uncheckedFiles: [] });
   });
 
-  it("gives no conventions for bindings that read none", () => {
+  it("gives only the files no engine checks for bindings that read no convention", () => {
+    const proof = createRepoPath("delivery/proof.ts");
+    assert(proof.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const mapBindingsToConventions = createConventionsByReaders({
       layers: [],
-      uncheckedFiles: [],
+      uncheckedFiles: [proof.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       fixtures: ["fixtures"],
     });
@@ -1067,7 +1069,7 @@ describe("createConventionsByReaders", () => {
       bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
     });
 
-    expect(pieceConventions).toEqual({});
+    expect(pieceConventions).toEqual({ uncheckedFiles: [proof.value] });
   });
 
   it("gives the declared fixture folders and the files no engine checks for bindings that read fixtures", () => {

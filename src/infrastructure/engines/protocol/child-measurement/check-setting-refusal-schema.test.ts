@@ -16,6 +16,11 @@ describe("checkSettingRefusedSchema", () => {
       entry: "(",
       engine: { kind: "parser-text", parser: "regular-expression", text: "unterminated group" },
     },
+    {
+      kind: "not-a-located-pattern-list",
+      setting: "trackerPatterns",
+      given: { pattern: "^a$", path: 7 },
+    },
     { kind: "edition-undeclared", declared: ["1", "2"] },
     { kind: "settings-not-taken" },
     { kind: "setting-not-taken", setting: "module", taken: ["style"] },

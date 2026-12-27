@@ -36,6 +36,27 @@ describe("mapCheckSettingRefusedToFields", () => {
     ]);
   });
 
+  it("gives the setting and what was written in place of a located pattern", () => {
+    const refused: CheckSettingRefused = {
+      kind: "check-setting-refused",
+      check: "untracked-escape#directive-pointers",
+      refusal: {
+        kind: "not-a-located-pattern-list",
+        setting: "trackerPatterns",
+        given: { pattern: "^a$", path: 7 },
+      },
+    };
+
+    const fields = mapCheckSettingRefusedToFields({ refused });
+
+    expect(fields).toEqual([
+      expect.stringContaining("untracked-escape#directive-pointers"),
+      "trackerPatterns",
+      expect.any(String),
+      '{"pattern":"^a$","path":7}',
+    ]);
+  });
+
   it("gives the check an edition was refused on, with the editions its piece declares", () => {
     const refused: CheckSettingRefused = {
       kind: "check-setting-refused",

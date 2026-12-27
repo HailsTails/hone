@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { createGlobExpression } from "./glob-expression.ts";
+import { createFilledFileExpression, createGlobExpression } from "./glob-expression.ts";
 
 describe("createGlobExpression", () => {
   it.each([
@@ -36,4 +36,25 @@ describe("createGlobExpression", () => {
 
     expect(held).toBe(matches);
   });
+});
+
+describe("createFilledFileExpression", () => {
+  it.each([
+    { glob: "$1", filled: "specs/7.md", path: "specs/7.md", matches: true },
+    { glob: "$1", filled: "specs/7.md", path: "specs/7.md/notes.md", matches: false },
+    { glob: "$1*", filled: "specs/7-", path: "specs/7-queue.md", matches: true },
+    { glob: "$1/**", filled: "specs/7/", path: "specs/7/a/b.md", matches: true },
+    { glob: "$1", filled: "specs/*.md", path: "specs/7.md", matches: false },
+    { glob: "$1", filled: "specs/*.md", path: "specs/*.md", matches: true },
+  ])(
+    "tells whether $glob, its text filled in as $filled, holds the file $path",
+    ({ glob, filled, path, matches }) => {
+      const fillText = vi.fn<(text: string) => string>().mockReturnValue(filled);
+      const expression = createFilledFileExpression({ glob, fillText });
+
+      const held = expression.test(path);
+
+      expect(held).toBe(matches);
+    },
+  );
 });

@@ -50,6 +50,11 @@ const checkSettingValueRefusalSchema = z.discriminatedUnion("kind", [
       text: z.string(),
     }),
   }),
+  z.strictObject({
+    kind: z.literal("not-a-located-pattern-list"),
+    setting: z.string(),
+    given: readonlyJsonSchema,
+  }),
 ]);
 
 const checkSettingDeclarationRefusalSchema = z.discriminatedUnion("kind", [

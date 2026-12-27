@@ -12,7 +12,7 @@ TODOs, linter directives and `@ts-expect-error` without a tracker.
 - Ordinary explanatory comments and JSDoc are not flagged; keeping them out is left to review.
 
 ## Settings
-In `hone.config.json`, `trackerPatterns` narrows which tracked references count, for example to your own tracker's format. Each entry is a regular expression, as JavaScript source text, tested against each tracked reference with its parentheses; a reference counts when any entry matches. The test is an unanchored search unless the pattern anchors itself with `^` and `$`. The default, `["^\\(\\S+\\)$"]`, lets every tracked reference count.
+In `hone.config.json`, `trackerPatterns` narrows which tracked references count, for example to your own tracker's format. Each entry's pattern is a regular expression, as JavaScript source text, tested against each tracked reference with its parentheses; a reference counts when any entry matches. The test is an unanchored search unless the pattern anchors itself with `^` and `$`. The default, `["^\\(\\S+\\)$"]`, lets every tracked reference count.
 
 ```jsonc
 "checkSettings": {
@@ -20,7 +20,23 @@ In `hone.config.json`, `trackerPatterns` narrows which tracked references count,
 }
 ```
 
-The patterns only narrow: a reference must still be a parenthesised token with no spaces that contains a digit, so a pattern such as `.*` cannot make `(legacy)` count. The same measure applies to TODO, where the reference must come right after `TODO`. Each entry must be a non-empty string that compiles as a regular expression; otherwise the check stops with a piece-invalid failure naming the check and the entry.
+An entry that is only a pattern checks the reference's shape, never whether the work it names exists. When your tracker is files in the repository, write the entry as a pattern and the path it stands for, and the reference counts only when a tracked file is at that path:
+
+```jsonc
+"checkSettings": {
+  "untracked-escape#directive-pointers": {
+    "trackerPatterns": [
+      "^\\(#\\d+\\)$",
+      { "pattern": "^\\(spec-(\\d+)\\)$", "path": "specs/$1.md" },
+      { "pattern": "^\\(ADR-(\\d+)\\)$", "path": "docs/adr/$1-*.md" }
+    ]
+  }
+}
+```
+
+`$1` or `$<name>` in `path` stands for what that group of the pattern matched, and `path` may use the wildcards `*`, `**` and `?`, such as `intents/$1/**` for a folder. Any tracked file counts, including one Hone does not check. `// TODO(spec-7)` then needs `specs/7.md`, and without it the finding names the missing path. A reference that matches an entry with a path must resolve, whichever other entries it matches; when it matches several entries with a path, one file is enough. When a comment carries several references, one that counts is enough.
+
+The patterns only narrow: a reference must still be a parenthesised token with no spaces that contains a digit, so a pattern such as `.*` cannot make `(legacy)` count. The same measure applies to TODO, where the reference must come right after `TODO`. Each entry must be a regular expression that compiles, or an object holding exactly that `pattern` and a repo-relative `path`; otherwise the check stops with a load failure naming the check and the entry.
 
 ## Example
 ```ts

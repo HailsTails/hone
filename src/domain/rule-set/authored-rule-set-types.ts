@@ -40,11 +40,16 @@ export type ExampleList = ExampleLists[number];
 
 export const EXAMPLE_LISTS: ExampleLists = ["flag", "allow"];
 
-type CheckSettingKinds = readonly ["text-list", "pattern-list", "value"];
+type CheckSettingKinds = readonly ["text-list", "pattern-list", "located-pattern-list", "value"];
 
 export type CheckSettingKind = CheckSettingKinds[number];
 
-export const CHECK_SETTING_KINDS: CheckSettingKinds = ["text-list", "pattern-list", "value"];
+export const CHECK_SETTING_KINDS: CheckSettingKinds = [
+  "text-list",
+  "pattern-list",
+  "located-pattern-list",
+  "value",
+];
 
 export type ClauseSettingDeclaration = {
   readonly kind?: CheckSettingKind;
