@@ -15,30 +15,38 @@ describe("dependencyOf", () => {
   ])(
     "reads $specifier as the outside dependency $dependency, since a subpath of a dependency is that dependency",
     ({ specifier, dependency }) => {
-      expect(dependencyOf({ specifier })).toBe(dependency);
+      const read = dependencyOf({ specifier });
+
+      expect(read).toBe(dependency);
     },
   );
 });
 
 describe("banStandingOf", () => {
   it("holds a dependency the catalogue names as banned", () => {
-    expect(
-      banStandingOf({ namedBans: [{ outsideDependency: "lodash" }], dependency: "lodash" }),
-    ).toBe("banned");
+    const standing = banStandingOf({
+      namedBans: [{ outsideDependency: "lodash" }],
+      dependency: "lodash",
+    });
+
+    expect(standing).toBe("banned");
   });
 
   it.each([{ dependency: "Lodash" }, { dependency: "LODASH" }])(
     "holds $dependency banned, since a ban is not beaten by case",
     ({ dependency }) => {
-      expect(banStandingOf({ namedBans: [{ outsideDependency: "lodash" }], dependency })).toBe(
-        "banned",
-      );
+      const standing = banStandingOf({ namedBans: [{ outsideDependency: "lodash" }], dependency });
+
+      expect(standing).toBe("banned");
     },
   );
 
   it("holds a sibling package not banned, since the ban list is data", () => {
-    expect(
-      banStandingOf({ namedBans: [{ outsideDependency: "lodash" }], dependency: "lodash-es" }),
-    ).toBe("not-banned");
+    const standing = banStandingOf({
+      namedBans: [{ outsideDependency: "lodash" }],
+      dependency: "lodash-es",
+    });
+
+    expect(standing).toBe("not-banned");
   });
 });
