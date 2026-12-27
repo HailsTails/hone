@@ -9,7 +9,6 @@ import type { RecordsBaseAvailability } from "../../repository/records-base-avai
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RuleSetName } from "../../rule-set/identifier-types.ts";
 import type { OwnedName } from "../../rule-set/rule-set-identity.ts";
-import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { WhyChainFault } from "../why-chain-fault.ts";
 import type { WhyChain } from "../why-chain.ts";
 import type { NamedFolderKind } from "./named-folder-kind.ts";
@@ -174,17 +173,6 @@ export type RefusedRecord = {
   readonly written?: HoneRecord;
   readonly stated?: StatedIdentity;
 };
-
-export type WrittenRecordsDocument = { readonly file: RepoPath; readonly document: unknown };
-
-export type RecordsAtRevision = {
-  readonly documents: readonly WrittenRecordsDocument[];
-  readonly unmapped: readonly ReadonlyJsonValue[];
-};
-
-export type RecordsAtBase =
-  | ({ readonly measured: "yes" } & RecordsAtRevision)
-  | { readonly measured: "no"; readonly base: RecordsBaseAvailability };
 
 export type CarriedListing = {
   readonly place: RecordPlace;

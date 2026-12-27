@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { CarriedEntry } from "../../../application/ports/records/written-records.ts";
 import type { ExceptionBaseline } from "../../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
 import type { PlacedEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { ExceptionRecord } from "../../../domain/records/upgrade/discipline-exceptions/exception-record.ts";
@@ -7,7 +8,6 @@ import type {
   HeadRecord,
   HeadRecordsRefusal,
 } from "../../../domain/records/upgrade/head-records.ts";
-import type { CarriedEntry } from "../../../domain/records/upgrade/records-mapping.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { FileExceptionWhyChains } from "../../../domain/settings/upgrade/selection/file-exception-why-chains.ts";
 import type { Selection } from "../../../domain/settings/upgrade/selection/selection.ts";
@@ -27,7 +27,7 @@ const carriedEntrySchema = z.record(z.string(), z.json());
 const headRecordOf = (request: {
   readonly record: ExceptionRecord;
   readonly entry: CarriedEntry;
-}): HeadRecord => {
+}): HeadRecord<CarriedEntry> => {
   const { record, entry } = request;
   switch (record.kind) {
     case "file-carve-out":
@@ -59,14 +59,14 @@ const jsonEntriesOf = (request: {
 
 const headRecordsOfEntry = (
   request: HeadRecordsRequest & { readonly json: JsonEntry },
-): readonly HeadRecord[] =>
+): readonly HeadRecord<CarriedEntry>[] =>
   parseExceptionEntries({ ...request, entries: [request.json.placed] }).records.map((record) =>
     headRecordOf({ record, entry: request.json.entry }),
   );
 
 export const headRecordsOf = (
   request: HeadRecordsRequest,
-): Result<readonly HeadRecord[], HeadRecordsRefusal> => {
+): Result<readonly HeadRecord<CarriedEntry>[], HeadRecordsRefusal> => {
   const json = jsonEntriesOf({ entries: request.entries });
   if (json.outcome === "failed") {
     return json;

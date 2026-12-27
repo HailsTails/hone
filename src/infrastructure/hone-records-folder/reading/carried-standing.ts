@@ -1,3 +1,7 @@
+import type {
+  RecordsAtBase,
+  WrittenRecordsDocument,
+} from "../../../application/ports/records/written-records.ts";
 import {
   type FoundAtBase,
   mapBaseToCarriedStanding,
@@ -5,8 +9,6 @@ import {
 import type {
   CarriedStanding,
   RecordRefusal,
-  RecordsAtBase,
-  WrittenRecordsDocument,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";

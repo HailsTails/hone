@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import type { CarriedEntry } from "../../../application/ports/records/written-records.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { mapEntriesToCarveOuts } from "./carve-out-entries.ts";
-import type { VersionOneEntry } from "./version-one-entries.ts";
 
 describe("mapEntriesToCarveOuts", () => {
   it("reads a file carve-out's clause and file, carrying the entry word for word", () => {
-    const entry: VersionOneEntry = {
+    const entry: CarriedEntry = {
       kind: "file-carve-out",
       clause: "CD-15#loops",
       file: "src/a.ts",
@@ -30,7 +30,7 @@ describe("mapEntriesToCarveOuts", () => {
   });
 
   it("gives nothing for an authorised location or a clause-wide carve-out", () => {
-    const entries: readonly VersionOneEntry[] = [
+    const entries: readonly CarriedEntry[] = [
       { kind: "authorised-location", clause: "CD-15#loops", file: "src/a.ts", reason: "kept" },
       { kind: "clause-wide-carve-out", clause: "CD-15#loops", reason: "generated" },
     ];
@@ -41,12 +41,12 @@ describe("mapEntriesToCarveOuts", () => {
   });
 
   it("keeps a file carve-out whose clause or file does not parse as unreadable", () => {
-    const badClause: VersionOneEntry = {
+    const badClause: CarriedEntry = {
       kind: "file-carve-out",
       clause: "not a clause",
       file: "src/a.ts",
     };
-    const badFile: VersionOneEntry = {
+    const badFile: CarriedEntry = {
       kind: "file-carve-out",
       clause: "CD-15#loops",
       file: "/absolute.ts",

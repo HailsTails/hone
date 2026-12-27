@@ -9,10 +9,10 @@ import type {
 } from "../../ports/upgrade/plan-refusal.ts";
 import type { RecordAnswered } from "../../ports/upgrade/record-answer-oracle.ts";
 
-const carveOutInputOf = (request: {
-  readonly head: Extract<HeadRecord, { readonly kind: "file-carve-out" }>;
+const carveOutInputOf = <Carried>(request: {
+  readonly head: Extract<HeadRecord<Carried>, { readonly kind: "file-carve-out" }>;
   readonly answered: readonly RecordAnswered[];
-}): Result<RecordInput, CarveOutUnanswered> => {
+}): Result<RecordInput<Carried>, CarveOutUnanswered> => {
   const { head } = request;
   const [answer] = request.answered.flatMap((each) =>
     each.kind === "file-carve-out" && each.record === head.record ? [each.answer] : [],
@@ -29,10 +29,10 @@ const carveOutInputOf = (request: {
     : { outcome: "ok", value: { ...head, answer } };
 };
 
-const locationInputOf = (request: {
-  readonly head: Extract<HeadRecord, { readonly kind: "authorised-location" }>;
+const locationInputOf = <Carried>(request: {
+  readonly head: Extract<HeadRecord<Carried>, { readonly kind: "authorised-location" }>;
   readonly answered: readonly RecordAnswered[];
-}): Result<RecordInput, LocationUnanswered> => {
+}): Result<RecordInput<Carried>, LocationUnanswered> => {
   const { head } = request;
   const [answer] = request.answered.flatMap((each) =>
     each.kind === "authorised-location" && each.record === head.record ? [each.answer] : [],
@@ -49,10 +49,10 @@ const locationInputOf = (request: {
     : { outcome: "ok", value: { ...head, answer } };
 };
 
-const inputOf = (request: {
-  readonly head: HeadRecord;
+const inputOf = <Carried>(request: {
+  readonly head: HeadRecord<Carried>;
   readonly answered: readonly RecordAnswered[];
-}): Result<RecordInput, Unanswered> => {
+}): Result<RecordInput<Carried>, Unanswered> => {
   const { head, answered } = request;
   switch (head.kind) {
     case "file-carve-out":
@@ -64,10 +64,10 @@ const inputOf = (request: {
   }
 };
 
-export const recordInputsOf = (request: {
-  readonly heads: readonly HeadRecord[];
+export const recordInputsOf = <Carried>(request: {
+  readonly heads: readonly HeadRecord<Carried>[];
   readonly answered: readonly RecordAnswered[];
-}): Result<readonly RecordInput[], Unanswered> => {
+}): Result<readonly RecordInput<Carried>[], Unanswered> => {
   const inputs = request.heads.map((head) => inputOf({ head, answered: request.answered }));
   const failed = inputs.find((input) => input.outcome === "failed");
   return (

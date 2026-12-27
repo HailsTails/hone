@@ -35,6 +35,7 @@ import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort, RelativeLocation } from "../../ports/host/path-port.ts";
 import type { RecordsFormat } from "../../ports/records/records-format.ts";
+import type { CarriedEntry } from "../../ports/records/written-records.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type {
   EffectsApplied,
@@ -221,7 +222,7 @@ const createReading = (request: { readonly carveOut: FileCarveOutRecord }): Vers
     checkEditions: "pinned",
   };
 
-  const carveOutHead: HeadRecord = {
+  const carveOutHead: HeadRecord<CarriedEntry> = {
     kind: "file-carve-out",
     record: request.carveOut,
     entry: {
@@ -404,8 +405,9 @@ const SETTINGS_FORMAT: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDo
   mapDocumentToText: () => "the settings format's text",
 };
 
-const RECORDS_FORMAT = {
-  mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue("records text"),
+const RECORDS_FORMAT: RecordsFormat = {
+  mapUpgradedToWritten: ({ document }) => ({ file: document.file, document }),
+  mapDocumentToText: () => "the records format's text",
 };
 
 const kindsOfEveryPlannedFileNew = () =>

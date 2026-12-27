@@ -2,11 +2,11 @@ import { z } from "zod";
 
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
 import type { HeldRecords } from "../../../application/ports/records/records-source.ts";
+import type { WrittenRecordsDocument } from "../../../application/ports/records/written-records.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../domain/gathered-outcomes.ts";
 import type {
   RecordPlace,
   RecordsDocumentRefusal,
-  WrittenRecordsDocument,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import {
   type NewRecord,
