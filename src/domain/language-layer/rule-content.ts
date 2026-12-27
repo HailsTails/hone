@@ -427,6 +427,7 @@ const createItemAddresses = (request: { readonly items: ChainItems }): readonly 
 
 const createHeldLookups = (request: {
   readonly items: ChainItems;
+  readonly links: readonly SymptomLinks[];
 }): Pick<ChainLookups, "rule" | "principle" | "symptomLinks" | "caseOwes"> => ({
   rule: createOwnedNameAccessor({
     contents: request.items.rules,
@@ -437,9 +438,7 @@ const createHeldLookups = (request: {
     miss: (principle): PrincipleUnheld => ({ kind: "principle-unheld", principle }),
   }),
   symptomLinks: mapIndexToAccessor({
-    index: new Map(
-      request.items.symptoms.map((symptom) => [ownedNameText(symptom), mapSymptomToLinks(symptom)]),
-    ),
+    index: new Map(request.links.map((links) => [ownedNameText(links.symptom), links])),
     address: (symptom: SymptomAddress) => ownedNameText(symptom),
     miss: createSymptomUnheld,
   }),
@@ -457,9 +456,10 @@ const createHeldLookups = (request: {
 
 const createPointingLookups = (request: {
   readonly items: ChainItems;
+  readonly links: readonly SymptomLinks[];
 }): Pick<ChainLookups, "indicatingSymptoms" | "owingCases" | "principleRules"> => {
   const indicating = createPointedIndex({
-    holders: request.items.symptoms.map(mapSymptomToLinks),
+    holders: request.links,
     pointed: mapLinksToIndicated,
     address: (links) => links.symptom,
   });
@@ -484,9 +484,10 @@ const createChainLookups = (request: {
   readonly catalogues: readonly RuleSetContent[];
 }): ChainLookups => {
   const items = mapCataloguesToChainItems(request);
+  const links = items.symptoms.map(mapSymptomToLinks);
   return {
-    ...createHeldLookups({ items }),
-    ...createPointingLookups({ items }),
+    ...createHeldLookups({ items, links }),
+    ...createPointingLookups({ items, links }),
     itemAddresses: createItemAddresses({ items }),
   };
 };
