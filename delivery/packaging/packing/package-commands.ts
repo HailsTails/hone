@@ -3,6 +3,7 @@ import type { ProcessPort } from "../../../src/application/ports/host/process-po
 import type { Result } from "../../../src/domain/result.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
+import { mapBuildFailureToText } from "../packaging-failure-text.ts";
 import type { PackageBuilderPort } from "./package-builder-port.ts";
 import type { PackagePackerPort, PackedPackage } from "./package-packer-port.ts";
 import type { PackedBuildsComparisonPort } from "./packed-builds-comparison-port.ts";
@@ -62,7 +63,7 @@ const runBuild = async (request: BuildRequest): Promise<Done<string>> => {
     outputRoot: request.path.join({ segments: [packageRoot.value, BUILD_FOLDER] }),
   });
   return built.outcome === "failed"
-    ? built
+    ? { outcome: "failed", error: mapBuildFailureToText({ failure: built.error }) }
     : {
         outcome: "ok",
         value: `build package: wrote ${built.value.files.length} files to ${built.value.outputRoot}`,

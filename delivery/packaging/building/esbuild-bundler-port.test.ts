@@ -51,6 +51,7 @@ describe("createEsbuildBundlerPort bundle", () => {
             entryPoint: "src/infrastructure/node/process/execution-port.ts",
             inputs: [
               "src/infrastructure/node/process/execution-port.ts",
+              "src/infrastructure/content-files/zod-text.ts",
               "src/domain/failure-detail.ts",
               "src/infrastructure/node/node-text.ts",
               "src/infrastructure/node/process/command-shim-launch.ts",
@@ -58,7 +59,7 @@ describe("createEsbuildBundlerPort bundle", () => {
               "src/infrastructure/node/process/lossless-text.ts",
               "src/infrastructure/node/process/reply-pipe.ts",
             ],
-            externalImports: ["node:child_process", "zod"],
+            externalImports: ["node:child_process", "zod", "zod"],
           },
         ],
         packageRoots: [],

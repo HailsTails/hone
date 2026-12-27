@@ -2,6 +2,7 @@ import type { PathPort } from "../../../src/application/ports/host/path-port.ts"
 import type { Result } from "../../../src/domain/result.ts";
 import type { CommandRunPort } from "../../install-proof/command-run-port.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
+import { mapBuildFailureToText } from "../packaging-failure-text.ts";
 import type { PackageBuilderPort } from "./package-builder-port.ts";
 import type { PackagePackerPort } from "./package-packer-port.ts";
 
@@ -61,7 +62,7 @@ export const createPackagePacker = (ports: PackerPorts): PackagePackerPort => ({
       outputRoot: request.outputRoot,
     });
     if (built.outcome === "failed") {
-      return built;
+      return { outcome: "failed", error: mapBuildFailureToText({ failure: built.error }) };
     }
     const tarball = packOutput({ ...ports, ...request });
     return tarball.outcome === "failed"

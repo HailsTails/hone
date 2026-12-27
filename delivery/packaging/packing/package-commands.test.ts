@@ -29,12 +29,11 @@ describe("runBuildPackage", () => {
       build,
       moduleUrl: "file:///package/delivery/packaging/building/build-package.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+    const built = vi.mocked(build.run).mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      built: vi.mocked(build.run).mock.calls,
-    }).toEqual({
+    expect({ writes, exits, built }).toEqual({
       writes: [[{ text: "build package: wrote 2 files to /package/dist\n" }]],
       exits: [[{ code: 0 }]],
       built: [[{ packageRoot: "/package", outputRoot: "/package/dist" }]],
@@ -55,16 +54,20 @@ describe("runBuildPackage", () => {
       build: {
         run: vi.fn<PackageBuilderPort["run"]>().mockResolvedValue({
           outcome: "failed",
-          error: "FAIL: read /package/pnpm-lock.yaml: ENOENT",
+          error: {
+            kind: "file-step-failed",
+            step: "read",
+            path: "/package/pnpm-lock.yaml",
+            detail: "ENOENT",
+          },
         }),
       },
       moduleUrl: "file:///package/delivery/packaging/building/build-package.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-    }).toEqual({
+    expect({ writes, exits }).toEqual({
       writes: [[{ text: "FAIL: read /package/pnpm-lock.yaml: ENOENT\n" }]],
       exits: [[{ code: 1 }]],
     });
@@ -85,12 +88,11 @@ describe("runBuildPackage", () => {
       build: { run },
       moduleUrl: "https://example.com/build-package.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+    const built = run.mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      built: run.mock.calls,
-    }).toEqual({
+    expect({ writes, exits, built }).toEqual({
       writes: [[{ text: "FAIL: locate the package root: the text is not a file: URL\n" }]],
       exits: [[{ code: 1 }]],
       built: [],
@@ -126,13 +128,12 @@ describe("runPackPackage", () => {
       packer,
       moduleUrl: "file:///package/delivery/packaging/packing/pack-package.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+    const cleared = removeTree.mock.calls;
+    const packed = vi.mocked(packer.pack).mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      cleared: removeTree.mock.calls,
-      packed: vi.mocked(packer.pack).mock.calls,
-    }).toEqual({
+    expect({ writes, exits, cleared, packed }).toEqual({
       writes: [[{ text: "pack package: wrote /package/artefacts/hone-0.0.0.tgz\n" }]],
       exits: [[{ code: 0 }]],
       cleared: [[{ path: "/package/artefacts" }]],
@@ -169,12 +170,11 @@ describe("runPackPackage", () => {
       packer: { pack },
       moduleUrl: "file:///package/delivery/packaging/packing/pack-package.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+    const packed = pack.mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      packed: pack.mock.calls,
-    }).toEqual({
+    expect({ writes, exits, packed }).toEqual({
       writes: [[{ text: "FAIL: clear /package/artefacts: EBUSY\n" }]],
       exits: [[{ code: 1 }]],
       packed: [],
@@ -219,12 +219,11 @@ describe("runPackageDeterminism", () => {
       compare: { run: compare },
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
+    const compared = compare.mock.calls;
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
 
-    expect({
-      compared: compare.mock.calls,
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-    }).toEqual({
+    expect({ compared, writes, exits }).toEqual({
       compared: [
         [
           {
@@ -272,11 +271,10 @@ describe("runPackageDeterminism", () => {
       },
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
+    const packed = pack.mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
 
-    expect({
-      packed: pack.mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-    }).toEqual({
+    expect({ packed, exits }).toEqual({
       packed: [
         [
           {
@@ -330,12 +328,11 @@ describe("runPackageDeterminism", () => {
       },
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+    const removed = removeTree.mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      removed: removeTree.mock.calls,
-    }).toEqual({
+    expect({ writes, exits, removed }).toEqual({
       writes: [[{ text: "package determinism: pass\n" }]],
       exits: [[{ code: 0 }]],
       removed: [[{ path: "/tmp/d" }]],
@@ -375,12 +372,11 @@ describe("runPackageDeterminism", () => {
       },
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+    const removed = removeTree.mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      removed: removeTree.mock.calls,
-    }).toEqual({
+    expect({ writes, exits, removed }).toEqual({
       writes: [[{ text: "FAIL: package determinism: differ\n" }]],
       exits: [[{ code: 1 }]],
       removed: [[{ path: "/tmp/d" }]],
@@ -415,14 +411,13 @@ describe("runPackageDeterminism", () => {
       compare: { run: compare },
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+    const packed = pack.mock.calls;
+    const compared = compare.mock.calls;
+    const removed = removeTree.mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      packed: pack.mock.calls,
-      compared: compare.mock.calls,
-      removed: removeTree.mock.calls,
-    }).toEqual({
+    expect({ writes, exits, packed, compared, removed }).toEqual({
       writes: [[{ text: "FAIL: bundle: broken\n" }]],
       exits: [[{ code: 1 }]],
       packed: [
@@ -472,11 +467,10 @@ describe("runPackageDeterminism", () => {
       },
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-    }).toEqual({
+    expect({ writes, exits }).toEqual({
       writes: [[{ text: "FAIL: remove /tmp/d: EBUSY\n" }]],
       exits: [[{ code: 1 }]],
     });
@@ -508,13 +502,12 @@ describe("runPackageDeterminism", () => {
       compare: { run: vi.fn<PackedBuildsComparisonPort["run"]>() },
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+    const packed = pack.mock.calls;
+    const removed = removeTree.mock.calls;
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      packed: pack.mock.calls,
-      removed: removeTree.mock.calls,
-    }).toEqual({
+    expect({ writes, exits, packed, removed }).toEqual({
       writes: [[{ text: "FAIL: create a temporary root: ENOSPC\n" }]],
       exits: [[{ code: 1 }]],
       packed: [],

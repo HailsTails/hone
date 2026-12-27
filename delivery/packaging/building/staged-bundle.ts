@@ -5,13 +5,12 @@ import type { EntryDisposition } from "../../install-proof/install-proof-plan.ts
 import type { CopiedEntry, ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import {
   type Built,
-  createBuildFailure,
   createBuiltList,
-  mapProblemsToBuilt,
+  createFileStepFailure,
   readBuildText,
 } from "./build-result.ts";
 import type { Bundle, BundlerPort } from "./esbuild-bundler-port.ts";
-import { bundledPackageCodeOf, misplacedEntriesOf, undeclaredImportsOf } from "./package-guards.ts";
+import { listMisplacedEntries, listUndeclaredImports } from "./package-guards.ts";
 import {
   externalPackagesOf,
   type PackagePlan,
@@ -73,7 +72,7 @@ const writeStagedTree = (request: {
     disposition: mapEntryToStagedDisposition,
   });
   return copied.outcome === "failed"
-    ? createBuildFailure({ label: `stage ${from}`, detail: copied.error.detail })
+    ? createFileStepFailure({ step: "stage", path: from, detail: copied.error.detail })
     : copied;
 };
 
@@ -94,7 +93,7 @@ const writeStagedFile = (request: {
     text: text.value,
   });
   return written.outcome === "failed"
-    ? createBuildFailure({ label: `stage ${request.name}`, detail: written.error.detail })
+    ? createFileStepFailure({ step: "stage", path: request.name, detail: written.error.detail })
     : { outcome: "ok", value: null };
 };
 
@@ -114,30 +113,24 @@ const createCheckedBundle = (request: {
   readonly declared: readonly string[];
   readonly bundle: Bundle;
 }): Built<Bundle> => {
-  const undeclared = mapProblemsToBuilt({
-    label:
-      "bundle: an output imports what is neither a node: builtin, a declared peer nor a declared dependency",
-    problems: undeclaredImportsOf({ outputs: request.bundle.outputs, declared: request.declared }),
+  const imports = listUndeclaredImports({
+    outputs: request.bundle.outputs,
+    declared: request.declared,
   });
-  if (undeclared.outcome === "failed") {
-    return undeclared;
+  if (imports.length > 0) {
+    return { outcome: "failed", error: { kind: "imports-undeclared", imports } };
   }
-  const carried = mapProblemsToBuilt({
-    label:
-      "bundle: an output carries an installed package's code, which the package imports by name instead",
-    problems: bundledPackageCodeOf({ packageRoots: request.bundle.packageRoots }),
-  });
-  if (carried.outcome === "failed") {
-    return carried;
+  const roots = request.bundle.packageRoots;
+  if (roots.length > 0) {
+    return { outcome: "failed", error: { kind: "package-code-bundled", roots } };
   }
-  const misplaced = mapProblemsToBuilt({
-    label: "bundle: an entry would not find the install root from its own module",
-    problems: misplacedEntriesOf({
-      entryPoints: request.plan.entryPoints,
-      outputs: request.bundle.outputs,
-    }),
+  const entries = listMisplacedEntries({
+    entryPoints: request.plan.entryPoints,
+    outputs: request.bundle.outputs,
   });
-  return misplaced.outcome === "failed" ? misplaced : { outcome: "ok", value: request.bundle };
+  return entries.length > 0
+    ? { outcome: "failed", error: { kind: "entries-misplaced", entries } }
+    : { outcome: "ok", value: request.bundle };
 };
 
 const runBundler = (
@@ -152,7 +145,7 @@ const runBundler = (
     })
     .then((bundle): Built<Bundle> =>
       bundle.outcome === "failed"
-        ? createBuildFailure({ label: "bundle", detail: bundle.error.detail })
+        ? { outcome: "failed", error: { kind: "bundle-failed", detail: bundle.error.detail } }
         : createCheckedBundle({
             plan: request.plan,
             declared: request.declared,
@@ -170,7 +163,7 @@ const createBundleInStage = (
 export const createStagedBundle = async (request: BundleRequest): Promise<Built<Bundle>> => {
   const stage = request.context.createStage({ prefix: STAGE_PREFIX });
   if (stage.outcome === "failed") {
-    return createBuildFailure({ label: "create the bundling stage", detail: stage.error.detail });
+    return { outcome: "failed", error: { kind: "stage-uncreatable", detail: stage.error.detail } };
   }
   const bundled = await createBundleInStage({
     ...request,
@@ -178,6 +171,6 @@ export const createStagedBundle = async (request: BundleRequest): Promise<Built<
   });
   const removed = request.context.removeStage({ path: stage.value });
   return bundled.outcome === "ok" && removed.outcome === "failed"
-    ? createBuildFailure({ label: `remove ${stage.value}`, detail: removed.error.detail })
+    ? createFileStepFailure({ step: "remove", path: stage.value, detail: removed.error.detail })
     : bundled;
 };

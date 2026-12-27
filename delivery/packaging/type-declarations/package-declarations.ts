@@ -1,3 +1,4 @@
+import type { UnconvertedText } from "../../../src/domain/report/unconverted-text.ts";
 import { RELATIVE_SPECIFIER } from "../../../src/domain/repository/relative-specifier.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { TypedExport } from "../published-manifest/published-manifest.ts";
@@ -178,18 +179,21 @@ export const publishedDeclarationsOf = (request: {
       };
 };
 
-export const declarationFilesOf = async (request: {
+export const createDeclarationFiles = async (request: {
   readonly port: DeclarationPort;
   readonly sourceRoot: string;
   readonly entries: readonly PublicTypeEntry[];
   readonly requiredPeers: readonly string[];
-}): Promise<Result<readonly PublishedFile[], string>> => {
+}): Promise<Result<readonly PublishedFile[], UnconvertedText>> => {
   const emitted = await request.port.emit({
     sourceRoot: request.sourceRoot,
     entryPoints: request.entries.map((entry) => entry.source),
   });
   if (emitted.outcome === "failed") {
-    return { outcome: "failed", error: `FAIL: emit declarations: ${emitted.error.detail}` };
+    return {
+      outcome: "failed",
+      error: { kind: "unconverted", text: `emit declarations: ${emitted.error.detail}` },
+    };
   }
   const published = publishedDeclarationsOf({
     emit: emitted.value,
@@ -197,6 +201,12 @@ export const declarationFilesOf = async (request: {
     requiredPeers: request.requiredPeers,
   });
   return published.outcome === "failed"
-    ? { outcome: "failed", error: `FAIL: publish declarations: ${published.error.join("; ")}` }
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "unconverted",
+          text: `publish declarations: ${published.error.join("; ")}`,
+        },
+      }
     : published;
 };
