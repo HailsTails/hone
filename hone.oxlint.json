@@ -21,6 +21,12 @@
           }
         ],
         "typescript/no-misused-promises": ["error"],
+        "typescript/no-unnecessary-condition": [
+          "error",
+          {
+            "allowConstantLoopConditions": "only-allowed-literals"
+          }
+        ],
         "typescript/no-unsafe-assignment": ["error"],
         "typescript/switch-exhaustiveness-check": [
           "error",
@@ -43,8 +49,15 @@
         "typescript/await-thenable": "off",
         "typescript/no-floating-promises": "off",
         "typescript/no-misused-promises": "off",
+        "typescript/no-unnecessary-condition": "off",
         "typescript/no-unsafe-assignment": "off",
         "typescript/switch-exhaustiveness-check": "off"
+      }
+    },
+    {
+      "files": ["./delivery/bound-result/bound-result.ts"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off"
       }
     },
     {
@@ -60,9 +73,51 @@
       }
     },
     {
+      "files": ["./src/domain/records/upgrade/records-mapping.ts"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/content-files/document-fields.ts"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off"
+      }
+    },
+    {
       "files": ["./src/infrastructure/engines/protocol/plugin-rules/rule-sites.test.ts"],
       "rules": {
         "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/engines/walker/runner/pieces/source-bindings.ts"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.ts"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/engines/walker/runner/pieces/vitest-import.ts"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/git/history-listing.ts"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/printed-report/upgrade/upgrade-success-text.ts"],
+      "rules": {
+        "typescript/no-unnecessary-condition": "off"
       }
     }
   ]

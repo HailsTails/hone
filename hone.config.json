@@ -16,6 +16,7 @@
     "claimed-type#unlisted-cast-site": "walker",
     "code-or-prose-read-as-text-in-a-test#raw-read": "walker",
     "computed-value-in-a-test#test-body": "walker",
+    "condition-already-decided#always-one-way": "oxlint",
     "date-used-directly#clock-sources": "walker",
     "default-on-a-closed-union#default-arm": "walker",
     "default-on-a-closed-union#missing-member": "oxlint",
