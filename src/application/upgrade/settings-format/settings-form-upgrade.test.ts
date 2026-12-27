@@ -1,14 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
-import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
-import { runLayersListUpgrade } from "./layers-list-upgrade.ts";
+import type {
+  EarlierFormsRewrite,
+  SettingsFileFormat,
+} from "../../ports/settings/settings-file-format.ts";
+import { runSettingsFormUpgrade } from "./settings-form-upgrade.ts";
 
-describe("runLayersListUpgrade", () => {
-  it("leaves a file whose layers are not in the object form unchanged", () => {
+describe("runSettingsFormUpgrade", () => {
+  it("leaves a file with no setting in an earlier form unchanged", () => {
     const mapLayersToDocument = vi.fn<SettingsFileFormat["mapLayersToDocument"]>();
     const settingsFormat = {
       fileOf: vi.fn<SettingsFileFormat["fileOf"]>(),
+      mapEarlierFormsToDocument: () => ({ document: { version: 2 }, rewritten: [] }),
       mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
       readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
         kind: "not-object-form",
@@ -16,7 +20,7 @@ describe("runLayersListUpgrade", () => {
       mapLayersToDocument,
     };
 
-    const upgraded = runLayersListUpgrade({
+    const upgraded = runSettingsFormUpgrade({
       document: { version: 2 },
       layoutText: '{ "version": 2 }\n',
       settingsFormat,
@@ -36,6 +40,7 @@ describe("runLayersListUpgrade", () => {
     });
     const settingsFormat = {
       fileOf,
+      mapEarlierFormsToDocument: () => ({ document: { version: 2, layers: [] }, rewritten: [] }),
       mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
       readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
         kind: "object-form",
@@ -44,7 +49,7 @@ describe("runLayersListUpgrade", () => {
       mapLayersToDocument,
     };
 
-    const upgraded = runLayersListUpgrade({
+    const upgraded = runSettingsFormUpgrade({
       document: { version: 2, layers: { domain: ["src/domain"] } },
       layoutText: "{}\n",
       settingsFormat,
@@ -84,6 +89,7 @@ describe("runLayersListUpgrade", () => {
           conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
         },
       }),
+      mapEarlierFormsToDocument: () => ({ document: { version: 2 }, rewritten: [] }),
       mapDocumentToText,
       readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
         kind: "object-form",
@@ -92,7 +98,7 @@ describe("runLayersListUpgrade", () => {
       mapLayersToDocument: (): unknown => ({ version: 2 }),
     };
 
-    const upgraded = runLayersListUpgrade({
+    const upgraded = runSettingsFormUpgrade({
       document: { version: 2, layers: {} },
       layoutText: '{\r\n    "version": 2,\r\n    "layers": {}\r\n}\r\n',
       settingsFormat,
@@ -104,13 +110,109 @@ describe("runLayersListUpgrade", () => {
     });
     expect(upgraded).toEqual({
       outcome: "ok",
-      value: { kind: "rewritten", text: '{\r\n    "version": 2\r\n}\r\n' },
+      value: { kind: "rewritten", settings: ["layers"], text: '{\r\n    "version": 2\r\n}\r\n' },
+    });
+  });
+
+  it("writes the document whose earlier forms were rewritten, once the document before it is read", () => {
+    const fileOf = vi.fn<SettingsFileFormat["fileOf"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        exclude: [],
+        ruleSets: [],
+        checks: [],
+        checkSettings: [],
+        forfeiture: "elsewhere",
+        forfeitureOverrides: [],
+        reportOutput: "full",
+        checkEditions: "pinned",
+        eslintConfigLookup: { lookup: "detected" },
+        eslintConfigRoots: [],
+        eslintProjectionKind: "ts",
+        target: undefined,
+        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+      },
+    });
+    const mapDocumentToText = vi
+      .fn<SettingsFileFormat["mapDocumentToText"]>()
+      .mockReturnValue("entry text");
+    const settingsFormat = {
+      fileOf,
+      mapDocumentToText,
+      readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
+        kind: "not-object-form",
+      }),
+      mapLayersToDocument: vi.fn<SettingsFileFormat["mapLayersToDocument"]>(),
+      mapEarlierFormsToDocument: (): EarlierFormsRewrite => ({
+        document: { testFiles: "as entries" },
+        rewritten: ["testFiles"],
+      }),
+    };
+
+    const upgraded = runSettingsFormUpgrade({
+      document: { testFiles: "as an object" },
+      layoutText: "object text",
+      settingsFormat,
+    });
+
+    expect(fileOf).toHaveBeenCalledExactlyOnceWith({ document: { testFiles: "as an object" } });
+    expect(mapDocumentToText).toHaveBeenCalledExactlyOnceWith({
+      document: { testFiles: "as entries" },
+      layoutText: "object text",
+    });
+    expect(upgraded).toEqual({
+      outcome: "ok",
+      value: { kind: "rewritten", settings: ["testFiles"], text: "entry text" },
+    });
+  });
+
+  it("rewrites the earlier forms of the document whose layers it listed", () => {
+    const mapEarlierFormsToDocument = vi
+      .fn<SettingsFileFormat["mapEarlierFormsToDocument"]>()
+      .mockReturnValue({ document: { read: "entries" }, rewritten: ["testFiles"] });
+    const settingsFormat = {
+      fileOf: (): ReturnType<SettingsFileFormat["fileOf"]> => ({
+        outcome: "ok",
+        value: {
+          exclude: [],
+          ruleSets: [],
+          checks: [],
+          checkSettings: [],
+          forfeiture: "elsewhere",
+          forfeitureOverrides: [],
+          reportOutput: "full",
+          checkEditions: "pinned",
+          eslintConfigLookup: { lookup: "detected" },
+          eslintConfigRoots: [],
+          eslintProjectionKind: "ts",
+          target: undefined,
+          conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+        },
+      }),
+      mapDocumentToText: () => "both rewritten",
+      readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
+        kind: "object-form",
+        layers: {},
+      }),
+      mapLayersToDocument: (): unknown => ({ read: "listed" }),
+      mapEarlierFormsToDocument,
+    };
+
+    const upgraded = runSettingsFormUpgrade({ document: {}, layoutText: "", settingsFormat });
+
+    expect(mapEarlierFormsToDocument).toHaveBeenCalledExactlyOnceWith({
+      document: { read: "listed" },
+    });
+    expect(upgraded).toEqual({
+      outcome: "ok",
+      value: { kind: "rewritten", settings: ["layers", "testFiles"], text: "both rewritten" },
     });
   });
 
   it("refuses an object form it cannot read as malformed", () => {
     const settingsFormat = {
       fileOf: vi.fn<SettingsFileFormat["fileOf"]>(),
+      mapEarlierFormsToDocument: vi.fn<SettingsFileFormat["mapEarlierFormsToDocument"]>(),
       mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
       readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
         kind: "malformed",
@@ -125,7 +227,7 @@ describe("runLayersListUpgrade", () => {
       mapLayersToDocument: vi.fn<SettingsFileFormat["mapLayersToDocument"]>(),
     };
 
-    const upgraded = runLayersListUpgrade({ document: {}, layoutText: "{}\n", settingsFormat });
+    const upgraded = runSettingsFormUpgrade({ document: {}, layoutText: "{}\n", settingsFormat });
 
     expect(upgraded).toEqual({
       outcome: "failed",

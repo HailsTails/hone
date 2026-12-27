@@ -60,6 +60,7 @@ const PORTS = {
     mapDocumentToText: vi.fn(),
     readLayersObjectForm: vi.fn(),
     mapLayersToDocument: vi.fn(),
+    mapEarlierFormsToDocument: vi.fn(),
   },
   settingsSourcesOf: vi.fn(),
   recordsFormat: RECORDS_FORMAT,
@@ -268,6 +269,63 @@ describe("the upgrade command on a version 2 repository", () => {
           {
             path: "/repo/hone.config.json",
             text: '{\n\t"version": 2,\n\t"ruleSets": {},\n\t"checks": {},\n\t"layers": [\n\t\t{\n\t\t\t"name": "domain",\n\t\t\t"role": "domain",\n\t\t\t"folders": [\n\t\t\t\t"src/domain"\n\t\t\t]\n\t\t},\n\t\t{\n\t\t\t"name": "adapters",\n\t\t\t"role": "adapters",\n\t\t\t"folders": [\n\t\t\t\t"src/adapters"\n\t\t\t]\n\t\t}\n\t]\n}\n',
+          },
+        ],
+      ],
+    });
+  });
+
+  it("rewrites test files in the object form as the entry for the repository root", async () => {
+    const write = vi
+      .fn<FileTextPort["write"]>()
+      .mockReturnValue({ outcome: "ok", value: undefined });
+    const command = {
+      ...createCommandRequest({
+        arguments: ["--repo", "/repo"],
+        git: createGitListing(GIT_FAILED),
+      }),
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({
+            outcome: "ok",
+            value:
+              '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": {\n    "suffixes": ["spec"],\n    "folders": ["suites"]\n  },\n  "reportOutput": "counts"\n}\n',
+          })
+          .mockReturnValue({
+            outcome: "ok",
+            value:
+              '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": [\n    {\n      "folders": [\n        "."\n      ],\n      "suffixes": [\n        "spec"\n      ],\n      "testFolders": [\n        "suites"\n      ]\n    }\n  ],\n  "reportOutput": "counts"\n}\n',
+          }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write,
+      },
+    };
+    const upgrade = createCommandHandler({
+      tool: VERSION_TWO_UPGRADE,
+      ports: { ...command, directory: PORTS.directory, settingsFormat: SETTINGS_FILE_FORMAT },
+    });
+
+    await upgrade(command);
+
+    const writes = vi.mocked(command.process.writeOut).mock.calls;
+    const exits = vi.mocked(command.process.exitWith).mock.calls;
+    const written = write.mock.calls;
+
+    expect({ writes, exits, written }).toEqual({
+      writes: [
+        [
+          {
+            text: expect.stringMatching(/^rewrote testFiles in hone\.config\.json\b[^\n]*\n$/u),
+          },
+        ],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [
+        [
+          {
+            path: "/repo/hone.config.json",
+            text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "testFiles": [\n    {\n      "folders": [\n        "."\n      ],\n      "suffixes": [\n        "spec"\n      ],\n      "testFolders": [\n        "suites"\n      ]\n    }\n  ],\n  "reportOutput": "counts"\n}\n',
           },
         ],
       ],

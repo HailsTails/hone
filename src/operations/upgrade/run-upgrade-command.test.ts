@@ -150,6 +150,7 @@ const PORTS: UpgradePorts = {
     mapSettingsToDocument: vi.fn(),
     mapDocumentToText: vi.fn(),
     readLayersObjectForm: vi.fn(),
+    mapEarlierFormsToDocument: vi.fn(),
     mapLayersToDocument: vi.fn(),
   },
   recordsFormat: {

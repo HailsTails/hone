@@ -14,6 +14,7 @@ import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/se
 import { TARGET_OPTION, TYPED_CHECKS_OPTION } from "../command-line/arguments/command-line.ts";
 import { mapCheckToLine } from "./findings/finding-lines.ts";
 import { mapGitFaultToReasonText } from "./git-fault-text.ts";
+import { mapUpgradeWordingToCommand } from "./load-failures/upgrade-wording.ts";
 import { counted, quoted } from "./printed-text.ts";
 import { mapNotIncludedCauseToText } from "./projection-cause-text.ts";
 import { type ProjectCommand, projectionMissingLine } from "./projection-lines.ts";
@@ -161,6 +162,8 @@ export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }):
   switch (note.kind) {
     case "declared-not-read":
       return `${NOTE_KEY_TEXTS[note.key]} is declared; no check this run selects reads it`;
+    case "earlier-form":
+      return `${note.key} is in its earlier form; ${mapUpgradeWordingToCommand({ upgradeCommand: undefined })} rewrites it with no change in meaning`;
     case "casing-not-read":
       return `casing chooses ${note.reach}; no check this run selects reads that part`;
     case "invalid-confined-package":

@@ -25,6 +25,19 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     });
   });
 
+  it("notes a setting in its earlier form", () => {
+    const notes = mapConventionReadersToSettingsOutcome({
+      reading: {
+        conventions: DEFAULT_CONVENTIONS,
+        declared: ["testFiles"],
+        earlierForms: ["testFiles"],
+      },
+      readers: [],
+    });
+
+    expect(notes).toEqual({ outcome: "ok", value: [{ kind: "earlier-form", key: "testFiles" }] });
+  });
+
   it("notes no convention a selected check reads", () => {
     const readers = [
       { address: "inner-layer-imports-outer#layer-order", conventions: ["layers"] },

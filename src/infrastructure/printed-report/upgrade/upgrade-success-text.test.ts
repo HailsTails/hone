@@ -742,7 +742,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
     assert(repo.outcome === "ok");
 
     const outcome = mapVersionTwoUpgradeToOutcome({
-      layers: "unchanged",
+      rewritten: [],
       moved: [],
       repoRoot: repo.value,
       path: PATH,
@@ -760,7 +760,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
     assert(repo.outcome === "ok");
 
     const outcome = mapVersionTwoUpgradeToOutcome({
-      layers: "rewritten",
+      rewritten: ["layers"],
       moved: [],
       repoRoot: repo.value,
       path: PATH,
@@ -773,6 +773,25 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
     expect(outcome.text).toContain(SETTINGS_FILE_NAME);
   });
 
+  it("names every rewritten setting on the settings file's line", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+
+    const outcome = mapVersionTwoUpgradeToOutcome({
+      rewritten: ["layers", "testFiles"],
+      moved: [],
+      repoRoot: repo.value,
+      path: PATH,
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: expect.stringMatching(
+        /^[^\n]*\blayers\b[^\n]*\btestFiles\b[^\n]*\bhone\.config\.json\b[^\n]*\n$/u,
+      ),
+    });
+  });
+
   it("lists each moved file relative to the repository", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
@@ -782,7 +801,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
     assert(facts.outcome === "ok");
 
     const outcome = mapVersionTwoUpgradeToOutcome({
-      layers: "unchanged",
+      rewritten: [],
       moved: [page.value, facts.value],
       repoRoot: repo.value,
       path: PATH,
@@ -805,7 +824,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
     assert(facts.outcome === "ok");
 
     const outcome = mapVersionTwoUpgradeToOutcome({
-      layers: "rewritten",
+      rewritten: ["layers"],
       moved: [page.value, facts.value],
       repoRoot: repo.value,
       path: PATH,
@@ -826,10 +845,10 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
     assert(page.outcome === "ok");
     const unmoved = { moved: [], repoRoot: repo.value, path: PATH };
 
-    const nothing = mapVersionTwoUpgradeToOutcome({ ...unmoved, layers: "unchanged" });
-    const layers = mapVersionTwoUpgradeToOutcome({ ...unmoved, layers: "rewritten" });
+    const nothing = mapVersionTwoUpgradeToOutcome({ ...unmoved, rewritten: [] });
+    const layers = mapVersionTwoUpgradeToOutcome({ ...unmoved, rewritten: ["layers"] });
     const moved = mapVersionTwoUpgradeToOutcome({
-      layers: "unchanged",
+      rewritten: [],
       moved: [page.value],
       repoRoot: repo.value,
       path: PATH,

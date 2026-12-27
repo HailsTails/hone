@@ -417,6 +417,7 @@ describe("mapDocumentToSettingsFile", () => {
             },
           },
           declared: ["testFiles"],
+          earlierForms: ["testFiles"],
         },
       },
     });

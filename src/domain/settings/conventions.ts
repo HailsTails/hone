@@ -74,9 +74,14 @@ type ConventionsRefusedWhenEmpty = readonly [
 
 export const CONVENTIONS_REFUSED_WHEN_EMPTY: ConventionsRefusedWhenEmpty = ["layers", "fixtures"];
 
+export type EarlierFormKey = Extract<ConventionKey, "testFiles">;
+
+export type RewrittenSetting = Extract<ConventionKey, "layers"> | EarlierFormKey;
+
 export type ConventionsReading = {
   readonly conventions: Conventions;
   readonly declared: readonly ConventionKey[];
+  readonly earlierForms?: readonly EarlierFormKey[];
 };
 
 export const USUAL_FIXTURE_FOLDERS: readonly string[] = [

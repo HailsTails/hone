@@ -84,6 +84,7 @@ describe("mapDocumentToConventions", () => {
           casing: [],
         },
         declared: ["generated", "layers", "testFiles", "fixtures"],
+        earlierForms: ["testFiles"],
       },
     });
   });
@@ -124,6 +125,7 @@ describe("mapDocumentToConventions", () => {
           testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
         },
         declared: ["testFiles"],
+        earlierForms: ["testFiles"],
       },
     });
   });
@@ -141,6 +143,7 @@ describe("mapDocumentToConventions", () => {
           testFiles: { suffixes: ["test", "integration"], folders: [], integrationSuffixes: [] },
         },
         declared: ["testFiles"],
+        earlierForms: ["testFiles"],
       },
     });
   });
@@ -160,6 +163,7 @@ describe("mapDocumentToConventions", () => {
           testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },
         },
         declared: ["testFiles"],
+        earlierForms: ["testFiles"],
       },
     });
   });

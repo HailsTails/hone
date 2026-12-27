@@ -345,7 +345,7 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
   },
   print: ({ ports, produced }) =>
     mapVersionTwoUpgradeToOutcome({
-      layers: produced.layers.kind,
+      rewritten: produced.rewritten,
       moved: produced.moved.map(({ path }) => path),
       repoRoot: produced.repoRoot,
       path: ports.path,

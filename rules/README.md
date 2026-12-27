@@ -284,7 +284,7 @@ A default that quietly narrows a rule, which no codebase chose, still fails.
 | Edition defaults | "Edition defaults would be for backwards compatability since we went npm." An existing adopter keeps the behaviour it installed. |
 | `confinedOutsideDependencies` empty by default | "packages is empty because we can't define the universe and if we just said imports at all we would catch internal packages." Seeing every outside dependency needs a way to tell it from an internal package; until then the list is the adopter's to fill. |
 | `__tests__` skipped by default | "probably because of noise level and the fact I don't adopt that folder practice deliberately at all." |
-| Which files are test files | "Spec is also just not a naming practice I use." Then: "It honestly should be config for user to declare file naming structure so we can match their conventions." `testFiles` in `hone.config.json` declares it. |
+| Which files are test files | "Spec is also just not a naming practice I use." Then: "It honestly should be config for user to declare file naming structure so we can match their conventions." `testFiles` in `hone.config.json` declares it, for each folder that names its tests its own way. |
 | Casing | "Casing should be config from adopter to declare for consistency but requires the folder nuance settings." `casing` in `hone.config.json` declares it, folder by folder. |
 | Generated folders skipped (`node_modules`, `dist` and the like) | not code of ours |
 | Reading `.test.js` and `.test.mjs` in the subprocess-environment check | it widens one check, not narrows a rule |

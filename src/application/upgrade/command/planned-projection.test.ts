@@ -96,6 +96,7 @@ const UNUSED_SETTINGS_FORMAT = {
   mapSettingsToDocument: vi.fn(),
   mapDocumentToText: vi.fn(),
   readLayersObjectForm: vi.fn(),
+  mapEarlierFormsToDocument: vi.fn(),
   mapLayersToDocument: vi.fn(),
 };
 

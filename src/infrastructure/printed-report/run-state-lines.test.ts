@@ -404,6 +404,12 @@ describe("mapSettingsNoteToText", () => {
     expect(written).toEqual(expect.stringMatching(new RegExp(`^casing\\b.*\\b${reach}\\b`, "u")));
   });
 
+  it("names the setting in its earlier form and the upgrade", () => {
+    const written = mapSettingsNoteToText({ note: { kind: "earlier-form", key: "testFiles" } });
+
+    expect(written).toMatch(/^testFiles\b.*\bhone upgrade\b/u);
+  });
+
   it("names the confined entry that cannot name a package", () => {
     const note = { kind: "invalid-confined-package", name: "lodash/" } as const;
 

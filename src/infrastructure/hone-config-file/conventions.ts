@@ -8,6 +8,7 @@ import {
   type ConventionKey,
   type ConventionsReading,
   type DeclaredLayer,
+  type EarlierFormKey,
   DEFAULT_CONVENTIONS,
   type GeneratedFiles,
   type Layer,
@@ -15,6 +16,7 @@ import {
 import type { ConventionsFault } from "../../domain/settings/settings-fault.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import { casingWireSchema, mapCasingToFaults } from "./casing.ts";
+import { findEarlierForms } from "./earlier-forms.ts";
 import { folderNameSchema } from "./folder-name.ts";
 import { readLayersObjectForm } from "./layers-object-form.ts";
 import { layersWireSchema, mapLayersToFaults, mapLayersToWire } from "./layers.ts";
@@ -72,6 +74,7 @@ type ConventionsDocument = {
 
 const mapConventionsDocumentToReading = (request: {
   readonly document: ConventionsDocument;
+  readonly earlierForms: readonly EarlierFormKey[];
 }): ConventionsReading => {
   const generated = request.document.generated;
   const layers = request.document.layers;
@@ -99,6 +102,7 @@ const mapConventionsDocumentToReading = (request: {
       casing: casing ?? DEFAULT_CONVENTIONS.casing,
     },
     declared,
+    ...(request.earlierForms.length === 0 ? {} : { earlierForms: request.earlierForms }),
   };
 };
 
@@ -164,6 +168,12 @@ export const mapDocumentToConventions = (
     };
   }
   return roleFaults.length === 0
-    ? { outcome: "ok", value: mapConventionsDocumentToReading({ document: read.value }) }
+    ? {
+        outcome: "ok",
+        value: mapConventionsDocumentToReading({
+          document: read.value,
+          earlierForms: findEarlierForms(request),
+        }),
+      }
     : { outcome: "failed", error: { kind: "malformed", faults: roleFaults } };
 };
