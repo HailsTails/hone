@@ -43,6 +43,34 @@ describe("createInlineConfigPlugin", () => {
     ]);
   });
 
+  it("reports each comment of the file, each naming its own selected rule", () => {
+    const first = { type: "Line", value: " eslint-disable-line no-class" };
+    const second = { type: "Block", value: " eslint-disable no-loop " };
+    const report = vi.fn();
+    const listeners = createInlineConfigPlugin({ ruleIds: ["no-class", "no-loop"] }).rules[
+      "inline-config"
+    ].create({ sourceCode: { getInlineConfigNodes: () => [first, second] }, report });
+
+    listeners.Program({ type: "Program" });
+
+    expect(report.mock.calls).toEqual([
+      [
+        {
+          node: first,
+          messageId: "inline-disable",
+          data: { text: "// eslint-disable-line no-class" },
+        },
+      ],
+      [
+        {
+          node: second,
+          messageId: "inline-disable",
+          data: { text: "/* eslint-disable no-loop */" },
+        },
+      ],
+    ]);
+  });
+
   it("gives a block comment's text between its delimiters", () => {
     const comment = { type: "Block", value: " eslint-disable " };
     const report = vi.fn();
