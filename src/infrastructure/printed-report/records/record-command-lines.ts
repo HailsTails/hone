@@ -23,6 +23,7 @@ import {
   recordsFileText,
   recordSubjectText,
   mapRefusalToText,
+  mapRefusedToLines,
 } from "./record-lines.ts";
 import { scriptOptionAdviceOf } from "./script-option-advice.ts";
 
@@ -147,7 +148,7 @@ const authorisingLines = (request: {
   }
 };
 
-const evidenceRepointingLines = (request: {
+const mapRepointingToLines = (request: {
   readonly address: string;
   readonly file: RepoPath;
   readonly repointing: EvidenceRepointing;
@@ -162,6 +163,14 @@ const evidenceRepointingLines = (request: {
       ];
     case "not-held":
       return [`${address} not-held ${file}`];
+    case "held-refused":
+      return repointing.refused
+        .flatMap((refused) => mapRefusedToLines({ refused }))
+        .map((line) => `${address} refused ${file}: a record that may hold it is refused: ${line}`);
+    case "held-carried":
+      return [
+        `${address} refused ${file}: ${recordPlaceText({ place: repointing.place })} is carried from version 1 and states no evidence to replace`,
+      ];
     case "not-repointable":
       return repointing.differing.map(
         (path) => `${address} refused ${file}: ${path.join(".")} differs`,
@@ -183,7 +192,7 @@ export const mapAuthoriseOutcomeToLines = (request: {
     case "add":
       return authorisingLines({ address, file, authorising: outcome.authorising });
     case "repoint":
-      return evidenceRepointingLines({ address, file, repointing: outcome.repointing });
+      return mapRepointingToLines({ address, file, repointing: outcome.repointing });
   }
 };
 

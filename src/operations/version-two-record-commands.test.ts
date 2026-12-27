@@ -104,11 +104,11 @@ const createCatalogueFailingInput = (request: {
   recordsReader: { recordsReadingOf: vi.fn() },
   recordsEditor: {
     documentsWithAdded: vi.fn(),
-    documentsWithRepointed: vi.fn(),
+    mapRepointingsToDocuments: vi.fn(),
     placeOfAddition: vi.fn(),
     mapRecountsToDocuments: vi.fn(),
     documentsWithRemoved: vi.fn(),
-    replaceRecord: vi.fn(),
+    replaceEvidence: vi.fn(),
   },
 });
 
@@ -518,8 +518,8 @@ const createRenameAnsweringInput = (request: {
       .mockReturnValue({ apply: vi.fn().mockReturnValue({ outcome: "ok", value: undefined }) }),
     recordsEditor: {
       ...input.recordsEditor,
-      documentsWithRepointed: vi
-        .fn<RecordsEditor["documentsWithRepointed"]>()
+      mapRepointingsToDocuments: vi
+        .fn<RecordsEditor["mapRepointingsToDocuments"]>()
         .mockReturnValue({ outcome: "ok", value: heldDocuments }),
       documentsWithAdded: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
       mapRecountsToDocuments: vi
@@ -548,7 +548,7 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
       projectCommand: PROJECT_COMMAND,
     });
 
-    const repointed = vi.mocked(input.recordsEditor.documentsWithRepointed).mock.calls;
+    const repointed = vi.mocked(input.recordsEditor.mapRepointingsToDocuments).mock.calls;
     const read = vi.mocked(input.recordsReader.recordsReadingOf).mock.calls;
 
     expect({ recorded, repointed, read }).toEqual({

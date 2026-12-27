@@ -4,9 +4,9 @@ import type {
   RecordsDocumentRefusal,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type {
+  EvidenceReplacement,
   RecordAddition,
   RecordRecount,
-  RecordReplacement,
   RecordRepointing,
   RecordsEdit,
 } from "../../../domain/records/hone-records/records-edit.ts";
@@ -26,7 +26,7 @@ export type RecordsEditor = {
     readonly documents: readonly RecordsDocument[];
     readonly addition: RecordAddition;
   }) => RecordPlace;
-  readonly documentsWithRepointed: (request: {
+  readonly mapRepointingsToDocuments: (request: {
     readonly documents: readonly RecordsDocument[];
     readonly repointings: readonly RecordRepointing[];
   }) => Result<readonly RecordsDocument[], RecordsEditFailure>;
@@ -38,8 +38,8 @@ export type RecordsEditor = {
     readonly documents: readonly RecordsDocument[];
     readonly places: readonly RecordPlace[];
   }) => Result<RecordsEdit, RecordsEditFailure>;
-  readonly replaceRecord: (request: {
+  readonly replaceEvidence: (request: {
     readonly documents: readonly RecordsDocument[];
-    readonly replacement: RecordReplacement;
+    readonly replacement: EvidenceReplacement;
   }) => Result<readonly RecordsDocument[], RecordsEditFailure>;
 };

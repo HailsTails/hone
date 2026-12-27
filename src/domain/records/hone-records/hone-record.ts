@@ -65,14 +65,17 @@ export type AuthorisedLocationLack = AuthorisedLocationLacks[number];
 
 export const AUTHORISED_LOCATION_LACKS: AuthorisedLocationLacks = ["case", "owes", "whyChain"];
 
-export type CatalogueNote =
-  | { readonly kind: "unknown-check"; readonly symptom: SymptomAddress; readonly check: string }
+export type OwingNote =
   | { readonly kind: "unknown-case"; readonly case: string; readonly owes: string }
   | { readonly kind: "owes-not-owed"; readonly case: OwnedName; readonly owes: string };
 
+export type CatalogueNote =
+  | { readonly kind: "unknown-check"; readonly symptom: SymptomAddress; readonly check: string }
+  | OwingNote;
+
 export type Owing =
   | { readonly matches: "the-catalogue"; readonly case: OwnedName; readonly owes: PointAddress }
-  | { readonly matches: "not-the-catalogue"; readonly note: CatalogueNote };
+  | { readonly matches: "not-the-catalogue"; readonly note: OwingNote };
 
 export type StatedOutsideParty = Exclude<OutsideParty, { readonly kind: "scheme" }>;
 
@@ -90,12 +93,14 @@ export type AuthorisedBinding<Party extends OutsideParty = OutsideParty> = Parti
   Pick<BoundValues<Party>, Specific>
 >;
 
+export type StatedHolding = Stated & {
+  readonly binding: AuthorisedBinding<StatedOutsideParty>;
+  readonly owing: Owing;
+  readonly whyChain: WhyChain;
+};
+
 export type AuthorisedHolding =
-  | (Stated & {
-      readonly binding: AuthorisedBinding<StatedOutsideParty>;
-      readonly owing: Owing;
-      readonly whyChain: WhyChain;
-    })
+  | StatedHolding
   | (Carried<AuthorisedLocationLack> & { readonly binding: AuthorisedBinding });
 
 export type AuthorisedLocation = {

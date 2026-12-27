@@ -737,6 +737,70 @@ describe("the lines hone authorise prints", () => {
     ]);
   });
 
+  it("prints each refusal of a record that may hold the location, at its place", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const outcome: AuthoriseOutcome = {
+      intent: "repoint",
+      repointing: {
+        judged: "held-refused",
+        refused: [
+          {
+            place: { file: recordsFile, index: 4 },
+            refusals: [
+              { kind: "no-check-named", symptom: "claimed-type" },
+              { kind: "scheme-party-stated", outsideParty: "node:" },
+            ],
+          },
+        ],
+      },
+    };
+
+    const lines = mapAuthoriseOutcomeToLines({
+      address: "claimed-type#cast-expressions",
+      file: orderFile,
+      outcome,
+    });
+
+    expect(lines).toEqual([
+      expect.stringMatching(
+        /^claimed-type#cast-expressions refused src\/orders\/charge-order\.ts: .*date-used-directly\.json records\[4\] no-check-named claimed-type$/u,
+      ),
+      expect.stringMatching(
+        /^claimed-type#cast-expressions refused src\/orders\/charge-order\.ts: .*date-used-directly\.json records\[4\] scheme-party-stated node:/u,
+      ),
+    ]);
+  });
+
+  it("prints the place of a held location carried from version 1, naming no field", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const outcome: AuthoriseOutcome = {
+      intent: "repoint",
+      repointing: { judged: "held-carried", place: { file: recordsFile, index: 4 } },
+    };
+
+    const lines = mapAuthoriseOutcomeToLines({
+      address: "claimed-type#cast-expressions",
+      file: orderFile,
+      outcome,
+    });
+
+    expect(lines).toEqual([
+      expect.stringMatching(
+        /^claimed-type#cast-expressions refused src\/orders\/charge-order\.ts: hone-records\/debt\/date-used-directly\.json records\[4\] /u,
+      ),
+    ]);
+  });
+
   it.each<[EvidenceRepointing, readonly string[]]>([
     [{ judged: "not-held" }, ["claimed-type#cast-expressions not-held src/orders/charge-order.ts"]],
     [

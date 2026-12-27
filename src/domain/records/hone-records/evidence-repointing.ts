@@ -1,6 +1,6 @@
 import type { FieldPath } from "../../report/field-refused.ts";
 import type { Why, WhyChain } from "../why-chain.ts";
-import type { AuthorisedHolding, AuthorisedLocation, Owing } from "./hone-record.ts";
+import type { Owing, StatedHolding } from "./hone-record.ts";
 
 export type ChangedField = {
   readonly path: FieldPath;
@@ -13,21 +13,11 @@ type FieldTable<Value> = {
   readonly [Field in keyof Value]-?: (request: Compared<Value>) => readonly ChangedField[];
 };
 
-type StatedHolding = Extract<AuthorisedHolding, { readonly held: "stated" }>;
-
-type StatedOwing =
-  | { readonly stated: "case-and-owes"; readonly case: string; readonly owes: string }
-  | { readonly stated: "unknown" };
+type StatedOwing = { readonly case: string; readonly owes: string };
 
 const MATCHED_BY_IDENTITY = (): readonly ChangedField[] => [];
 
 const STATED_ON_BOTH = (): readonly ChangedField[] => [];
-
-const UNSTATED: readonly ChangedField[] = [
-  { path: ["case"], role: "kept" },
-  { path: ["owes"], role: "kept" },
-  { path: ["whyChain"], role: "kept" },
-];
 
 const mapTextsToChangedFields = (request: {
   readonly path: FieldPath;
@@ -113,31 +103,19 @@ const WHY_CHAIN_TABLE: FieldTable<WhyChain> = {
 const mapOwingToStated = (request: { readonly owing: Owing }): StatedOwing => {
   const { owing } = request;
   if (owing.matches === "the-catalogue") {
-    return {
-      stated: "case-and-owes",
-      case: owing.case.name,
-      owes: owing.owes.name,
-    };
+    return { case: owing.case.name, owes: owing.owes.name };
   }
   switch (owing.note.kind) {
     case "unknown-case":
-      return { stated: "case-and-owes", case: owing.note.case, owes: owing.note.owes };
+      return { case: owing.note.case, owes: owing.note.owes };
     case "owes-not-owed":
-      return { stated: "case-and-owes", case: owing.note.case.name, owes: owing.note.owes };
-    case "unknown-check":
-      return { stated: "unknown" };
+      return { case: owing.note.case.name, owes: owing.note.owes };
   }
 };
 
 const mapOwingsToChangedFields = (request: Compared<Owing>): readonly ChangedField[] => {
   const held = mapOwingToStated({ owing: request.held });
   const given = mapOwingToStated({ owing: request.given });
-  if (held.stated === "unknown" || given.stated === "unknown") {
-    return [
-      { path: ["case"], role: "kept" },
-      { path: ["owes"], role: "kept" },
-    ];
-  }
   return [
     ...mapTextsToChangedFields({
       role: "kept",
@@ -165,25 +143,7 @@ const STATED_HOLDING_TABLE: FieldTable<StatedHolding> = {
     }),
 };
 
-const mapHoldingsToChangedFields = (
-  request: Compared<AuthorisedHolding>,
-): readonly ChangedField[] => {
-  const { held, given } = request;
-  if (held.held === "carried" || given.held === "carried") {
-    return UNSTATED;
-  }
-  return mapTableToChangedFields({ table: STATED_HOLDING_TABLE, compared: { held, given } });
-};
-
-const LOCATION_TABLE: FieldTable<AuthorisedLocation> = {
-  kind: MATCHED_BY_IDENTITY,
-  symptom: MATCHED_BY_IDENTITY,
-  reach: MATCHED_BY_IDENTITY,
-  file: MATCHED_BY_IDENTITY,
-  holding: ({ held, given }) =>
-    mapHoldingsToChangedFields({ held: held.holding, given: given.holding }),
-};
-
-export const mapLocationsToChangedFields = (
-  request: Compared<AuthorisedLocation>,
-): readonly ChangedField[] => mapTableToChangedFields({ table: LOCATION_TABLE, compared: request });
+export const mapHoldingsToChangedFields = (
+  request: Compared<StatedHolding>,
+): readonly ChangedField[] =>
+  mapTableToChangedFields({ table: STATED_HOLDING_TABLE, compared: request });

@@ -2,13 +2,14 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   documentsWithAdded,
   documentsWithRemoved,
   mapRecountsToDocuments,
-  documentsWithRepointed,
+  mapRepointingsToDocuments,
   placeOfAddition,
-  replaceRecord,
+  replaceEvidence,
 } from "./records-edit.ts";
 
 const DEBT_FILE = "hone-records/debt/claimed-type.json";
@@ -56,26 +57,25 @@ describe("adding records to the documents hone-records holds", () => {
   });
 
   it("returns only the documents it changed, in the order it first adds to them", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const otherFile = createRepoPath(OTHER_FILE);
-    assert(otherFile.outcome === "ok");
-    const held = { ...HELD, file: debtFile.value };
+    const files = everyOk({ entries: [DEBT_FILE, OTHER_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [debtFile, otherFile] = files.value;
+    const held = { ...HELD, file: debtFile };
 
     const added = documentsWithAdded({
       documents: [held],
       additions: [
-        { file: otherFile.value, entry: FIRST },
-        { file: debtFile.value, entry: THIRD },
-        { file: otherFile.value, entry: SECOND },
+        { file: otherFile, entry: FIRST },
+        { file: debtFile, entry: THIRD },
+        { file: otherFile, entry: SECOND },
       ],
     });
 
     expect(added).toEqual({
       outcome: "ok",
       value: [
-        { file: otherFile.value, document: { version: 2, records: [FIRST, SECOND] } },
-        { file: debtFile.value, document: { version: 2, records: [FIRST, SECOND, THIRD] } },
+        { file: otherFile, document: { version: 2, records: [FIRST, SECOND] } },
+        { file: debtFile, document: { version: 2, records: [FIRST, SECOND, THIRD] } },
       ],
     });
   });
@@ -202,48 +202,125 @@ describe("removing records from the documents hone-records holds", () => {
   });
 });
 
-describe("replacing one record in the documents hone-records holds", () => {
-  it("puts the replacement at its place, keeping every other record and its order", () => {
+describe("replacing the evidence of a held location", () => {
+  it("writes the evidence given, leaving every other text and record as the file has it", () => {
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
-    const documents = [
-      { file: debtFile.value, document: { version: 2, records: [FIRST, SECOND] } },
+    const located = {
+      owes: "hone:declared-not-asserted",
+      file: "src/b.ts",
+      whyChain: {
+        owner: "capture 01a0b421",
+        rootEvidence: "src/root.ts:9",
+        whys: [
+          { evidence: "src/one.ts:1", why: " Why one?", because: "Because one." },
+          { why: "Why two?", because: "Because two.", evidence: "src/two.ts:2" },
+        ],
+        rootCause: "The root.",
+      },
+      answers: "claimed-type",
+    };
+    const givenWhys = [
+      { why: "Why one?", because: "Because one.", evidence: "src/one.ts:11" },
+      { why: "Why two?", because: "Because two.", evidence: "src/two.ts:22" },
     ];
 
-    const replaced = replaceRecord({
-      documents,
-      replacement: { place: { file: debtFile.value, index: 0 }, entry: THIRD },
+    const replaced = replaceEvidence({
+      documents: [
+        { file: debtFile.value, document: { version: 2, records: [FIRST, located, THIRD] } },
+      ],
+      replacement: {
+        place: { file: debtFile.value, index: 1 },
+        evidence: { whys: givenWhys, rootEvidence: "src/root.ts:99" },
+      },
     });
 
     expect(replaced).toEqual({
       outcome: "ok",
-      value: [{ file: debtFile.value, document: { version: 2, records: [THIRD, SECOND] } }],
+      value: [
+        {
+          file: DEBT_FILE,
+          document: {
+            version: 2,
+            records: [
+              FIRST,
+              {
+                owes: "hone:declared-not-asserted",
+                file: "src/b.ts",
+                whyChain: {
+                  owner: "capture 01a0b421",
+                  rootEvidence: "src/root.ts:99",
+                  whys: [
+                    { evidence: "src/one.ts:11", why: " Why one?", because: "Because one." },
+                    { why: "Why two?", because: "Because two.", evidence: "src/two.ts:22" },
+                  ],
+                  rootCause: "The root.",
+                },
+                answers: "claimed-type",
+              },
+              THIRD,
+            ],
+          },
+        },
+      ],
+    });
+  });
+
+  it("refuses the file, naming the field, when the record at the place states no why chain", () => {
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+
+    const replaced = replaceEvidence({
+      documents: [{ ...HELD, file: debtFile.value }],
+      replacement: {
+        place: { file: debtFile.value, index: 1 },
+        evidence: { whys: [], rootEvidence: "src/root.ts:99" },
+      },
+    });
+
+    expect(replaced).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "records-documents",
+        refusals: [
+          {
+            kind: "document-refused",
+            file: DEBT_FILE,
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["records", 1, "whyChain"],
+                refusal: { kind: "missing" },
+              },
+            ],
+          },
+        ],
+      },
     });
   });
 });
 
 describe("repointing records at the path their file moved to", () => {
   it("changes only the file of each record repointed, keeping every other field and record as it was", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const moved = createRepoPath(MOVED_FILE);
-    assert(moved.outcome === "ok");
+    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [debtFile, moved] = files.value;
     const noted = { answers: "claimed-type", file: "src/c.ts", note: "kept" };
-    const documents = [{ file: debtFile.value, document: { version: 2, records: [FIRST, noted] } }];
+    const documents = [{ file: debtFile, document: { version: 2, records: [FIRST, noted] } }];
 
-    const repointed = documentsWithRepointed({
+    const repointed = mapRepointingsToDocuments({
       documents,
-      repointings: [{ place: { file: debtFile.value, index: 1 }, file: moved.value }],
+      repointings: [{ place: { file: debtFile, index: 1 }, file: moved }],
     });
 
     expect(repointed).toEqual({
       outcome: "ok",
       value: [
         {
-          file: debtFile.value,
+          file: debtFile,
           document: {
             version: 2,
-            records: [FIRST, { answers: "claimed-type", file: moved.value, note: "kept" }],
+            records: [FIRST, { answers: "claimed-type", file: moved, note: "kept" }],
           },
         },
       ],
@@ -251,16 +328,15 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("drops a held key an earlier Hone wrote on a record it repoints", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const moved = createRepoPath(MOVED_FILE);
-    assert(moved.outcome === "ok");
+    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [debtFile, moved] = files.value;
     const counted = { answers: "claimed-type", file: "src/c.ts", findings: 2, held: 1 };
-    const documents = [{ file: debtFile.value, document: { version: 2, records: [counted] } }];
+    const documents = [{ file: debtFile, document: { version: 2, records: [counted] } }];
 
-    const repointed = documentsWithRepointed({
+    const repointed = mapRepointingsToDocuments({
       documents,
-      repointings: [{ place: { file: debtFile.value, index: 0 }, file: moved.value }],
+      repointings: [{ place: { file: debtFile, index: 0 }, file: moved }],
     });
 
     expect(repointed).toEqual({
@@ -278,19 +354,19 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("returns one document for each records file it repointed in", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const otherFile = createRepoPath(OTHER_FILE);
-    assert(otherFile.outcome === "ok");
-    const moved = createRepoPath(MOVED_FILE);
-    assert(moved.outcome === "ok");
-    const held = { ...HELD, file: debtFile.value };
+    const files = everyOk({
+      entries: [DEBT_FILE, OTHER_FILE, MOVED_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [debtFile, otherFile, moved] = files.value;
+    const held = { ...HELD, file: debtFile };
 
-    const repointed = documentsWithRepointed({
-      documents: [held, { file: otherFile.value, document: { version: 2, records: [THIRD] } }],
+    const repointed = mapRepointingsToDocuments({
+      documents: [held, { file: otherFile, document: { version: 2, records: [THIRD] } }],
       repointings: [
-        { place: { file: otherFile.value, index: 0 }, file: moved.value },
-        { place: { file: debtFile.value, index: 0 }, file: moved.value },
+        { place: { file: otherFile, index: 0 }, file: moved },
+        { place: { file: debtFile, index: 0 }, file: moved },
       ],
     });
 
@@ -298,14 +374,14 @@ describe("repointing records at the path their file moved to", () => {
       outcome: "ok",
       value: [
         {
-          file: otherFile.value,
-          document: { version: 2, records: [{ answers: "claimed-type", file: moved.value }] },
+          file: otherFile,
+          document: { version: 2, records: [{ answers: "claimed-type", file: moved }] },
         },
         {
-          file: debtFile.value,
+          file: debtFile,
           document: {
             version: 2,
-            records: [{ answers: "claimed-type", file: moved.value }, SECOND],
+            records: [{ answers: "claimed-type", file: moved }, SECOND],
           },
         },
       ],
@@ -313,15 +389,14 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("refuses to repoint in a document that is not a records document, so it never rewrites what it cannot read", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const moved = createRepoPath(MOVED_FILE);
-    assert(moved.outcome === "ok");
-    const documents = [{ file: debtFile.value, document: { records: [FIRST] } }];
+    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [debtFile, moved] = files.value;
+    const documents = [{ file: debtFile, document: { records: [FIRST] } }];
 
-    const repointed = documentsWithRepointed({
+    const repointed = mapRepointingsToDocuments({
       documents,
-      repointings: [{ place: { file: debtFile.value, index: 0 }, file: moved.value }],
+      repointings: [{ place: { file: debtFile, index: 0 }, file: moved }],
     });
 
     expect(repointed).toEqual({
@@ -331,7 +406,7 @@ describe("repointing records at the path their file moved to", () => {
         refusals: [
           {
             kind: "document-refused",
-            file: debtFile.value,
+            file: debtFile,
             fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
           },
         ],
@@ -340,17 +415,14 @@ describe("repointing records at the path their file moved to", () => {
   });
 
   it("refuses to repoint an entry it cannot read as fields, naming its place, rather than leave it pointing at the old path", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const moved = createRepoPath(MOVED_FILE);
-    assert(moved.outcome === "ok");
-    const documents = [
-      { file: debtFile.value, document: { version: 2, records: [FIRST, "debt"] } },
-    ];
+    const files = everyOk({ entries: [DEBT_FILE, MOVED_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [debtFile, moved] = files.value;
+    const documents = [{ file: debtFile, document: { version: 2, records: [FIRST, "debt"] } }];
 
-    const repointed = documentsWithRepointed({
+    const repointed = mapRepointingsToDocuments({
       documents,
-      repointings: [{ place: { file: debtFile.value, index: 1 }, file: moved.value }],
+      repointings: [{ place: { file: debtFile, index: 1 }, file: moved }],
     });
 
     expect(repointed).toEqual({
@@ -360,7 +432,7 @@ describe("repointing records at the path their file moved to", () => {
         refusals: [
           {
             kind: "document-refused",
-            file: debtFile.value,
+            file: debtFile,
             fields: [
               {
                 kind: "field-refused",
@@ -431,27 +503,23 @@ describe("recounting debt in the documents hone-records holds", () => {
   );
 
   it("writes only the documents that hold a recounted place", () => {
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const otherFile = createRepoPath(OTHER_FILE);
-    assert(otherFile.outcome === "ok");
+    const files = everyOk({ entries: [DEBT_FILE, OTHER_FILE] as const, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [debtFile, otherFile] = files.value;
     const documents = [
-      { ...HELD, file: debtFile.value },
-      { file: otherFile.value, document: { version: 2, records: [THIRD] } },
+      { ...HELD, file: debtFile },
+      { file: otherFile, document: { version: 2, records: [THIRD] } },
     ];
 
     const recounted = mapRecountsToDocuments({
       documents,
-      recounts: [{ place: { file: debtFile.value, index: 0 }, findings: 0 }],
+      recounts: [{ place: { file: debtFile, index: 0 }, findings: 0 }],
     });
 
     expect(recounted).toEqual({
       outcome: "ok",
       value: [
-        {
-          file: debtFile.value,
-          document: { version: 2, records: [{ ...FIRST, findings: 0 }, SECOND] },
-        },
+        { file: debtFile, document: { version: 2, records: [{ ...FIRST, findings: 0 }, SECOND] } },
       ],
     });
   });

@@ -12,12 +12,13 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import {
   createRecordsDocument,
+  type EvidenceReplacement,
   type RecordAddition,
   type RecordRecount,
-  type RecordReplacement,
   type RecordRepointing,
   type RecordsEdit,
 } from "../../../domain/records/hone-records/records-edit.ts";
+import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
@@ -81,37 +82,71 @@ export const placeOfAddition = (request: {
 
 const entryFieldsSchema = z.record(z.string(), z.json());
 
-type RecordFieldChange = {
+const evidencedEntrySchema = entryFieldsSchema.and(
+  z.object({ whyChain: z.object({ whys: z.array(entryFieldsSchema) }).catchall(z.json()) }),
+);
+
+type RecordChange = {
+  readonly place: RecordPlace;
+  readonly changeEntry: (
+    entry: ReadonlyJsonValue,
+  ) => Result<ReadonlyJsonValue, readonly FieldRefused[]>;
+};
+
+const createFieldsChange = (request: {
   readonly place: RecordPlace;
   readonly fields: { readonly file: RepoPath } | WrittenCount;
-};
+}): RecordChange => ({
+  place: request.place,
+  changeEntry: (entry) => {
+    const read = readDocumentFields({ schema: entryFieldsSchema, document: entry });
+    if (read.outcome === "failed") {
+      return read;
+    }
+    const { held: _held, ...kept } = read.value;
+    return { outcome: "ok", value: { ...kept, ...request.fields } };
+  },
+});
 
-type EntryFields = z.infer<typeof entryFieldsSchema>;
-
-const mapFieldsToChanged = (request: {
-  readonly entry: EntryFields;
-  readonly fields: RecordFieldChange["fields"];
-}): EntryFields => {
-  const { held: _held, ...kept } = request.entry;
-  return { ...kept, ...request.fields };
-};
+const createEvidenceChange = (request: EvidenceReplacement): RecordChange => ({
+  place: request.place,
+  changeEntry: (entry) => {
+    const read = readDocumentFields({ schema: evidencedEntrySchema, document: entry });
+    if (read.outcome === "failed") {
+      return read;
+    }
+    const { whyChain } = read.value;
+    const evidence = request.evidence.whys.map((why) => ({ evidence: why.evidence }));
+    return {
+      outcome: "ok",
+      value: {
+        ...read.value,
+        whyChain: {
+          ...whyChain,
+          whys: whyChain.whys.map((why, position) => ({
+            ...why,
+            ...evidence[position],
+          })),
+          rootEvidence: request.evidence.rootEvidence,
+        },
+      },
+    };
+  },
+});
 
 const mapEntryToChanged = (request: {
   readonly entry: ReadonlyJsonValue;
   readonly file: RepoPath;
   readonly index: number;
-  readonly change: RecordFieldChange | undefined;
+  readonly change: RecordChange | undefined;
 }): Result<ReadonlyJsonValue, RecordsEditFailure> => {
   const { change } = request;
   if (change === undefined) return { outcome: "ok", value: request.entry };
-  const fields = readDocumentFields({ schema: entryFieldsSchema, document: request.entry });
-  if (fields.outcome === "ok") {
-    return {
-      outcome: "ok",
-      value: mapFieldsToChanged({ entry: fields.value, fields: change.fields }),
-    };
+  const changed = change.changeEntry(request.entry);
+  if (changed.outcome === "ok") {
+    return changed;
   }
-  const refused = fields.error.map((field) => ({
+  const refused = changed.error.map((field) => ({
     ...field,
     path: ["records", request.index, ...field.path],
   }));
@@ -126,7 +161,7 @@ const mapEntryToChanged = (request: {
 
 const mapDocumentsToChanged = (request: {
   readonly documents: readonly RecordsDocument[];
-  readonly changes: readonly RecordFieldChange[];
+  readonly changes: readonly RecordChange[];
 }): Edited =>
   [...new Set(request.changes.map(({ place }) => place.file))].reduce<Edited>(
     (sofar, file) => {
@@ -159,13 +194,15 @@ const mapDocumentsToChanged = (request: {
     { outcome: "ok", value: [] },
   );
 
-export const documentsWithRepointed = (request: {
+export const mapRepointingsToDocuments = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly repointings: readonly RecordRepointing[];
 }): Edited =>
   mapDocumentsToChanged({
     documents: request.documents,
-    changes: request.repointings.map(({ place, file }) => ({ place, fields: { file } })),
+    changes: request.repointings.map(({ place, file }) =>
+      createFieldsChange({ place, fields: { file } }),
+    ),
   });
 
 export const mapRecountsToDocuments = (request: {
@@ -174,7 +211,7 @@ export const mapRecountsToDocuments = (request: {
 }): Edited =>
   mapDocumentsToChanged({
     documents: request.documents,
-    changes: request.recounts.map(({ place, ...fields }) => ({ place, fields })),
+    changes: request.recounts.map(({ place, ...fields }) => createFieldsChange({ place, fields })),
   });
 
 const placesIn = (request: {
@@ -231,26 +268,20 @@ export const documentsWithRemoved = (request: {
     { outcome: "ok", value: { write: [], remove: [] } },
   );
 
-export const replaceRecord = (request: {
+export const replaceEvidence = (request: {
   readonly documents: readonly RecordsDocument[];
-  readonly replacement: RecordReplacement;
-}): Edited => {
-  const { file, index } = request.replacement.place;
-  const held = entriesHeldBy({ documents: request.documents, file });
-  if (held.outcome === "failed") {
-    return held;
-  }
-  const records = held.value.map((entry, position) =>
-    position === index ? request.replacement.entry : entry,
-  );
-  return { outcome: "ok", value: [createRecordsDocument({ file, records })] };
-};
+  readonly replacement: EvidenceReplacement;
+}): Edited =>
+  mapDocumentsToChanged({
+    documents: request.documents,
+    changes: [createEvidenceChange(request.replacement)],
+  });
 
 export const recordsEditor: RecordsEditor = {
   documentsWithAdded,
   placeOfAddition,
-  documentsWithRepointed,
+  mapRepointingsToDocuments,
   mapRecountsToDocuments,
   documentsWithRemoved,
-  replaceRecord,
+  replaceEvidence,
 };

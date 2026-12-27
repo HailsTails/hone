@@ -154,10 +154,10 @@ const PORTS: UpgradePorts = {
   recordsEditor: {
     documentsWithAdded: vi.fn(),
     placeOfAddition: vi.fn(),
-    documentsWithRepointed: vi.fn(),
+    mapRepointingsToDocuments: vi.fn(),
     mapRecountsToDocuments: vi.fn(),
     documentsWithRemoved: vi.fn(),
-    replaceRecord: vi.fn(),
+    replaceEvidence: vi.fn(),
   },
 };
 
@@ -2204,7 +2204,7 @@ describe("the debt the record commands record", () => {
         recordsEditor: {
           ...PORTS.recordsEditor,
           documentsWithAdded,
-          documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
+          mapRepointingsToDocuments: () => ({ outcome: "ok", value: [] }),
           mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
         },
       },
