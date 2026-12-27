@@ -351,58 +351,112 @@ describe("adapter-imports", () => {
     });
   });
 
-  it("finds a call of a workspace package whose manifest sits in an adapters layer", () => {
-    assert(PARSED.outcome === "ok");
-    const filePath = repoPathSchema.parse("src/application/place-order.ts");
-    const rootManifest = repoPathSchema.parse("package.json");
-    const adapterManifest = repoPathSchema.parse("src/adapters/package.json");
-    const source =
-      'import { readOrders } from "@acme/orders-file";\n\nexport const orders = readOrders();\n';
-    const prepared = check.createPreparedCheck({
-      bindings: [BINDING],
-      repository: {
-        ...REPOSITORY,
-        files: [filePath, rootManifest, adapterManifest],
-        disk: textsDisk({
-          root: "/repo",
-          texts: {
-            "src/application/place-order.ts": source,
-            "package.json": '{ "workspaces": ["src/*"] }',
-            "src/adapters/package.json": '{ "name": "@acme/orders-file" }',
-          },
-        }),
-      },
-      syntaxApi: PARSED.value.syntaxApi,
-      layers: LAYERS,
-    });
-    assert(prepared.outcome === "ok");
-
-    const observed = observeWalkerFile({
-      file: { file: filePath, readText: () => ({ outcome: "ok", value: source }) },
-      pieces: [
-        { modulePath: "/install/adapter-imports.ts", bindings: [BINDING], check: prepared.value },
+  it.each([
+    { name: "finds", generated: [], hits: 1 },
+    {
+      name: "passes",
+      generated: [
+        { files: ["src/adapters/orders-client.ts"], outsideParty: "an API client generator" },
       ],
-      parse: PARSED.value,
-      escapes: [],
-    });
+      hits: 0,
+    },
+  ])(
+    "$name a call of an unchecked adapter file imported without its extension",
+    ({ generated, hits }) => {
+      assert(PARSED.outcome === "ok");
+      const filePath = repoPathSchema.parse("src/application/place-order.ts");
+      const source =
+        'import { createOrdersClient } from "../adapters/orders-client";\n\nexport const orders = createOrdersClient();\n';
+      const prepared = check.createPreparedCheck({
+        bindings: [BINDING],
+        repository: { ...REPOSITORY, files: [filePath] },
+        syntaxApi: PARSED.value.syntaxApi,
+        layers: LAYERS,
+        uncheckedFiles: [repoPathSchema.parse("src/adapters/orders-client.ts")],
+        generated,
+      });
+      assert(prepared.outcome === "ok");
 
-    expect(observed).toEqual({
-      outcome: "ok",
-      value: {
-        hits: [
-          {
-            file: "src/application/place-order.ts",
-            check: "adapter-built-outside-the-root#adapter-imports",
-            anchor: { line: 3, column: 22 },
-            snippet: "application calls readOrders from adapters: @acme/orders-file",
-          },
+      const observed = observeWalkerFile({
+        file: { file: filePath, readText: () => ({ outcome: "ok", value: source }) },
+        pieces: [
+          { modulePath: "/install/adapter-imports.ts", bindings: [BINDING], check: prepared.value },
         ],
-        nativeExceptions: [],
-        inapplicable: [],
-        applicable: ["adapter-built-outside-the-root#adapter-imports"],
-      },
-    });
-  });
+        parse: PARSED.value,
+        escapes: [],
+      });
+
+      assert(observed.outcome === "ok");
+      expect(observed.value.hits).toHaveLength(hits);
+    },
+  );
+
+  it.each([
+    {
+      name: "a checked",
+      checked: [repoPathSchema.parse("src/adapters/package.json")],
+      unchecked: [],
+    },
+    {
+      name: "an unchecked",
+      checked: [],
+      unchecked: [repoPathSchema.parse("src/adapters/package.json")],
+    },
+  ])(
+    "finds a call of a workspace package whose $name manifest sits in an adapters layer",
+    ({ checked, unchecked }) => {
+      assert(PARSED.outcome === "ok");
+      const filePath = repoPathSchema.parse("src/application/place-order.ts");
+      const rootManifest = repoPathSchema.parse("package.json");
+      const source =
+        'import { readOrders } from "@acme/orders-file";\n\nexport const orders = readOrders();\n';
+      const prepared = check.createPreparedCheck({
+        bindings: [BINDING],
+        repository: {
+          ...REPOSITORY,
+          files: [filePath, rootManifest, ...checked],
+          disk: textsDisk({
+            root: "/repo",
+            texts: {
+              "src/application/place-order.ts": source,
+              "package.json": '{ "workspaces": ["src/*"] }',
+              "src/adapters/package.json": '{ "name": "@acme/orders-file" }',
+            },
+          }),
+        },
+        syntaxApi: PARSED.value.syntaxApi,
+        layers: LAYERS,
+        uncheckedFiles: unchecked,
+      });
+      assert(prepared.outcome === "ok");
+
+      const observed = observeWalkerFile({
+        file: { file: filePath, readText: () => ({ outcome: "ok", value: source }) },
+        pieces: [
+          { modulePath: "/install/adapter-imports.ts", bindings: [BINDING], check: prepared.value },
+        ],
+        parse: PARSED.value,
+        escapes: [],
+      });
+
+      expect(observed).toEqual({
+        outcome: "ok",
+        value: {
+          hits: [
+            {
+              file: "src/application/place-order.ts",
+              check: "adapter-built-outside-the-root#adapter-imports",
+              anchor: { line: 3, column: 22 },
+              snippet: "application calls readOrders from adapters: @acme/orders-file",
+            },
+          ],
+          nativeExceptions: [],
+          inapplicable: [],
+          applicable: ["adapter-built-outside-the-root#adapter-imports"],
+        },
+      });
+    },
+  );
 
   it.each([
     { name: "the composition root", file: "src/main/main.ts" },

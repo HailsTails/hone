@@ -1,25 +1,15 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { Layer, LayerRole } from "../../../../../domain/settings/conventions.ts";
-import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
-import { mapLayersToReach } from "../../../../../domain/settings/layers.ts";
-import { createDeclaredTargets, type TargetReach } from "../../runner/declared-import-reach.ts";
+import type { Layer } from "../../../../../domain/settings/conventions.ts";
+import { mapFileToJudgedLayer, mapImportToAdapters } from "../../runner/adapter-targets.ts";
+import { createDeclaredTargets } from "../../runner/declared-import-reach.ts";
 import {
   mapNodeToImportedValueNames,
   mapNodeToWrittenImports,
 } from "../../runner/import-specifier-sites.ts";
-import {
-  type LayerReading,
-  mapFileToLayeredScript,
-  mapImportToTarget,
-} from "../../runner/layered-imports.ts";
-import { fileRoleOf } from "../../runner/pieces/source-scope.ts";
+import type { LayerReading } from "../../runner/layered-imports.ts";
 import { calleeRootOf } from "../../runner/pieces/syntax-callee-root.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
-
-const JUDGED_ROLES: ReadonlySet<LayerRole> = new Set(["domain", "application"]);
-
-const ADAPTER_TARGET_REACH: TargetReach = "declared";
 
 type AdapterImport = {
   readonly names: readonly string[];
@@ -42,25 +32,8 @@ const mapNodeToAdapterImports = (
   return mapNodeToWrittenImports(request).flatMap(
     ({ specifier, form }): readonly AdapterImport[] => {
       if (specifier.site === "computed") return [];
-      const imported = mapImportToTarget({
-        ...request,
-        specifier: specifier.text,
-        form,
-        reach: ADAPTER_TARGET_REACH,
-      });
-      const adapters = imported?.targetLayer;
-      if (
-        imported === undefined ||
-        adapters === undefined ||
-        adapters.role !== "adapters" ||
-        mapFileToGeneratedFiles({ generated: request.generated, file: imported.target }) !==
-          undefined
-      ) {
-        return [];
-      }
-      return mapLayersToReach({ importer: request.layer, target: adapters }) === "reached"
-        ? [{ names, adapters, specifier: specifier.text }]
-        : [];
+      const adapters = mapImportToAdapters({ ...request, specifier: specifier.text, form });
+      return adapters === undefined ? [] : [{ names, adapters, specifier: specifier.text }];
     },
   );
 };
@@ -123,12 +96,13 @@ export const check: WalkerPiece = {
       outcome: "ok",
       value: {
         createFileCheck: ({ file }) => {
-          const layer = mapFileToLayeredScript({ layers, generated, file });
-          if (
-            layer === undefined ||
-            !JUDGED_ROLES.has(layer.role) ||
-            fileRoleOf({ file, testFiles: repository.testFiles }) === "test"
-          ) {
+          const layer = mapFileToJudgedLayer({
+            layers,
+            generated,
+            file,
+            testFiles: repository.testFiles,
+          });
+          if (layer === undefined) {
             return { outcome: "ok", value: { kind: "skipped" } };
           }
           return {
