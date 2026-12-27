@@ -1,6 +1,6 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
-import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../rule-set/rule-set-identity-types.ts";
 import type { ProgramStop } from "./program-stop.ts";
 import type { NotIncludedCause, UnconfiguredCause } from "./projection-cause.ts";
 import type { StaleProjectionState } from "./runner-result-types.ts";

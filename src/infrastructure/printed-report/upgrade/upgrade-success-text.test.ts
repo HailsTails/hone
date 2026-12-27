@@ -5,8 +5,8 @@ import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts"
 import type { StatedDebt } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {

@@ -5,11 +5,9 @@ import {
 import { qualifiedCheckAddressOf } from "../../../../../domain/language-layer/check-address.ts";
 import { mapCheckToEngineBinding } from "../../../../../domain/language-layer/rule-content.ts";
 import type { CheckAddress } from "../../../../../domain/language-layer/symptom-catalogue.ts";
-import type {
-  ClauseAddress,
-  RuleSetIdentity,
-} from "../../../../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type { EngineId } from "../../../../../domain/rule-set/identifier-types.ts";
+import type { RuleSetIdentity } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 
 export type PluginCheck = AddressedCheck & {

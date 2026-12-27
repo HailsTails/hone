@@ -1,9 +1,9 @@
 import type { CheckAddressText } from "../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import type { ToolRuleSet } from "../../domain/rule-set/clause-address-types.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
+import type { ToolRuleSet } from "../../domain/rule-set/rule-set-identity-types.ts";
 import type { CheckBinding } from "../../domain/runner/check-binding.ts";
 import type { ConformanceSetupFailure } from "../../domain/runner/conformance-setup-failure-types.ts";
 import type { CheckConformanceFailure } from "../../domain/runner/conformance-types.ts";

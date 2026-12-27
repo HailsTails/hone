@@ -1,8 +1,6 @@
 import { z } from "zod";
 
 import type { TextForm } from "../../domain/report/field-refused.ts";
-import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import {
   ENGINE_IDS,
   type ClauseId,
@@ -11,7 +9,8 @@ import {
   type RuleSetName,
 } from "../../domain/rule-set/identifier-types.ts";
 import { isClauseId, isDisciplineId, isRuleSetName } from "../../domain/rule-set/identifiers.ts";
-import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
+import { createTeamRuleSet, TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
+import type { RuleSetIdentity } from "../../domain/rule-set/rule-set-identity-types.ts";
 import { createBrandedTextSchema } from "../content-files/branded-schema.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 

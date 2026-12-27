@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../rule-set/rule-set-facts.ts";
 import { findRecipeFaults, type Indicated, mapServesToIndicated } from "./recipe-reach.ts";
 import type { Pointed, Principle, Rule } from "./symptom-catalogue.ts";
 

@@ -6,7 +6,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../../domain/rule-set/rule-set-identity-types.ts";
 import type { FileTextPort } from "./file-system/file-text-port.ts";
 import type { PathPort } from "./host/path-port.ts";
 

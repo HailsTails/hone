@@ -7,7 +7,7 @@ import type {
   Rule,
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import {
   mapChainsToJson,
   mapChainsToLines,

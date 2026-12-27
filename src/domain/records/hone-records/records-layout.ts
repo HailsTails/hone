@@ -2,8 +2,8 @@ import { isCatalogueName } from "../../language-layer/catalogue-name.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { isRepoPath } from "../../repository/repo-path.ts";
 import type { Result } from "../../result.ts";
-import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import { createRuleSetFacts, mapRecordsSegmentsToRuleSet } from "../../rule-set/rule-set-facts.ts";
+import type { RuleSetIdentity } from "../../rule-set/rule-set-identity-types.ts";
 import type { RecordsFolderKind } from "./hone-record.ts";
 import { NAMED_FOLDER_KINDS, type NamedFolderKind } from "./named-folder-kind.ts";
 

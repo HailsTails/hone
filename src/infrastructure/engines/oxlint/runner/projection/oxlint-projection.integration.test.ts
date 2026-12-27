@@ -3,7 +3,7 @@ import { assert, describe, expect, it, onTestFinished } from "vitest";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";

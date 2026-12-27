@@ -22,7 +22,7 @@ export type { ReadonlyJsonValue } from "./domain/settings/json-values/json-value
 export type { Edition, EditionReach } from "./domain/rule-set/edition-types.ts";
 export type { Remedy } from "./domain/runner/runner-result-types.ts";
 export type { Anchor, AnchorKind } from "./domain/finding/anchor.ts";
-export type { RuleSetIdentity } from "./domain/rule-set/clause-address-types.ts";
+export type { RuleSetIdentity } from "./domain/rule-set/rule-set-identity-types.ts";
 export type { RuleSetName } from "./domain/rule-set/identifier-types.ts";
 export type { RepoPath } from "./domain/repository/repo-path-types.ts";
 export type { TestFiles } from "./domain/settings/test-files.ts";

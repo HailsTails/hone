@@ -4,8 +4,8 @@ import type { AbsolutePath } from "../../domain/repository/absolute-path-types.t
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
-import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
+import type { RuleSetIdentity } from "../../domain/rule-set/rule-set-identity-types.ts";
 import type { TeamRuleSetFault } from "../../domain/rule-set/team-rule-set-fault.ts";
 import type { ConformanceSetupProblem } from "../../domain/runner/conformance-setup-problem-types.ts";
 import { casesByEdition } from "../../domain/runner/edition-runs.ts";

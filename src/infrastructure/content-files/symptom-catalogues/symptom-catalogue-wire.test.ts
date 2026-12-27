@@ -14,8 +14,8 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { FieldRefusal, FieldRefused } from "../../../domain/report/field-refused.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { readDocumentFields } from "../document-fields.ts";
 import {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "./clause-address.ts";
 import { createChecks } from "./engine-bindings.ts";
+import { TOOL_RULE_SET } from "./rule-set-facts.ts";
 
 describe("createChecks", () => {
   it("gives each check the engines of the pieces that run it", () => {

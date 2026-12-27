@@ -1,11 +1,11 @@
-import type { RuleSetIdentity } from "./clause-address-types.ts";
-import { TOOL_RULE_SET } from "./clause-address.ts";
 import {
   createRuleSetFacts,
   mapOwnerToRuleSet,
   RULE_SET_SEPARATOR,
   type RuleSetFacts,
+  TOOL_RULE_SET,
 } from "./rule-set-facts.ts";
+import type { RuleSetIdentity } from "./rule-set-identity-types.ts";
 
 export type OwnedName = { readonly ruleSet: RuleSetIdentity; readonly name: string };
 

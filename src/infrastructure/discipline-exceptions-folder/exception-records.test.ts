@@ -21,10 +21,10 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createClauseId } from "../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../domain/rule-set/create-discipline-id.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { Selection } from "../../domain/settings/selection/selection.ts";
 import {
   mapDocumentToExceptionEntries,

@@ -18,7 +18,7 @@ import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import type { SelectionReading } from "../domain/settings/selection/selection.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";

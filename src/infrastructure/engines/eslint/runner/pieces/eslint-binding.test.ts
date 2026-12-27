@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { createEslintBindings } from "./eslint-binding.ts";
 import { createEslintPieceSettings } from "./eslint-piece-settings.ts";

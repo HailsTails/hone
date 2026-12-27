@@ -1,5 +1,4 @@
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { RULE_SET_SUFFIX_SEPARATOR } from "../../domain/rule-set/rule-set-facts.ts";
+import { RULE_SET_SUFFIX_SEPARATOR, TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { TeamRuleSetFault } from "../../domain/rule-set/team-rule-set-fault.ts";
 import { type FailureFieldsTable, mapFailureToText } from "./load-failures/failure-fields-table.ts";
 

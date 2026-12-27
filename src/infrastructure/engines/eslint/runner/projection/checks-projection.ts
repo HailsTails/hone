@@ -4,8 +4,8 @@ import { CHECK_ADDRESS_SEPARATOR } from "../../../../../domain/language-layer/ch
 import type { Specific } from "../../../../../domain/language-layer/specifics.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
-import type { RuleSetIdentity } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { RuleSetIdentity } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";

@@ -1,5 +1,5 @@
-import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
+import type { RuleSetIdentity } from "../rule-set/rule-set-identity-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { RecordKindName, Standing } from "./authored-item-types.ts";
 import type { CheckAddressText } from "./check-address-text.ts";

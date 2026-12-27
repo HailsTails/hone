@@ -11,9 +11,9 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { TeamRuleSet } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { mapChainToLinks } from "./chain-links.ts";
 
 const ONE_PLACE_DECIDES: Principle = {

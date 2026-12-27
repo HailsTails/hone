@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runCheckConformance } from "../application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../application/ports/engine/engine-port.ts";
 import type { CheckAddressText } from "../domain/language-layer/check-address-text.ts";
-import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
 import {

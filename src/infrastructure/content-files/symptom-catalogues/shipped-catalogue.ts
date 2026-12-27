@@ -6,7 +6,7 @@ import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade
 import type { ToolUpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { readVersionOneClauses } from "../../upgrade/version-one-clauses/read-version-one-clauses.ts";
 import { readBoundCatalogue } from "./bound-catalogue.ts";
 

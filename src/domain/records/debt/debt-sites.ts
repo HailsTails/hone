@@ -4,8 +4,8 @@ import { mapCheckToAddressText } from "../../language-layer/check-address-text.t
 import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
+import type { RuleSetIdentity } from "../../rule-set/rule-set-identity-types.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
 import type { UnprojectedFolderReport } from "../../runner/unprojected-folder.ts";
 import { findingSitesOf } from "../answering/answering.ts";

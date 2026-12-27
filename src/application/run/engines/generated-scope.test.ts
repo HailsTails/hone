@@ -2,8 +2,8 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { BoundCheckMeasurement } from "../../../domain/runner/check-observations.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";

@@ -13,12 +13,11 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
-import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
+import { createTeamRuleSet, TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { TeamRuleSet } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { DEFAULT_CONVENTIONS, type Conventions } from "../../../domain/settings/conventions.ts";
 import type { ListedAddress } from "../../../domain/settings/listed-address.ts";
 import type { SettingsFileFault } from "../../../domain/settings/settings-file.ts";

@@ -1,5 +1,5 @@
-import type { RuleSetIdentity } from "../../../../domain/rule-set/clause-address-types.ts";
 import { createRuleSetFacts } from "../../../../domain/rule-set/rule-set-facts.ts";
+import type { RuleSetIdentity } from "../../../../domain/rule-set/rule-set-identity-types.ts";
 import { TOOL_IDENTITY } from "../../../../domain/rule-set/tool-identity.ts";
 import type { NamespaceReserved, NamespaceUnowned } from "../../../../domain/runner/piece-fault.ts";
 

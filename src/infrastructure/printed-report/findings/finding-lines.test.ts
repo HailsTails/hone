@@ -31,10 +31,9 @@ import type {
 import type { OverrideStanding } from "../../../domain/report/run-report.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
+import { createTeamRuleSet, TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { UnresolvedReference } from "../../../domain/runner/runner-result-types.ts";
 import {
   mapAnsweredToLine,

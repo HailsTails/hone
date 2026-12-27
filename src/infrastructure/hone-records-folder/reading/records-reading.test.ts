@@ -20,8 +20,8 @@ import { sameRecordIdentity } from "../../../domain/records/hone-records/record-
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { createRecordsReader, readRecords } from "./records-reading.ts";
 
 const NO_ITEMS: RuleSetContent["catalogue"] = {

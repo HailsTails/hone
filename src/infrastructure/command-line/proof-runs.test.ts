@@ -13,7 +13,7 @@ import type { CheckReport } from "../../domain/report/check-report.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import { createProofRuns } from "./proof-runs.ts";
 
 const AFTER: RunReport = {

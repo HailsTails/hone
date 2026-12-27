@@ -8,8 +8,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
+import { createTeamRuleSet, TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";

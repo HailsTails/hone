@@ -7,9 +7,10 @@ import type {
   WrittenRecord,
 } from "../../../domain/records/upgrade/records-mapping.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { createClauseIndex, TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import { mapWrittenToReachBeyondEntries } from "./written-reach.ts";
 
 const LOOPS_CHECK: CheckAddress = {

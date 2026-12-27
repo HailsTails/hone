@@ -7,7 +7,7 @@ import type { RecordsReader } from "../application/ports/records/records-reader.
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import { readDocumentFields } from "../infrastructure/content-files/document-fields.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";

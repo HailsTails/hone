@@ -10,7 +10,7 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { readRuleSetVersionOneNames } from "../../disciplines-file/version-one-names.ts";
 import { mapRecipeToSplit } from "../../upgrade/rule-set-items/split-recipe.ts";
 import { createItemRoot } from "../item-folders/item-root.ts";

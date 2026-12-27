@@ -23,11 +23,9 @@ import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
-import {
-  TOOL_RULE_SET,
-  createMemberClauseIndex,
-} from "../../src/domain/rule-set/clause-address.ts";
+import { createMemberClauseIndex } from "../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";

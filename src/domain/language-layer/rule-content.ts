@@ -1,8 +1,8 @@
 import { gatheredOutcomes } from "../gathered-outcomes.ts";
 import type { Result } from "../result.ts";
-import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../rule-set/rule-set-facts.ts";
+import type { RuleSetIdentity } from "../rule-set/rule-set-identity-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
 import { qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";

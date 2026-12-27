@@ -10,9 +10,9 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { RunNamedConfiguration } from "../../engines/protocol/checks/load-named-configuration-run.ts";
 import { createVersionOneEslintMeasurement } from "./version-one-eslint-measurement.ts";

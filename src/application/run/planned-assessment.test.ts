@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { ListedAddress } from "../../domain/settings/listed-address.ts";
 import { createPlannedAssessment } from "./planned-assessment.ts";
 
@@ -10,11 +10,6 @@ const LONG_FUNCTION: ListedAddress = {
 };
 
 const DEEP_NESTING: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "deep-nesting#nesting-depth" };
-
-const TANGLED_FUNCTION: ListedAddress = {
-  ruleSet: TOOL_RULE_SET,
-  check: "long-function#cognitive-complexity",
-};
 
 const LANDING_COMMIT = "1234567890abcdef1234567890abcdef12345678";
 
@@ -128,7 +123,7 @@ describe("createPlannedAssessment", () => {
       baseRequest: { kind: "commit", revision: LANDING_COMMIT },
       checks: [
         { address: LONG_FUNCTION, forfeiture: "no-new-findings" },
-        { address: TANGLED_FUNCTION },
+        { address: { ruleSet: TOOL_RULE_SET, check: "long-function#cognitive-complexity" } },
         { address: DEEP_NESTING, forfeiture: "no-new-findings" },
       ],
     });

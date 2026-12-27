@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createCheckEngines, type HeldCheck } from "../../language-layer/rule-content.ts";
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { areRepoPaths } from "../../repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import type { Debt, Deviation, PlacedRecord, StatedDebt } from "../hone-records/hone-record.ts";
 import { createMeasurementIndex, type RunMeasurement } from "../measurement/measured-at.ts";
 import {

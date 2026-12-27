@@ -9,9 +9,9 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../src/domain/repository/changed-
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
-import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
+import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import {

@@ -8,18 +8,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/planned-assessment.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/mapping/written-settings.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/language-layer/engine-checks.test.ts",
-      "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",

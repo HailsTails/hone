@@ -24,7 +24,7 @@ import type { RunReport } from "../../src/domain/report/run-report.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
 import type { VersionTwoReportOutput } from "../../src/domain/settings/report-output.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { runSelfCheck, versionTwoSelfCheckOutcomeOf } from "./self-check-gate.ts";

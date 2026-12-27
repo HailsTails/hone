@@ -2,8 +2,8 @@ import { assert, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import { TOOL_RULE_SET } from "../../../../domain/rule-set/rule-set-facts.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
