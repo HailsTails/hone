@@ -19,7 +19,11 @@ import {
   type RunnerFailures,
 } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
-import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../../domain/settings/upgrade/version-one-file-names.ts";
+import {
+  VERSION_ONE_PROJECTION_FILE_NAME,
+  VERSION_ONE_SETTINGS_FILE_NAME,
+} from "../../../domain/settings/settings-file.ts";
+import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { type SelectedClause, selectClause } from "./version-one-clause-selection.ts";
 import { findVersionOneImports, mapVersionOneImportsToVersionTwo } from "./version-one-imports.ts";
 import { mapRecordsToOffBlocks } from "./version-one-off-blocks.ts";
@@ -147,3 +151,5 @@ export const mapProjectionStepsToVersionOnePort =
       steps: projectionStepsOf(options),
       projectionFile: options.projectionFile,
     });
+
+export const VERSION_ONE_PROJECTION_FILE = repoPathSchema.parse(VERSION_ONE_PROJECTION_FILE_NAME);
