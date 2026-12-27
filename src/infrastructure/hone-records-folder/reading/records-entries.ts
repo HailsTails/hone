@@ -1,5 +1,5 @@
 import type {
-  RecordsDocument,
+  WrittenRecordsDocument,
   RecordsDocumentRefusal,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -8,7 +8,7 @@ import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { recordsDocumentSchema } from "../records-wire.ts";
 
 export const readEntries = (request: {
-  readonly document: RecordsDocument;
+  readonly document: WrittenRecordsDocument;
 }): Result<readonly ReadonlyJsonValue[], RecordsDocumentRefusal> => {
   const { file, document } = request.document;
   const fields = readDocumentFields({ schema: recordsDocumentSchema, document });

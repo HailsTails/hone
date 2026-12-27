@@ -71,7 +71,10 @@ const EXITED = { outcome: "exited", exitCode: 0, output: "" };
 
 const RECORDS_FOLDER_TEXT = "hone-records";
 
-const createSource = (input: { readonly recordsFolder: RepoPath }) =>
+const createSource = (input: {
+  readonly recordsFolder: RepoPath;
+  readonly settingsFile: RepoPath;
+}) =>
   createRecordsFolder({
     fileText,
     directory,
@@ -80,18 +83,11 @@ const createSource = (input: { readonly recordsFolder: RepoPath }) =>
     path,
     repoRoot: BASE_JUDGED,
     recordsFolder: input.recordsFolder,
+    recordsReader: createRecordsReader(input),
   });
 
 const BASE_TEXT =
   '{"version":2,"records":[{"answers":"outside-import-past-a-boundary#import-or-require","file":"src/adapters/clock-source.ts","outsideParty":"date-fns","carried":{"kind":"authorised-location","clause":"CD-19#import-boundaries","file":"src/adapters/clock-source.ts","reason":"date-fns stays at the clock source.","provenance":{"kind":"existing-authorisation","source":"docs/decisions/0004-dates.md"}}}]}';
-
-const CLOCK_ENTRY = {
-  kind: "authorised-location",
-  clause: "CD-19#import-boundaries",
-  file: "src/adapters/clock-source.ts",
-  reason: "date-fns stays at the clock source.",
-  provenance: { kind: "existing-authorisation", source: "docs/decisions/0004-dates.md" },
-};
 
 const CLOCK_PLACED = {
   place: { file: AUTHORISED_IMPORTS, index: 0 },
@@ -109,7 +105,6 @@ const CLOCK_PLACED = {
     holding: {
       held: "carried",
       binding: { "outside-party": { kind: "package", dependency: "date-fns" } },
-      entry: CLOCK_ENTRY,
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "established" },
     },
@@ -128,7 +123,10 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(recordsFolder.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const source = createSource({ recordsFolder: recordsFolder.value });
+    const source = createSource({
+      recordsFolder: recordsFolder.value,
+      settingsFile: settingsFile.value,
+    });
     const made = [
       scratch.removeTree({ path: BASE_JUDGED }),
       scratch.makeDirectory({ path: `${BASE_JUDGED}/hone-records/authorised-locations` }),
@@ -144,10 +142,6 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(head.outcome === "ok", "git reads HEAD as a commit");
 
     const reading = readHoneRecords({
-      recordsReader: createRecordsReader({
-        recordsFolder: recordsFolder.value,
-        settingsFile: settingsFile.value,
-      }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       content: createToolRuleSetInEffect({ tool: shipped.value.catalogue }),
@@ -172,7 +166,10 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(recordsFolder.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const source = createSource({ recordsFolder: recordsFolder.value });
+    const source = createSource({
+      recordsFolder: recordsFolder.value,
+      settingsFile: settingsFile.value,
+    });
     const reworded =
       '{"version":2,"records":[{"answers":"outside-import-past-a-boundary#import-or-require","file":"src/adapters/clock-source.ts","outsideParty":"date-fns","carried":{"kind":"authorised-location","clause":"CD-19#import-boundaries","file":"src/adapters/clock-source.ts","reason":"Reworded since the base.","provenance":{"kind":"existing-authorisation","source":"docs/decisions/0004-dates.md"}}}]}';
     const made = [
@@ -191,10 +188,6 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     assert(head.outcome === "ok", "git reads HEAD as a commit");
 
     const reading = readHoneRecords({
-      recordsReader: createRecordsReader({
-        recordsFolder: recordsFolder.value,
-        settingsFile: settingsFile.value,
-      }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       content: createToolRuleSetInEffect({ tool: shipped.value.catalogue }),
@@ -213,7 +206,6 @@ describe("Hone's records over a real hone-records folder with a real git base", 
               ...CLOCK_PLACED.record,
               holding: {
                 ...CLOCK_PLACED.record.holding,
-                entry: { ...CLOCK_ENTRY, reason: "Reworded since the base." },
                 standing: { judgement: "unjudged", cause: "base-not-measured" },
               },
             },

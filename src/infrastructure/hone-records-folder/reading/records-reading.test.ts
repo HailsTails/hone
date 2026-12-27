@@ -875,7 +875,6 @@ describe("readRecords", () => {
               holding: {
                 binding: {},
                 held: "carried",
-                entry: { kind: "authorised-location" },
                 lacks: ["case", "owes", "whyChain"],
                 standing: { judgement: "unjudged", cause: "base-not-measured" },
               },
@@ -1027,7 +1026,6 @@ describe("readRecords", () => {
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "c" } },
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1040,7 +1038,6 @@ describe("readRecords", () => {
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "b c" } },
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1063,7 +1060,6 @@ describe("readRecords", () => {
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "node:fs" } },
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1076,7 +1072,6 @@ describe("readRecords", () => {
         holding: {
           binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1125,7 +1120,6 @@ describe("readRecords", () => {
     holding: {
       held: "carried",
       binding: { "outside-party": { kind: "package", dependency: "uuid" } },
-      entry: { kind: "authorised-location" },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
@@ -1603,7 +1597,6 @@ describe("readRecords", () => {
             file: ADAPTER,
             holding: {
               held: "carried",
-              entry: carried,
               lacks: [],
               standing: { judgement: "established" },
             },
@@ -1662,7 +1655,6 @@ describe("readRecords", () => {
             file: ADAPTER,
             holding: {
               held: "carried",
-              entry: carried,
               lacks: [],
               standing: { judgement: "unjudged", cause: "base-not-measured" },
             },

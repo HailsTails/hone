@@ -259,7 +259,7 @@ const debtHoldingOf = (
   const standing = createCarriedDebtStanding({ ...request, carried: request.carried });
   return standing.outcome === "failed"
     ? standing
-    : resolved({ held: "carried", entry: request.carried, lacks: [], standing: standing.value });
+    : resolved({ held: "carried", lacks: [], standing: standing.value });
 };
 
 const resolveDebt = (
@@ -481,7 +481,6 @@ const resolveCarriedAuthorisedLocation = (
     holding: {
       held: "carried",
       binding: binding.value,
-      entry: form.value.carried,
       lacks: AUTHORISED_LOCATION_LACKS,
       standing: standing.value,
     },

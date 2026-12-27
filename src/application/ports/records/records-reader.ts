@@ -2,7 +2,7 @@ import type { RuleContent } from "../../../domain/language-layer/rule-content.ts
 import type { CheckContent, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   RecordsAtBase,
-  RecordsDocument,
+  WrittenRecordsDocument,
   RecordsDocumentRefusal,
   RecordsReading,
 } from "../../../domain/records/hone-records/hone-record.ts";
@@ -15,7 +15,7 @@ export type RecordsContent<Each extends CheckContent = CheckContent> = Pick<
 
 export type RecordsReader = {
   readonly recordsReadingOf: (request: {
-    readonly documents: readonly RecordsDocument[];
+    readonly documents: readonly WrittenRecordsDocument[];
     readonly content: RecordsContent;
     readonly base: RecordsAtBase;
   }) => Result<RecordsReading, readonly RecordsDocumentRefusal[]>;

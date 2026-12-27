@@ -9,7 +9,6 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitPrePushPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { ExceptionRepositoryOf } from "../application/ports/upgrade/exception-repository.ts";
@@ -481,7 +480,6 @@ const runCheckCommand = async (request: {
   await runVersionTwoCheck({
     ports: {
       namedEngine: { load: vi.fn() },
-      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
       gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
       gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
       directory: {
@@ -551,7 +549,6 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: {
           readCommit: vi.fn<GitCommitPort["readCommit"]>(),
           readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
@@ -604,7 +601,6 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: {
           readCommit: vi.fn<GitCommitPort["readCommit"]>(),
           readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
@@ -642,7 +638,6 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: {
           readCommit: vi.fn<GitCommitPort["readCommit"]>(),
           readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
@@ -711,7 +706,6 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
@@ -774,7 +768,6 @@ describe("versionTwoCheckCommandOf", () => {
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
@@ -846,7 +839,6 @@ verdict: fail
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
         stagesOver: () =>
@@ -892,7 +884,6 @@ verdict: fail
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },
@@ -949,7 +940,6 @@ verdict: fail
       ports: {
         ...command,
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: { list: vi.fn(), create: vi.fn() },

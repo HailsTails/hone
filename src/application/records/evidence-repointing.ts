@@ -2,32 +2,31 @@ import { mapHoldingsToChangedFields } from "../../domain/records/hone-records/ev
 import type {
   AuthorisedHolding,
   RecordPlace,
-  RecordsDocument,
   RecordsReading,
   StatedHolding,
 } from "../../domain/records/hone-records/hone-record.ts";
 import { mapTextToRecordedReach } from "../../domain/records/hone-records/recorded-reach.ts";
-import type { RecordAddition } from "../../domain/records/hone-records/records-edit.ts";
+import {
+  mapAdditionsToDocuments,
+  mapAdditionToPlace,
+  mapEvidenceToDocuments,
+  type RecordAddition,
+} from "../../domain/records/hone-records/records-edit.ts";
 import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusals-at-place.ts";
 import { mapRefusedToThoseAt } from "../../domain/records/hone-records/refused-at-location.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest, EvidenceRepointing } from "../ports/authorising.ts";
-import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
-import type { RecordsContent } from "../ports/records/records-reader.ts";
+import type { RecordsEditFailure } from "../ports/records/records-source.ts";
 import {
   type AdditionJudgingPorts,
   createAdditionJudgement,
+  type ReadRecords,
   readEditedRecords,
 } from "./addition-judgement.ts";
 
-export type EvidenceRepointingPorts = AdditionJudgingPorts & {
-  readonly recordsEditor: Pick<RecordsEditor, "replaceEvidence">;
-};
+export type EvidenceRepointingPorts = AdditionJudgingPorts;
 
-type Repointing = EvidenceRepointingPorts & {
-  readonly documents: readonly RecordsDocument[];
-  readonly content: RecordsContent;
-};
+type Repointing = EvidenceRepointingPorts & ReadRecords;
 
 type Repointed = Result<EvidenceRepointing, RecordsEditFailure>;
 
@@ -86,20 +85,18 @@ const createRepointed = (
   if (changed.length === 0) {
     return { outcome: "ok", value: { judged: "already-held", heldIn: request.place.file } };
   }
-  const replaced = request.recordsEditor.replaceEvidence({
+  const replaced = mapEvidenceToDocuments({
     documents: request.documents,
     replacement: { place: request.place, evidence: request.given.whyChain },
   });
-  return replaced.outcome === "failed"
-    ? replaced
-    : {
-        outcome: "ok",
-        value: {
-          judged: "repointed",
-          edit: { write: replaced.value, remove: [] },
-          place: request.place,
-        },
-      };
+  return {
+    outcome: "ok",
+    value: {
+      judged: "repointed",
+      edit: { write: replaced, remove: [], removed: [] },
+      place: request.place,
+    },
+  };
 };
 
 const createHeldRepointing = (
@@ -109,21 +106,12 @@ const createHeldRepointing = (
     readonly addition: RecordAddition;
   },
 ): Repointed => {
-  const alone = request.recordsEditor.documentsWithAdded({
-    documents: [],
-    additions: [request.addition],
-  });
-  if (alone.outcome === "failed") {
-    return alone;
-  }
-  const reading = readEditedRecords({ ...request, documents: [], edited: alone.value });
+  const alone = mapAdditionsToDocuments({ documents: [], additions: [request.addition] });
+  const reading = readEditedRecords({ ...request, documents: [], edited: alone });
   if (reading.outcome === "failed") {
     return reading;
   }
-  const place = request.recordsEditor.placeOfAddition({
-    documents: [],
-    addition: request.addition,
-  });
+  const place = mapAdditionToPlace({ documents: [], addition: request.addition });
   const given = mapReadingToHoldingAt({ reading: reading.value, place });
   return given?.held === "stated"
     ? createRepointed({ ...request, given })

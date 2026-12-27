@@ -51,7 +51,6 @@ import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createSettingsSourcesFactory } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
-import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { readVersionOneAdditions } from "../infrastructure/upgrade/version-one-clauses/version-one-additions.ts";
 import {
@@ -783,12 +782,15 @@ const runCommandHandler = async (request: {
     gitTree: gitTreeStub(),
     directory: held.directory,
     fileRemoval: held.fileRemoval,
-    recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
+    recordsSourceOf: (request) =>
+      createRecordsFolder({
+        ...request,
+        recordsFolder,
+        recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
+      }),
     settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
     stagesOver,
     recordsFolder,
-    recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
-    recordsEditor,
   });
   await command(createCommandRequest({ process, fileText: held.fileText }));
   return {
@@ -884,14 +886,17 @@ describe("versionTwoRecordDebtCommandOf", () => {
       gitTree: gitTreeStub(),
       directory: held.directory,
       fileRemoval: held.fileRemoval,
-      recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
+      recordsSourceOf: (request) =>
+        createRecordsFolder({
+          ...request,
+          recordsFolder,
+          recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
+        }),
       settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ fileA, reportParts, edition: firstEdition.value })),
       recordsFolder,
-      recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
-      recordsEditor,
     });
 
     await command(createCommandRequest({ process, fileText: held.fileText }));
@@ -965,15 +970,17 @@ describe("versionTwoRecordDebtCommandOf", () => {
       directory: held.directory,
       fileRemoval: held.fileRemoval,
       recordsSourceOf: (request) =>
-        createRecordsFolder({ ...request, recordsFolder: recordsFolder.value }),
+        createRecordsFolder({
+          ...request,
+          recordsFolder: recordsFolder.value,
+          recordsReader: createRecordsReader({
+            recordsFolder: recordsFolder.value,
+            settingsFile: settingsFile.value,
+          }),
+        }),
       settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       stagesOver: () => createStubStages({ fileA, reportParts, edition: firstEdition.value }),
       recordsFolder: recordsFolder.value,
-      recordsReader: createRecordsReader({
-        recordsFolder: recordsFolder.value,
-        settingsFile: settingsFile.value,
-      }),
-      recordsEditor,
     });
 
     await command(createCommandRequest({ process, fileText: held.fileText }));
@@ -2232,7 +2239,6 @@ describe("versionTwoPruneDebtCommandOf", () => {
         file: fileA,
         holding: {
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "established" },
           binding: {},
@@ -2404,14 +2410,17 @@ describe("versionTwoPruneDebtCommandOf", () => {
       gitTree: gitTreeStub(),
       directory: held.directory,
       fileRemoval: held.fileRemoval,
-      recordsSourceOf: (request) => createRecordsFolder({ ...request, recordsFolder }),
+      recordsSourceOf: (request) =>
+        createRecordsFolder({
+          ...request,
+          recordsFolder,
+          recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
+        }),
       settingsSourcesOf: createSettingsSourcesFactory({ readAdditions: readVersionOneAdditions }),
       stagesOver: vi
         .fn<StagesOver>()
         .mockReturnValue(createStubStages({ fileA, reportParts, edition: firstEdition.value })),
       recordsFolder,
-      recordsReader: createRecordsReader({ recordsFolder, settingsFile }),
-      recordsEditor,
     });
 
     await command(createCommandRequest({ process, fileText: held.fileText }));

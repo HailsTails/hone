@@ -4,7 +4,6 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
 import type { FoundTreeRecordsSource } from "../../ports/upgrade/found-tree-records-source.ts";
 import { readHoneRecords } from "../../records/read-hone-records.ts";
@@ -22,7 +21,6 @@ export const createFoundTreeStages = (request: {
   readonly sourceFor: (request: {
     readonly content: RecordsFolderContent;
   }) => FoundTreeRecordsSource;
-  readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
 }): Pick<VersionTwoStages, "records" | "renamed" | "touched"> => ({
   records: ({ content }) => {
     const source = request.sourceFor({ content });
@@ -33,7 +31,6 @@ export const createFoundTreeStages = (request: {
           outcome: "ok",
           value: mapFoundTreeReadToRecordsAtBase({ read: source.readAt() }),
         }),
-        recordsReader: request.recordsReader,
         content,
       }),
     });

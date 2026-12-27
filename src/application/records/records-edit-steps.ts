@@ -1,21 +1,19 @@
-import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
-import type { RecordsEdit } from "../../domain/records/hone-records/records-edit.ts";
+import type {
+  RecordsDocument,
+  RecordsEdit,
+} from "../../domain/records/hone-records/records-edit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../domain/result.ts";
-import type { RecordsEditFailure } from "../ports/records/records-editor.ts";
-
-type Edited = Result<RecordsEdit, RecordsEditFailure>;
 
 export type RecordsEditStep = (request: {
   readonly documents: readonly RecordsDocument[];
-}) => Edited;
+}) => RecordsEdit;
 
 type EditState = {
   readonly documents: readonly RecordsDocument[];
   readonly edit: RecordsEdit;
 };
 
-const NO_EDIT: RecordsEdit = { write: [], remove: [] };
+const NO_EDIT: RecordsEdit = { write: [], remove: [], removed: [] };
 
 const mapEditToFiles = (request: { readonly edit: RecordsEdit }): ReadonlySet<RepoPath> =>
   new Set([...request.edit.write.map(({ file }) => file), ...request.edit.remove]);
@@ -51,6 +49,7 @@ const createEditState = (request: {
         ...request.state.edit.remove.filter((file) => !written.has(file)),
         ...request.edit.remove,
       ],
+      removed: [...request.state.edit.removed, ...request.edit.removed],
     },
   };
 };
@@ -58,18 +57,8 @@ const createEditState = (request: {
 export const createRecordsEdit = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly steps: readonly RecordsEditStep[];
-}): Edited => {
-  const folded = request.steps.reduce<Result<EditState, RecordsEditFailure>>(
-    (state, step) => {
-      if (state.outcome === "failed") {
-        return state;
-      }
-      const edited = step({ documents: state.value.documents });
-      return edited.outcome === "failed"
-        ? edited
-        : { outcome: "ok", value: createEditState({ state: state.value, edit: edited.value }) };
-    },
-    { outcome: "ok", value: { documents: request.documents, edit: NO_EDIT } },
-  );
-  return folded.outcome === "failed" ? folded : { outcome: "ok", value: folded.value.edit };
-};
+}): RecordsEdit =>
+  request.steps.reduce<EditState>(
+    (state, step) => createEditState({ state, edit: step({ documents: state.documents }) }),
+    { documents: request.documents, edit: NO_EDIT },
+  ).edit;

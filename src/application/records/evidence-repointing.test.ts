@@ -13,13 +13,18 @@ import type {
   StatedHolding,
   StatedIdentity,
 } from "../../domain/records/hone-records/hone-record.ts";
+import type {
+  RecordsDocument,
+  RecordsEntry,
+} from "../../domain/records/hone-records/records-edit.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
-import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
-import type { RecordsReader } from "../ports/records/records-reader.ts";
-import { createEvidenceRepointing, type EvidenceRepointingPorts } from "./evidence-repointing.ts";
+import type { HeldRecords, RecordsEditFailure } from "../ports/records/records-source.ts";
+import type { ReadRecords } from "./addition-judgement.ts";
+import { createEvidenceRepointing } from "./evidence-repointing.ts";
 
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
@@ -99,31 +104,21 @@ const STATED: StatedIdentity = {
   pattern: "^a",
 };
 
-const ADDITION = {
-  file: FILE,
-  record: {
-    kind: "authorised-location",
-    answers: "claimed-type",
-    file: WEBHOOK,
-    case: "gives-a-value-its-type",
-    owes: "declared-not-asserted",
-    whyChain: REPOINTED_CHAIN,
-  },
-};
-
 const UNMEASURED = {
   notes: [],
   base: { measured: "no", base: { state: "not-given" } },
 } as const;
 
+const createHeldDocument = (file: RepoPath): RecordsDocument => ({
+  file,
+  entries: [{ kind: "read", place: { file, index: 0 } }],
+});
+
 describe("hone authorise --repoint over a held location", () => {
-  it("writes what the editor gives when only the evidence differs", () => {
+  it("writes the held document with the evidence given when only the evidence differs", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const aloneDocument = { file, document: { version: 2, records: ["added"] } };
-    const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
+    const heldDocument = createHeldDocument(file);
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
     const repointed = { ...LOCATION, file: webhook, holding: REPOINTED_HOLDING };
@@ -131,22 +126,9 @@ describe("hone authorise --repoint over a held location", () => {
       place: { file, index: 1 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "ok", value: [aloneDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [replacedDocument] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -159,8 +141,7 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
@@ -170,75 +151,102 @@ describe("hone authorise --repoint over a held location", () => {
       outcome: "ok",
       value: {
         judged: "repointed",
-        edit: { write: [replacedDocument], remove: [] },
+        edit: {
+          write: [{ file, entries: [{ kind: "read", place, evidence: REPOINTED_CHAIN }] }],
+          remove: [],
+          removed: [],
+        },
         place,
       },
     });
   });
 
-  it("hands the editor the held documents, the held place and the evidence given", () => {
+  it("replaces the evidence at the held place alone among the held documents", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const aloneDocument = { file, document: { version: 2, records: ["added"] } };
-    const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
-    const place = { file, index: 0 };
+    const otherDocument = createHeldDocument(webhook);
+    const heldDocument: RecordsDocument = {
+      file,
+      entries: [
+        { kind: "read", place: { file, index: 0 } },
+        { kind: "read", place: { file, index: 1 } },
+      ],
+    };
+    const place = { file, index: 1 };
     const location = { ...LOCATION, file: webhook };
     const repointed = { ...LOCATION, file: webhook, holding: REPOINTED_HOLDING };
     const duplicate: RefusedRecord = {
-      place: { file, index: 1 },
+      place: { file, index: 2 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "ok", value: [aloneDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [replacedDocument] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
         })
         .mockReturnValueOnce({
           outcome: "ok",
-          value: { ...UNMEASURED, records: [{ place, record: repointed }], refused: [] },
+          value: {
+            ...UNMEASURED,
+            records: [{ place: { file, index: 0 }, record: repointed }],
+            refused: [],
+          },
         }),
     };
 
-    createEvidenceRepointing({
+    const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
-      documents: [heldDocument],
+      documents: [otherDocument, heldDocument],
       content: CONTENT,
     });
 
-    expect(recordsEditor.replaceEvidence).toHaveBeenCalledWith({
-      documents: [heldDocument],
-      replacement: { place, evidence: REPOINTED_CHAIN },
+    expect(repointing).toEqual({
+      outcome: "ok",
+      value: {
+        judged: "repointed",
+        edit: {
+          write: [
+            {
+              file,
+              entries: [
+                { kind: "read", place: { file, index: 0 } },
+                { kind: "read", place, evidence: REPOINTED_CHAIN },
+              ],
+            },
+          ],
+          remove: [],
+          removed: [],
+        },
+        place,
+      },
     });
   });
 
   it("reads the location given on its own, so the held one cannot stand in for it", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const otherDocument = { file: webhook, document: { version: 2, records: ["other"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const aloneDocument = { file, document: { version: 2, records: ["added"] } };
-    const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
+    const heldDocument = createHeldDocument(file);
+    const otherDocument = createHeldDocument(webhook);
+    const added: RecordsEntry = {
+      kind: "added",
+      record: {
+        kind: "authorised-location",
+        answers: "claimed-type",
+        file: webhook,
+        case: "gives-a-value-its-type",
+        owes: "declared-not-asserted",
+        whyChain: REPOINTED_CHAIN,
+      },
+    };
+    const addedDocument: RecordsDocument = {
+      file,
+      entries: [{ kind: "read", place: { file, index: 0 } }, added],
+    };
+    const aloneDocument: RecordsDocument = { file, entries: [added] };
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
     const repointed = { ...LOCATION, file: webhook, holding: REPOINTED_HOLDING };
@@ -246,22 +254,9 @@ describe("hone authorise --repoint over a held location", () => {
       place: { file, index: 1 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "ok", value: [aloneDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [replacedDocument] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -274,14 +269,13 @@ describe("hone authorise --repoint over a held location", () => {
 
     createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [otherDocument, heldDocument],
       content: CONTENT,
     });
 
-    const { calls } = vi.mocked(recordsReader.recordsReadingOf).mock;
+    const { calls } = vi.mocked(records.mapDocumentsToReading).mock;
 
     expect(calls).toEqual([
       [{ documents: [otherDocument, addedDocument], content: CONTENT, base: UNMEASURED.base }],
@@ -289,32 +283,26 @@ describe("hone authorise --repoint over a held location", () => {
     ]);
   });
 
-  it("hands the editor the location given as the only record of its own document", () => {
+  it("finds the location given at the first place of its own document, past the held ones", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
+    const heldDocument: RecordsDocument = {
+      file,
+      entries: [
+        { kind: "read", place: { file, index: 0 } },
+        { kind: "read", place: { file, index: 1 } },
+      ],
+    };
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
     const repointed = { ...LOCATION, file: webhook, holding: REPOINTED_HOLDING };
     const duplicate: RefusedRecord = {
-      place: { file, index: 1 },
+      place: { file, index: 2 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -325,79 +313,40 @@ describe("hone authorise --repoint over a held location", () => {
         }),
     };
 
-    createEvidenceRepointing({
+    const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
     });
 
-    expect(recordsEditor.documentsWithAdded).toHaveBeenLastCalledWith({
-      documents: [],
-      additions: [ADDITION],
-    });
-  });
-
-  it("asks where the location given sits with no other document beside it", () => {
-    assert(areRepoPaths(PATHS));
-    const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const place = { file, index: 0 };
-    const location = { ...LOCATION, file: webhook };
-    const repointed = { ...LOCATION, file: webhook, holding: REPOINTED_HOLDING };
-    const duplicate: RefusedRecord = {
-      place: { file, index: 1 },
-      refusals: [{ kind: "duplicate", of: place }],
-    };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [{ place, record: repointed }], refused: [] },
-        }),
-    };
-
-    createEvidenceRepointing({
-      recordsFolder,
-      recordsReader,
-      recordsEditor,
-      request: { ...REQUEST, file: webhook },
-      documents: [heldDocument],
-      content: CONTENT,
-    });
-
-    expect(recordsEditor.placeOfAddition).toHaveBeenLastCalledWith({
-      documents: [],
-      addition: ADDITION,
+    expect(repointing).toEqual({
+      outcome: "ok",
+      value: {
+        judged: "repointed",
+        edit: {
+          write: [
+            {
+              file,
+              entries: [
+                { kind: "read", place, evidence: REPOINTED_CHAIN },
+                { kind: "read", place: { file, index: 1 } },
+              ],
+            },
+          ],
+          remove: [],
+          removed: [],
+        },
+        place,
+      },
     });
   });
 
   it("refuses, naming each field, when a field other than evidence differs", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const aloneDocument = { file, document: { version: 2, records: ["added"] } };
-    const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
+    const heldDocument = createHeldDocument(file);
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
     const holding = { ...HOLDING, whyChain: { ...REPOINTED_CHAIN, owner: "capture 02b0c532" } };
@@ -406,22 +355,9 @@ describe("hone authorise --repoint over a held location", () => {
       place: { file, index: 1 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "ok", value: [aloneDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [replacedDocument] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -434,8 +370,7 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
@@ -445,38 +380,21 @@ describe("hone authorise --repoint over a held location", () => {
       outcome: "ok",
       value: { judged: "not-repointable", differing: [["whyChain", "owner"]] },
     });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 
   it("says the location is already held, writing nothing, when it reads the same", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const aloneDocument = { file, document: { version: 2, records: ["added"] } };
-    const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
+    const heldDocument = createHeldDocument(file);
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
     const duplicate: RefusedRecord = {
       place: { file, index: 1 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "ok", value: [aloneDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [replacedDocument] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -489,26 +407,22 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
     });
 
     expect(repointing).toEqual({ outcome: "ok", value: { judged: "already-held", heldIn: file } });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 
   it("says the held location is carried, comparing nothing, when version 1 wrote it", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
+    const heldDocument = createHeldDocument(file);
     const holding: AuthorisedLocation["holding"] = {
       binding: {},
       held: "carried",
-      entry: {},
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "established" },
     };
@@ -518,17 +432,8 @@ describe("hone authorise --repoint over a held location", () => {
       place: { file, index: 1 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file, index: 1 }),
-      replaceEvidence: vi.fn<RecordsEditor["replaceEvidence"]>(),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValueOnce({
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: { ...UNMEASURED, records: [{ place, record: carried }], refused: [duplicate] },
       }),
@@ -536,8 +441,7 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
@@ -547,64 +451,41 @@ describe("hone authorise --repoint over a held location", () => {
       outcome: "ok",
       value: { judged: "held-carried", place },
     });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 
   it("says the location is not held when no record shares its identity", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file, index: 1 }),
-      replaceEvidence: vi.fn<RecordsEditor["replaceEvidence"]>(),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const heldDocument = createHeldDocument(file);
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({ outcome: "ok", value: { ...UNMEASURED, records: [], refused: [] } }),
     };
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
     });
 
     expect(repointing).toEqual({ outcome: "ok", value: { judged: "not-held" } });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 
   it("names the refused records that may hold the location when none reads as holding it", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
+    const heldDocument = createHeldDocument(file);
     const unread: RefusedRecord = {
       place: { file, index: 0 },
       refusals: [{ kind: "form-refused", faults: [{ kind: "root-cause-missing" }] }],
       stated: { ...STATED, file: webhook },
     };
     const elsewhere: RefusedRecord = { ...unread, stated: { ...STATED, file } };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file, index: 1 }),
-      replaceEvidence: vi.fn<RecordsEditor["replaceEvidence"]>(),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValueOnce({
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [unread, elsewhere] },
       }),
@@ -612,8 +493,7 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: {
         ...REQUEST,
         file: webhook,
@@ -630,7 +510,6 @@ describe("hone authorise --repoint over a held location", () => {
       outcome: "ok",
       value: { judged: "held-refused", refused: [unread] },
     });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 
   it.each<{ readonly stating: string; readonly stated: StatedIdentity }>([
@@ -645,24 +524,14 @@ describe("hone authorise --repoint over a held location", () => {
   ])("says not held beside a refused record stating another $stating", ({ stated }) => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
+    const heldDocument = createHeldDocument(file);
     const elsewhere: RefusedRecord = {
       place: { file, index: 0 },
       refusals: [{ kind: "form-refused", faults: [{ kind: "root-cause-missing" }] }],
       stated: { ...STATED, file: webhook, ...stated },
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file, index: 1 }),
-      replaceEvidence: vi.fn<RecordsEditor["replaceEvidence"]>(),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValueOnce({
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [elsewhere] },
       }),
@@ -670,8 +539,7 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: {
         ...REQUEST,
         file: webhook,
@@ -690,21 +558,11 @@ describe("hone authorise --repoint over a held location", () => {
   it("refuses with the reading's refusals of the given record", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
+    const heldDocument = createHeldDocument(file);
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file, index: 1 }),
-      replaceEvidence: vi.fn<RecordsEditor["replaceEvidence"]>(),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValueOnce({
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: {
           ...UNMEASURED,
@@ -721,8 +579,7 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
@@ -735,16 +592,12 @@ describe("hone authorise --repoint over a held location", () => {
         refusals: [{ kind: "unknown-symptom", symptom: "claimed-type" }],
       },
     });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 
   it("refuses with the reading's refusals when the given record is refused on its own", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const aloneDocument = { file, document: { version: 2, records: ["added"] } };
-    const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
+    const heldDocument = createHeldDocument(file);
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
     const duplicate: RefusedRecord = {
@@ -752,22 +605,9 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const refusal: RecordRefusal = { kind: "no-check-named", symptom: "claimed-type" };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "ok", value: [aloneDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [replacedDocument] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -780,8 +620,7 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
@@ -791,14 +630,12 @@ describe("hone authorise --repoint over a held location", () => {
       outcome: "ok",
       value: { judged: "refused", refusals: [refusal] },
     });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 
   it("says the location is not held when the record it repeats is no authorised location", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
+    const heldDocument = createHeldDocument(file);
     const place = { file, index: 0 };
     const debt: Debt = {
       kind: "debt",
@@ -811,17 +648,8 @@ describe("hone authorise --repoint over a held location", () => {
       place: { file, index: 1 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [addedDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file, index: 1 }),
-      replaceEvidence: vi.fn<RecordsEditor["replaceEvidence"]>(),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValueOnce({
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: { ...UNMEASURED, records: [{ place, record: debt }], refused: [duplicate] },
       }),
@@ -829,128 +657,19 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
     });
 
     expect(repointing).toEqual({ outcome: "ok", value: { judged: "not-held" } });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
-  });
-
-  it("fails as the editor does when it cannot replace the evidence", () => {
-    assert(areRepoPaths(PATHS));
-    const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const aloneDocument = { file, document: { version: 2, records: ["added"] } };
-    const failure: RecordsEditFailure = {
-      kind: "records-documents",
-      refusals: [{ kind: "not-a-records-file", file: webhook }],
-    };
-    const place = { file, index: 0 };
-    const location = { ...LOCATION, file: webhook };
-    const repointed = { ...LOCATION, file: webhook, holding: REPOINTED_HOLDING };
-    const duplicate: RefusedRecord = {
-      place: { file, index: 1 },
-      refusals: [{ kind: "duplicate", of: place }],
-    };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "ok", value: [aloneDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "failed", error: failure }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [{ place, record: repointed }], refused: [] },
-        }),
-    };
-
-    const repointing = createEvidenceRepointing({
-      recordsFolder,
-      recordsReader,
-      recordsEditor,
-      request: { ...REQUEST, file: webhook },
-      documents: [heldDocument],
-      content: CONTENT,
-    });
-
-    expect(repointing).toEqual({ outcome: "failed", error: failure });
-  });
-
-  it("fails as the editor does when it cannot write the given record on its own", () => {
-    assert(areRepoPaths(PATHS));
-    const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
-    const failure: RecordsEditFailure = {
-      kind: "records-documents",
-      refusals: [{ kind: "not-a-records-file", file: webhook }],
-    };
-    const place = { file, index: 0 };
-    const location = { ...LOCATION, file: webhook };
-    const duplicate: RefusedRecord = {
-      place: { file, index: 1 },
-      refusals: [{ kind: "duplicate", of: place }],
-    };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "failed", error: failure }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [replacedDocument] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValueOnce({
-        outcome: "ok",
-        value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
-      }),
-    };
-
-    const repointing = createEvidenceRepointing({
-      recordsFolder,
-      recordsReader,
-      recordsEditor,
-      request: { ...REQUEST, file: webhook },
-      documents: [heldDocument],
-      content: CONTENT,
-    });
-
-    expect(repointing).toEqual({ outcome: "failed", error: failure });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 
   it("fails as the reader does when the given record cannot be read on its own", () => {
     assert(areRepoPaths(PATHS));
     const { file, webhook, recordsFolder } = PATHS;
-    const heldDocument = { file, document: { version: 2, records: ["held"] } };
-    const addedDocument = { file, document: { version: 2, records: ["held", "added"] } };
-    const aloneDocument = { file, document: { version: 2, records: ["added"] } };
-    const replacedDocument = { file, document: { version: 2, records: ["replaced"] } };
+    const heldDocument = createHeldDocument(file);
     const failure: RecordsEditFailure = {
       kind: "records-documents",
       refusals: [{ kind: "not-a-records-file", file: webhook }],
@@ -961,22 +680,9 @@ describe("hone authorise --repoint over a held location", () => {
       place: { file, index: 1 },
       refusals: [{ kind: "duplicate", of: place }],
     };
-    const recordsEditor: EvidenceRepointingPorts["recordsEditor"] = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: [addedDocument] })
-        .mockReturnValueOnce({ outcome: "ok", value: [aloneDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValueOnce({ file, index: 1 })
-        .mockReturnValueOnce(place),
-      replaceEvidence: vi
-        .fn<RecordsEditor["replaceEvidence"]>()
-        .mockReturnValue({ outcome: "ok", value: [replacedDocument] }),
-    };
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi
-        .fn<RecordsReader["recordsReadingOf"]>()
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -986,14 +692,12 @@ describe("hone authorise --repoint over a held location", () => {
 
     const repointing = createEvidenceRepointing({
       recordsFolder,
-      recordsReader,
-      recordsEditor,
+      records,
       request: { ...REQUEST, file: webhook },
       documents: [heldDocument],
       content: CONTENT,
     });
 
     expect(repointing).toEqual({ outcome: "failed", error: failure });
-    expect(recordsEditor.replaceEvidence).not.toHaveBeenCalled();
   });
 });

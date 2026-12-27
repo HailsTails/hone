@@ -1,7 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
+import type {
+  HeldRecords,
+  RecordsSource,
+} from "../../../application/ports/records/records-source.ts";
 import type { FoundTreeExceptions } from "../../../application/ports/upgrade/exception-repository.ts";
 import type { FoundTreeRecordsSource } from "../../../application/ports/upgrade/found-tree-records-source.ts";
 import type { FoundTreeTextPort } from "../../../application/ports/upgrade/found-tree-text.ts";
@@ -18,7 +21,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import type { WrittenRecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import type { StructuralExceptionEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
@@ -134,14 +137,20 @@ const AUTHORISED_DOCUMENT = {
     version: 2,
     records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: ENTRY }],
   },
-} satisfies Omit<RecordsDocument, "file"> & { readonly file: string };
+} satisfies Omit<WrittenRecordsDocument, "file"> & { readonly file: string };
 
 const createFoundTreeExceptions = (): FoundTreeExceptions => ({
   readAt: vi.fn<FoundTreeExceptions["readAt"]>().mockReturnValue({ outcome: "ok", value: [ENTRY] }),
 });
 
-const createRecordsSource = (documents: readonly RecordsDocument[]): RecordsSource => ({
-  read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: documents }),
+const NOTHING_HELD: HeldRecords = {
+  documents: [],
+  mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
+  mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
+};
+
+const createRecordsSource = (held: HeldRecords): RecordsSource => ({
+  read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: held }),
   readAt: vi.fn<RecordsSource["readAt"]>(),
 });
 
@@ -242,7 +251,7 @@ const createTeamRecordsSource = (request: {
   return createFoundTreeRecordsSource({
     recordsFolder: request.recordsFolder,
     selectionFile: request.selectionFile,
-    source: createRecordsSource([]),
+    source: createRecordsSource(NOTHING_HELD),
     exceptions: {
       readAt: vi
         .fn<FoundTreeExceptions["readAt"]>()
@@ -269,11 +278,22 @@ describe("createFoundTreeRecordsSource", () => {
     assert(selectionFile.outcome === "ok");
     const file = createRepoPath("hone-records/debt/loop-keyword.json");
     assert(file.outcome === "ok");
-    const written: RecordsDocument = { file: file.value, document: { version: 2, records: [] } };
+    const held: HeldRecords = {
+      ...NOTHING_HELD,
+      documents: [
+        {
+          file: file.value,
+          entries: [
+            { kind: "read", place: { file: file.value, index: 0 } },
+            { kind: "read", place: { file: file.value, index: 1 } },
+          ],
+        },
+      ],
+    };
     const source = createFoundTreeRecordsSource({
       recordsFolder: recordsFolder.value,
       selectionFile: selectionFile.value,
-      source: createRecordsSource([written]),
+      source: createRecordsSource(held),
       exceptions: createFoundTreeExceptions(),
       foundTree: {
         readText: vi
@@ -286,7 +306,7 @@ describe("createFoundTreeRecordsSource", () => {
 
     const read = source.read();
 
-    expect(read).toEqual({ outcome: "ok", value: [written] });
+    expect(read).toEqual({ outcome: "ok", value: held });
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
@@ -296,7 +316,7 @@ describe("createFoundTreeRecordsSource", () => {
     assert(selectionFile.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const underlying = createRecordsSource([]);
+    const underlying = createRecordsSource(NOTHING_HELD);
     const exceptions = createFoundTreeExceptions();
     const foundTree: FoundTreeTextPort = {
       readText: vi
@@ -336,7 +356,7 @@ describe("createFoundTreeRecordsSource", () => {
     const source = createFoundTreeRecordsSource({
       recordsFolder: recordsFolder.value,
       selectionFile: selectionFile.value,
-      source: createRecordsSource([]),
+      source: createRecordsSource(NOTHING_HELD),
       exceptions: createFoundTreeExceptions(),
       foundTree: {
         readText: vi.fn<FoundTreeTextPort["readText"]>().mockReturnValue({
@@ -560,7 +580,7 @@ describe("createFoundTreeRecordsSourceFactory", () => {
         .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
     };
     const recordsSourceOf = createSourceFactory({
-      recordsSourceOf: () => createRecordsSource([]),
+      recordsSourceOf: () => createRecordsSource(NOTHING_HELD),
       exceptionsOf: createFoundTreeExceptions,
       foundTree,
     });

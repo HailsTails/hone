@@ -28,6 +28,7 @@ describe("recordsFailureSchema", () => {
           ruleSet: "acme",
           settingsFile: "config/hone.config.json",
         },
+        { kind: "place-unread", file: "hone-records/debt/claimed-type.json", index: 3 },
       ],
     };
 

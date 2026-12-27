@@ -3,12 +3,14 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../../../domain/records/hone-records/hone-record.ts";
+import type { RecordsDocument } from "../../../domain/records/hone-records/records-edit.ts";
 import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { BaseReads } from "../../ports/base-reads.ts";
-import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
+import type { HeldRecords } from "../../ports/records/records-source.ts";
 import type { FoundTreeRecordsSource } from "../../ports/upgrade/found-tree-records-source.ts";
 import { createFoundTreeStages } from "./found-tree-stages.ts";
 
@@ -35,21 +37,41 @@ const READING: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
+const createHeldDocuments = (file: RepoPath): readonly RecordsDocument[] => [
+  {
+    file,
+    entries: [
+      { kind: "read", place: { file, index: 0 } },
+      { kind: "read", place: { file, index: 1 } },
+    ],
+  },
+];
+
 describe("createFoundTreeStages", () => {
   it("judges the working records against the records the found tree's version 1 entries become", () => {
+    const file = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(file.outcome === "ok");
+    const documents = createHeldDocuments(file.value);
+    const mapDocumentsToReading = vi
+      .fn<HeldRecords["mapDocumentsToReading"]>()
+      .mockReturnValue({ outcome: "ok", value: READING });
     const source: FoundTreeRecordsSource = {
-      read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+      read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          documents,
+          mapDocumentsToReading,
+          mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
+        },
+      }),
       readAt: vi
         .fn<FoundTreeRecordsSource["readAt"]>()
         .mockReturnValue({ outcome: "ok", value: { documents: [], unmapped: [] } }),
     };
-    const recordsReadingOf = vi
-      .fn<RecordsReader["recordsReadingOf"]>()
-      .mockReturnValue({ outcome: "ok", value: READING });
     const sourceFor = vi
       .fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>()
       .mockReturnValue(source);
-    const stages = createFoundTreeStages({ sourceFor, recordsReader: { recordsReadingOf } });
+    const stages = createFoundTreeStages({ sourceFor });
 
     const records = stages.records({
       content: CONTENT,
@@ -59,14 +81,14 @@ describe("createFoundTreeStages", () => {
     expect({
       records,
       sourceFor: sourceFor.mock.calls,
-      judged: recordsReadingOf.mock.calls,
+      judged: mapDocumentsToReading.mock.calls,
     }).toEqual({
       records: { outcome: "ok", value: READING },
       sourceFor: [[{ content: CONTENT }]],
       judged: [
         [
           {
-            documents: [],
+            documents,
             content: CONTENT,
             base: { measured: "yes", documents: [], unmapped: [] },
           },
@@ -80,18 +102,27 @@ describe("createFoundTreeStages", () => {
       kind: "found-tree-records-unreadable",
       failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
     };
-    const recordsReadingOf = vi
-      .fn<RecordsReader["recordsReadingOf"]>()
+    const file = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(file.outcome === "ok");
+    const documents = createHeldDocuments(file.value);
+    const mapDocumentsToReading = vi
+      .fn<HeldRecords["mapDocumentsToReading"]>()
       .mockReturnValue({ outcome: "ok", value: READING });
     const stages = createFoundTreeStages({
       sourceFor: () => ({
-        read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
+        read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({
+          outcome: "ok",
+          value: {
+            documents,
+            mapDocumentsToReading,
+            mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
+          },
+        }),
         readAt: vi.fn<FoundTreeRecordsSource["readAt"]>().mockReturnValue({
           outcome: "failed",
           error: unreadable,
         }),
       }),
-      recordsReader: { recordsReadingOf },
     });
 
     const records = stages.records({
@@ -99,12 +130,12 @@ describe("createFoundTreeStages", () => {
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 
-    expect({ records, judged: recordsReadingOf.mock.calls }).toEqual({
+    expect({ records, judged: mapDocumentsToReading.mock.calls }).toEqual({
       records: { outcome: "ok", value: READING },
       judged: [
         [
           {
-            documents: [],
+            documents,
             content: CONTENT,
             base: {
               measured: "no",
@@ -130,7 +161,6 @@ describe("createFoundTreeStages", () => {
         }),
         readAt: vi.fn<FoundTreeRecordsSource["readAt"]>(),
       }),
-      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 
     const records = stages.records({
@@ -154,7 +184,6 @@ describe("createFoundTreeStages", () => {
     const stages = createFoundTreeStages({
       sourceFor:
         vi.fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>(),
-      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 
     const renamed = stages.renamed({ renamedSinceBase: vi.fn<BaseReads["renamed"]>() });
@@ -166,7 +195,6 @@ describe("createFoundTreeStages", () => {
     const stages = createFoundTreeStages({
       sourceFor:
         vi.fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>(),
-      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 
     const touched = stages.touched({
@@ -184,7 +212,6 @@ describe("createFoundTreeStages", () => {
     const stages = createFoundTreeStages({
       sourceFor:
         vi.fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>(),
-      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 
     const touched = stages.touched({
@@ -202,7 +229,6 @@ describe("createFoundTreeStages", () => {
     const stages = createFoundTreeStages({
       sourceFor:
         vi.fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>(),
-      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 
     const touched = stages.touched({

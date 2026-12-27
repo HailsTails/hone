@@ -13,17 +13,16 @@ import type {
 import type {
   RecordPlace,
   RecordRefusal,
-  RecordsDocument,
   RecordsDocumentRefusal,
 } from "../../domain/records/hone-records/hone-record.ts";
+import type { RecordsDocument } from "../../domain/records/hone-records/records-edit.ts";
 import type { WhyChain } from "../../domain/records/why-chain.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/rule-set-facts.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
-import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
-import type { RecordsReader } from "../ports/records/records-reader.ts";
+import type { HeldRecords } from "../ports/records/records-source.ts";
+import type { ReadRecords } from "./addition-judgement.ts";
 import { createAuthorising } from "./authorising.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
@@ -173,36 +172,12 @@ const UNMEASURED = {
   base: { measured: "no", base: { state: "not-given" } },
 } as const;
 
-const createDocument = (request: {
-  readonly file: RepoPath;
-  readonly records: readonly unknown[];
-}): RecordsDocument => ({
-  file: request.file,
-  document: { version: 2, records: request.records },
-});
-
-const createNotARecordsDocument = (request: {
-  readonly file: RepoPath;
-}): readonly RecordsDocumentRefusal[] => [{ kind: "not-a-records-file", file: request.file }];
-
 type RefusalRow = { readonly refusal: RecordRefusal };
 
 describe("the authorised location a person's arguments write", () => {
   it("writes one record from the arguments, with the why chain the person gave", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const webhookDocument = createDocument({
-      file: recordsFile,
-      records: [{ ...WEBHOOK_ENTRY, file: webhook }],
-    });
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [webhookDocument] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
 
     const authorising = createAuthorising({
       recordsFolder,
@@ -211,76 +186,80 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+      records: {
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: { ...UNMEASURED, records: [], refused: [] },
         }),
       },
-      recordsEditor,
     });
 
     expect(authorising).toEqual({
       outcome: "ok",
-      value: { judged: "accepted", edit: { write: [webhookDocument], remove: [] } },
+      value: {
+        judged: "accepted",
+        edit: {
+          write: [
+            {
+              file: recordsFile,
+              entries: [{ kind: "added", record: { ...WEBHOOK_LOCATION, file: webhook } }],
+            },
+          ],
+          remove: [],
+          removed: [],
+        },
+      },
     });
   });
 
-  it("hands the editor the arguments as one record for the symptom's authorised-locations file", () => {
+  it("reads the arguments as one record for the symptom's authorised-locations file", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
+
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
+    });
+
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
+        value: { ...UNMEASURED, records: [], refused: [] },
       }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
     };
 
     createAuthorising({
       recordsFolder,
       request: { ...REQUEST, file: webhook },
       documents: [],
-      content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
-      }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused: [] },
-        }),
-      },
-      recordsEditor,
+      content,
+      records,
     });
 
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
-      documents: [],
-      additions: [
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
+      documents: [
         {
           file: recordsFile,
-          record: { ...WEBHOOK_LOCATION, file: webhook },
+          entries: [{ kind: "added", record: { ...WEBHOOK_LOCATION, file: webhook } }],
         },
       ],
+      content,
+      base: UNMEASURED.base,
     });
   });
 
   it("files a record that names one check under its symptom, and keeps the check in the record", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
+
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
+    });
+
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
+        value: { ...UNMEASURED, records: [], refused: [] },
       }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
     };
 
     createAuthorising({
@@ -291,42 +270,36 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: TOOL_RULE_SET, name: "claimed-type#cast-expressions" },
       },
       documents: [],
-      content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
-      }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused: [] },
-        }),
-      },
-      recordsEditor,
+      content,
+      records,
     });
 
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
-      documents: [],
-      additions: [
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
+      documents: [
         {
           file: recordsFile,
-          record: { ...WEBHOOK_LOCATION, file: webhook, answers: "claimed-type#cast-expressions" },
+          entries: [
+            {
+              kind: "added",
+              record: {
+                ...WEBHOOK_LOCATION,
+                file: webhook,
+                answers: "claimed-type#cast-expressions",
+              },
+            },
+          ],
         },
       ],
+      content,
+      base: UNMEASURED.base,
     });
   });
 
-  it("hands the editor the outside party a symptom that binds one is authorised for", () => {
+  it("reads the outside party a symptom that binds one is authorised for", () => {
     const outside = "hone-records/authorised-locations/outside-import-past-a-boundary.json";
     const paths = { ...WEBHOOK_PATHS, outsideFile: outside };
     assert(areRepoPaths(paths));
-    const { recordsFolder, webhook, recordsFile, outsideFile } = paths;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [] }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
+    const { recordsFolder, webhook, outsideFile } = paths;
 
     const outsideImport: Symptom = {
       ...CLAIMED_TYPE,
@@ -338,6 +311,13 @@ describe("the authorised location a person's arguments write", () => {
     };
     const catalogue = { ...REPORT_CATALOGUE, symptoms: [CLAIMED_TYPE, outsideImport] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
+        outcome: "ok",
+        value: { ...UNMEASURED, records: [], refused: [] },
+      }),
+    };
 
     createAuthorising({
       recordsFolder,
@@ -352,32 +332,32 @@ describe("the authorised location a person's arguments write", () => {
       },
       documents: [],
       content,
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused: [] },
-        }),
-      },
-      recordsEditor,
+      records,
     });
 
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
-      documents: [],
-      additions: [
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
+      documents: [
         {
           file: outsideFile,
-          record: {
-            ...WEBHOOK_LOCATION,
-            file: webhook,
-            answers: "outside-import-past-a-boundary#import-or-require",
-            outsideParty: "stripe",
-          },
+          entries: [
+            {
+              kind: "added",
+              record: {
+                ...WEBHOOK_LOCATION,
+                file: webhook,
+                answers: "outside-import-past-a-boundary#import-or-require",
+                outsideParty: "stripe",
+              },
+            },
+          ],
         },
       ],
+      content,
+      base: UNMEASURED.base,
     });
   });
 
-  it("hands the editor the target type a symptom that binds one is authorised for", () => {
+  it("reads the target type a symptom that binds one is authorised for", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
 
@@ -391,66 +371,62 @@ describe("the authorised location a person's arguments write", () => {
         },
       ],
     };
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
 
     const catalogue = { ...REPORT_CATALOGUE, symptoms: [castSite] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
+        outcome: "ok",
+        value: { ...UNMEASURED, records: [], refused: [] },
+      }),
+    };
 
     createAuthorising({
       recordsFolder,
       request: { ...REQUEST, file: webhook, targetType: "ReadonlyArray<RowShape>" },
       documents: [],
       content,
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused: [] },
-        }),
-      },
-      recordsEditor,
+      records,
     });
 
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
-      documents: [],
-      additions: [
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
+      documents: [
         {
           file: recordsFile,
-          record: { ...WEBHOOK_LOCATION, file: webhook, targetType: "ReadonlyArray<RowShape>" },
+          entries: [
+            {
+              kind: "added",
+              record: { ...WEBHOOK_LOCATION, file: webhook, targetType: "ReadonlyArray<RowShape>" },
+            },
+          ],
         },
       ],
+      content,
+      base: UNMEASURED.base,
     });
   });
 
-  it("hands the reader a location naming an outside party as given, and refuses it as the reader does on a symptom that binds none", () => {
+  it("reads a location naming an outside party as given, and refuses it as the reader does on a symptom that binds none", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
     const refusal: RecordRefusal = {
       kind: "specific-not-bound",
       symptom: "claimed-type",
       specific: "outside-party",
     };
     const refused = [{ place: { file: recordsFile, index: 0 }, refusals: [refusal] }];
+
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
+    });
+
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
+        outcome: "ok",
+        value: { ...UNMEASURED, records: [], refused },
+      }),
+    };
 
     const authorising = createAuthorising({
       recordsFolder,
@@ -461,58 +437,45 @@ describe("the authorised location a person's arguments write", () => {
         outsideParty: "stripe",
       },
       documents: [],
-      content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
-      }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused },
-        }),
-      },
-      recordsEditor,
+      content,
+      records,
     });
 
     expect(authorising).toEqual({
       outcome: "ok",
       value: { judged: "refused", refusals: [refusal] },
     });
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledExactlyOnceWith({
-      documents: [],
-      additions: [
+    expect(records.mapDocumentsToReading).toHaveBeenCalledExactlyOnceWith({
+      documents: [
         {
           file: recordsFile,
-          record: {
-            ...WEBHOOK_LOCATION,
-            file: webhook,
-            answers: "claimed-type#cast-expressions",
-            outsideParty: "stripe",
-          },
+          entries: [
+            {
+              kind: "added",
+              record: {
+                ...WEBHOOK_LOCATION,
+                file: webhook,
+                answers: "claimed-type#cast-expressions",
+                outsideParty: "stripe",
+              },
+            },
+          ],
         },
       ],
+      content,
+      base: UNMEASURED.base,
     });
   });
 
-  it("hands the reader a location on a symptom with no authorised-location correct use, and refuses it as the reader does", () => {
+  it("reads a location on a symptom with no authorised-location correct use, and refuses it as the reader does", () => {
     const paths = {
       ...WEBHOOK_PATHS,
       loopFile: "hone-records/authorised-locations/loop-keyword.json",
     };
     assert(areRepoPaths(paths));
-    const { recordsFolder, webhook, recordsFile, loopFile } = paths;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
+    const { recordsFolder, webhook, loopFile } = paths;
     const refusal: RecordRefusal = { kind: "no-authorised-correct-use", symptom: "loop-keyword" };
-    const refused = [{ place: { file: recordsFile, index: 0 }, refusals: [refusal] }];
+    const refused = [{ place: { file: loopFile, index: 0 }, refusals: [refusal] }];
 
     const loopKeyword: Symptom = {
       ...CLAIMED_TYPE,
@@ -523,6 +486,13 @@ describe("the authorised location a person's arguments write", () => {
     const catalogue = { ...REPORT_CATALOGUE, symptoms: [CLAIMED_TYPE, loopKeyword] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
+        outcome: "ok",
+        value: { ...UNMEASURED, records: [], refused },
+      }),
+    };
+
     const authorising = createAuthorising({
       recordsFolder,
       request: {
@@ -532,27 +502,27 @@ describe("the authorised location a person's arguments write", () => {
       },
       documents: [],
       content,
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused },
-        }),
-      },
-      recordsEditor,
+      records,
     });
 
     expect(authorising).toEqual({
       outcome: "ok",
       value: { judged: "refused", refusals: [refusal] },
     });
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledExactlyOnceWith({
-      documents: [],
-      additions: [
+    expect(records.mapDocumentsToReading).toHaveBeenCalledExactlyOnceWith({
+      documents: [
         {
           file: loopFile,
-          record: { ...WEBHOOK_LOCATION, file: webhook, answers: "loop-keyword" },
+          entries: [
+            {
+              kind: "added",
+              record: { ...WEBHOOK_LOCATION, file: webhook, answers: "loop-keyword" },
+            },
+          ],
         },
       ],
+      content,
+      base: UNMEASURED.base,
     });
   });
 
@@ -563,17 +533,6 @@ describe("the authorised location a person's arguments write", () => {
   ])("refuses what the reading refuses as $refusal.kind, and writes nothing", ({ refusal }) => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
     const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
     const authorising = createAuthorising({
@@ -583,8 +542,8 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+      records: {
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             ...UNMEASURED,
@@ -593,7 +552,6 @@ describe("the authorised location a person's arguments write", () => {
           },
         }),
       },
-      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -606,17 +564,17 @@ describe("the authorised location a person's arguments write", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     assert(areRepoPaths(WEBHOOK_PATHS));
-    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
+    const { recordsFolder, webhook } = WEBHOOK_PATHS;
+
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
+    });
+
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
+        value: { ...UNMEASURED, records: [], refused: [] },
       }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
     };
 
     createAuthorising({
@@ -627,26 +585,19 @@ describe("the authorised location a person's arguments write", () => {
         answers: { ruleSet: { name: acme.value }, name: "claimed-type" },
       },
       documents: [],
-      content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
-      }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused: [] },
-        }),
-      },
-      recordsEditor,
+      content,
+      records,
     });
 
-    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
-      documents: [],
-      additions: [
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
+      documents: [
         {
           file: "hone-records/acme/authorised-locations/claimed-type.json",
-          record: { ...WEBHOOK_LOCATION, file: webhook },
+          entries: [{ kind: "added", record: { ...WEBHOOK_LOCATION, file: webhook } }],
         },
       ],
+      content,
+      base: UNMEASURED.base,
     });
   });
 
@@ -657,29 +608,27 @@ describe("the authorised location a person's arguments write", () => {
       unrelated: "hone-records/debt/claimed-type.json",
     };
     assert(areRepoPaths(paths));
-    const { recordsFolder, webhook, recordsFile, other, unrelated } = paths;
-    const webhookEntry = { ...WEBHOOK_ENTRY, file: webhook };
-    const webhookDocument = createDocument({ file: recordsFile, records: [webhookEntry] });
-    const bothDocument = createDocument({
+    const { recordsFolder, recordsFile, other, unrelated } = paths;
+    const webhookDocument: RecordsDocument = {
       file: recordsFile,
-      records: [webhookEntry, { ...WEBHOOK_ENTRY, file: other }],
-    });
-    const unrelatedDocument = createDocument({ file: unrelated, records: [] });
-    const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
+      entries: [{ kind: "read", place: { file: recordsFile, index: 0 } }],
+    };
+    const bothDocument: RecordsDocument = {
+      file: recordsFile,
+      entries: [
+        { kind: "read", place: { file: recordsFile, index: 0 } },
+        { kind: "added", record: { ...WEBHOOK_LOCATION, file: other } },
+      ],
+    };
+    const unrelatedDocument: RecordsDocument = { file: unrelated, entries: [] };
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
     });
-    const recordsReader: Pick<RecordsReader, "recordsReadingOf"> = {
-      recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [] },
       }),
-    };
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [bothDocument] }),
-      placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>().mockReturnValue(otherPlace),
     };
 
     const authorised = createAuthorising({
@@ -687,15 +636,14 @@ describe("the authorised location a person's arguments write", () => {
       request: { ...REQUEST, file: other },
       documents: [webhookDocument, unrelatedDocument],
       content,
-      recordsReader,
-      recordsEditor,
+      records,
     });
 
     expect(authorised).toEqual({
       outcome: "ok",
-      value: { judged: "accepted", edit: { write: [bothDocument], remove: [] } },
+      value: { judged: "accepted", edit: { write: [bothDocument], remove: [], removed: [] } },
     });
-    expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
+    expect(records.mapDocumentsToReading).toHaveBeenCalledWith({
       documents: [unrelatedDocument, bothDocument],
       content,
       base: { measured: "no", base: { state: "not-given" } },
@@ -703,15 +651,12 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("writes nothing for a record the file already holds, and says where", () => {
-    const paths = { ...WEBHOOK_PATHS, other: "src/adapters/other-webhook.ts" };
-    assert(areRepoPaths(paths));
-    const { recordsFolder, webhook, recordsFile, other } = paths;
-    const webhookEntry = { ...WEBHOOK_ENTRY, file: webhook };
-    const webhookDocument = createDocument({ file: recordsFile, records: [webhookEntry] });
-    const bothDocument = createDocument({
+    assert(areRepoPaths(WEBHOOK_PATHS));
+    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
+    const webhookDocument: RecordsDocument = {
       file: recordsFile,
-      records: [webhookEntry, { ...WEBHOOK_ENTRY, file: other }],
-    });
+      entries: [{ kind: "read", place: { file: recordsFile, index: 0 } }],
+    };
     const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
     const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
 
@@ -722,8 +667,8 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+      records: {
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -731,12 +676,6 @@ describe("the authorised location a person's arguments write", () => {
             ...UNMEASURED,
           },
         }),
-      },
-      recordsEditor: {
-        documentsWithAdded: vi
-          .fn<RecordsEditor["documentsWithAdded"]>()
-          .mockReturnValue({ outcome: "ok", value: [bothDocument] }),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>().mockReturnValue(otherPlace),
       },
     });
 
@@ -752,18 +691,7 @@ describe("the authorised location a person's arguments write", () => {
   it("accepts the added record when the reading refuses only a record at another place", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
     const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
-    const webhookDocument = createDocument({
-      file: recordsFile,
-      records: [{ ...WEBHOOK_ENTRY, file: webhook }],
-    });
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi
-        .fn<RecordsEditor["documentsWithAdded"]>()
-        .mockReturnValue({ outcome: "ok", value: [webhookDocument] }),
-      placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>().mockReturnValue(addedPlace),
-    };
 
     const authorising = createAuthorising({
       recordsFolder,
@@ -772,8 +700,8 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+      records: {
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -787,7 +715,6 @@ describe("the authorised location a person's arguments write", () => {
           },
         }),
       },
-      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -795,8 +722,14 @@ describe("the authorised location a person's arguments write", () => {
       value: {
         judged: "accepted",
         edit: {
-          write: [webhookDocument],
+          write: [
+            {
+              file: recordsFile,
+              entries: [{ kind: "added", record: { ...WEBHOOK_LOCATION, file: webhook } }],
+            },
+          ],
           remove: [],
+          removed: [],
         },
       },
     });
@@ -805,17 +738,6 @@ describe("the authorised location a person's arguments write", () => {
   it("refuses a why chain the reading refuses at the added record's place, and writes nothing", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
     const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
     const authorising = createAuthorising({
@@ -825,8 +747,8 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+      records: {
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -840,7 +762,6 @@ describe("the authorised location a person's arguments write", () => {
           },
         }),
       },
-      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -856,17 +777,6 @@ describe("the authorised location a person's arguments write", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
     const otherPlace: RecordPlace = { file: recordsFile, index: 1 };
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
     const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
 
     const authorising = createAuthorising({
@@ -876,8 +786,8 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+      records: {
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -894,7 +804,6 @@ describe("the authorised location a person's arguments write", () => {
           },
         }),
       },
-      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -910,20 +819,13 @@ describe("the authorised location a person's arguments write", () => {
   });
 
   it("refuses a symptom the reading does not find in the catalogue", () => {
-    assert(areRepoPaths(WEBHOOK_PATHS));
-    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
+    const paths = {
+      ...WEBHOOK_PATHS,
+      unknownFile: "hone-records/authorised-locations/no-such-symptom.json",
     };
-    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, webhook, unknownFile } = paths;
+    const addedPlace: RecordPlace = { file: unknownFile, index: 0 };
 
     const authorising = createAuthorising({
       recordsFolder,
@@ -936,8 +838,8 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
+      records: {
+        mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
           outcome: "ok",
           value: {
             records: [],
@@ -951,7 +853,6 @@ describe("the authorised location a person's arguments write", () => {
           },
         }),
       },
-      recordsEditor,
     });
 
     expect(authorising).toEqual({
@@ -965,18 +866,9 @@ describe("the authorised location a person's arguments write", () => {
 
   it("refuses a symptom whose name cannot name a records file, and edits nothing", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
-    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
+    const { recordsFolder, webhook } = WEBHOOK_PATHS;
+    const records: ReadRecords["records"] = {
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
     };
 
     const authorising = createAuthorising({
@@ -990,13 +882,7 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused: [] },
-        }),
-      },
-      recordsEditor,
+      records,
     });
 
     expect(authorising).toEqual({
@@ -1012,57 +898,15 @@ describe("the authorised location a person's arguments write", () => {
         ],
       },
     });
-    expect(recordsEditor.documentsWithAdded).not.toHaveBeenCalled();
-  });
-
-  it("fails, rather than rewrite, when a records file it would add to is not a records document", () => {
-    assert(areRepoPaths(WEBHOOK_PATHS));
-    const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const addedPlace: RecordPlace = { file: recordsFile, index: 0 };
-    const editFailure: RecordsEditFailure = {
-      kind: "records-documents",
-      refusals: createNotARecordsDocument({ file: recordsFile }),
-    };
-
-    const authorising = createAuthorising({
-      recordsFolder,
-      request: { ...REQUEST, file: webhook },
-      documents: [{ file: recordsFile, document: { records: [] } }],
-      content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
-      }),
-      recordsReader: {
-        recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>().mockReturnValue({
-          outcome: "ok",
-          value: { ...UNMEASURED, records: [], refused: [] },
-        }),
-      },
-      recordsEditor: {
-        documentsWithAdded: vi
-          .fn<RecordsEditor["documentsWithAdded"]>()
-          .mockReturnValue({ outcome: "failed", error: editFailure }),
-        placeOfAddition: vi.fn<RecordsEditor["placeOfAddition"]>().mockReturnValue(addedPlace),
-      },
-    });
-
-    expect(authorising).toEqual({ outcome: "failed", error: editFailure });
+    expect(records.mapDocumentsToReading).not.toHaveBeenCalled();
   });
 
   it("fails with the reading's refusals when the documents it would write cannot be read as records", () => {
     assert(areRepoPaths(WEBHOOK_PATHS));
     const { recordsFolder, webhook, recordsFile } = WEBHOOK_PATHS;
-    const notARecordsDocument = createNotARecordsDocument({ file: recordsFile });
-    const recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition"> = {
-      documentsWithAdded: vi.fn<RecordsEditor["documentsWithAdded"]>().mockReturnValue({
-        outcome: "ok",
-        value: [
-          createDocument({ file: recordsFile, records: [{ ...WEBHOOK_ENTRY, file: webhook }] }),
-        ],
-      }),
-      placeOfAddition: vi
-        .fn<RecordsEditor["placeOfAddition"]>()
-        .mockReturnValue({ file: recordsFile, index: 0 }),
-    };
+    const notARecordsDocument: readonly RecordsDocumentRefusal[] = [
+      { kind: "not-a-records-file", file: recordsFile },
+    ];
 
     const authorising = createAuthorising({
       recordsFolder,
@@ -1071,12 +915,11 @@ describe("the authorised location a person's arguments write", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
       }),
-      recordsReader: {
-        recordsReadingOf: vi
-          .fn<RecordsReader["recordsReadingOf"]>()
+      records: {
+        mapDocumentsToReading: vi
+          .fn<HeldRecords["mapDocumentsToReading"]>()
           .mockReturnValue({ outcome: "failed", error: notARecordsDocument }),
       },
-      recordsEditor,
     });
 
     expect(authorising).toEqual({

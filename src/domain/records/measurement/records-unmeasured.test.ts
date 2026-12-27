@@ -46,7 +46,6 @@ const CARRIED_LOCATION = {
   holding: {
     binding: {},
     held: "carried",
-    entry: { reason: "Kept." },
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },

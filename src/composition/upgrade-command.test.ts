@@ -6,7 +6,7 @@ import type { FileTextPort } from "../application/ports/file-system/file-text-po
 import type { GitPort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { HeldRecords } from "../application/ports/records/records-source.ts";
 import type { ExceptionRepository } from "../application/ports/upgrade/exception-repository.ts";
 import type { CreateFoundTreeRecordsSource } from "../application/ports/upgrade/found-tree-records-source.ts";
 import type { SelectionRepository } from "../application/ports/upgrade/selection-repository.ts";
@@ -21,6 +21,7 @@ import { areRepoPaths } from "../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import type { SelectionReading } from "../domain/settings/upgrade/selection/selection.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
+import { RECORDS_FORMAT } from "../infrastructure/hone-records-folder/writing/records-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { createCommandHandler } from "./composed-command.ts";
 import type { ToolInvocation, ToolPaths } from "./tool-ports.ts";
@@ -51,14 +52,6 @@ const PORTS = {
   createFoundTreeRecordsSourceFactory: vi.fn(),
   mapLoadFailureToDetail: vi.fn(),
   recordsReader: { recordsReadingOf: vi.fn() },
-  recordsEditor: {
-    documentsWithAdded: vi.fn(),
-    placeOfAddition: vi.fn(),
-    mapRepointingsToDocuments: vi.fn(),
-    mapRecountsToDocuments: vi.fn(),
-    documentsWithRemoved: vi.fn(),
-    replaceEvidence: vi.fn(),
-  },
   boundCatalogueOf: vi.fn(),
   settingsFormat: {
     fileOf: vi.fn(),
@@ -68,6 +61,7 @@ const PORTS = {
     mapLayersToDocument: vi.fn(),
   },
   settingsSourcesOf: vi.fn(),
+  recordsFormat: RECORDS_FORMAT,
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
@@ -540,7 +534,14 @@ describe("createFoundTreeReach", () => {
       }),
     });
     const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue({
-      read: () => ({ outcome: "ok", value: [] }),
+      read: () => ({
+        outcome: "ok",
+        value: {
+          documents: [],
+          mapDocumentsToReading: () => ({ outcome: "failed", error: [] }),
+          mapEditToWritten: vi.fn(),
+        },
+      }),
       readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
     });
     const reach = createFoundTreeReach({
@@ -548,9 +549,6 @@ describe("createFoundTreeReach", () => {
         ...command,
         ...portsWithPaths,
         createFoundTreeRecordsSourceFactory: () => foundSource,
-        recordsReader: {
-          recordsReadingOf: () => ({ outcome: "failed", error: [] }),
-        },
       },
       command,
       located,
@@ -597,18 +595,20 @@ describe("createFoundTreeReach", () => {
         value: [{ kind: "file", path: trackedFile.value }],
       }),
     });
-    const recordsReadingOf = vi
-      .fn<RecordsReader["recordsReadingOf"]>()
+    const mapDocumentsToReading = vi
+      .fn<HeldRecords["mapDocumentsToReading"]>()
       .mockReturnValue({ outcome: "ok", value: nothingRead });
     const reach = createFoundTreeReach({
       ports: {
         ...command,
         ...portsWithPaths,
         createFoundTreeRecordsSourceFactory: () => () => ({
-          read: () => ({ outcome: "ok", value: [] }),
+          read: () => ({
+            outcome: "ok",
+            value: { documents: [], mapDocumentsToReading, mapEditToWritten: vi.fn() },
+          }),
           readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
         }),
-        recordsReader: { recordsReadingOf },
       },
       command,
       located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
@@ -621,7 +621,7 @@ describe("createFoundTreeReach", () => {
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 
-    expect({ records, judgedAgainst: recordsReadingOf.mock.calls }).toEqual({
+    expect({ records, judgedAgainst: mapDocumentsToReading.mock.calls }).toEqual({
       records: { outcome: "ok", value: nothingRead },
       judgedAgainst: [
         [{ documents: [], content, base: { measured: "yes", documents: [], unmapped: [] } }],

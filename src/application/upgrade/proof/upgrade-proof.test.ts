@@ -34,6 +34,7 @@ import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/sel
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort, RelativeLocation } from "../../ports/host/path-port.ts";
+import type { RecordsFormat } from "../../ports/records/records-format.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type {
   EffectsApplied,
@@ -403,6 +404,10 @@ const SETTINGS_FORMAT: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDo
   mapDocumentToText: () => "the settings format's text",
 };
 
+const RECORDS_FORMAT = {
+  mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue("records text"),
+};
+
 const kindsOfEveryPlannedFileNew = () =>
   vi
     .fn<EntryKindPort["kindOf"]>()
@@ -586,6 +591,7 @@ const createVersionOneRepository = (request: {
   | "repoRoot"
   | "trackedPaths"
   | "settingsFormat"
+  | "recordsFormat"
   | "settingsFile"
   | "recordsFolder"
   | "ruleSetLayout"
@@ -607,6 +613,7 @@ const createVersionOneRepository = (request: {
   trackedPaths: [],
   mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
   settingsFormat: SETTINGS_FORMAT,
+  recordsFormat: RECORDS_FORMAT,
   settingsFile: request.files.settingsFile,
   recordsFolder: request.files.recordsFolder,
   ruleSetLayout: { removed: [], folders: [] },

@@ -215,8 +215,8 @@ describe("createToolPorts", () => {
     const read = source.read();
     assert(read.outcome === "ok");
 
-    const reading = ports.recordsReader.recordsReadingOf({
-      documents: read.value,
+    const reading = read.value.mapDocumentsToReading({
+      documents: read.value.documents,
       content,
       base: { measured: "no", base: { state: "not-given" } },
     });
@@ -632,7 +632,10 @@ describe("createToolPorts", () => {
       recordsFolder: recordsFolder.value,
     }).createFoundTreeRecordsSourceFactory({
       recordsSourceOf: () => ({
-        read: () => ({ outcome: "ok", value: [] }),
+        read: () => ({
+          outcome: "ok",
+          value: { documents: [], mapDocumentsToReading: vi.fn(), mapEditToWritten: vi.fn() },
+        }),
         readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
       }),
       exceptionsOf: () => ({ readAt: () => ({ outcome: "ok", value: [loopsEntry] }) }),

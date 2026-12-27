@@ -368,7 +368,6 @@ const createCarriedClassInA = (paths: {
     holding: {
       binding: {},
       held: "carried",
-      entry: { reason: "The parser's class is wrapped here." },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "unjudged", cause: "base-not-measured" },
     },
@@ -385,7 +384,6 @@ const createEstablishedClassInA = (paths: {
     holding: {
       binding: {},
       held: "carried",
-      entry: { reason: "The parser's class is wrapped here." },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "established" },
     },
@@ -442,7 +440,6 @@ const createRowLocation = (request: {
     holding: {
       binding: { "target-type": "RowShape" },
       held: "carried",
-      entry: { reason: "Rows are parsed here." },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "established" },
     },
@@ -462,7 +459,6 @@ const createLocatedUuidInIds = (paths: {
     holding: {
       binding: { "outside-party": { kind: "package", dependency: "uuid" } },
       held: "carried",
-      entry: { reason: "uuid stays here." },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "established" },
     },
@@ -496,7 +492,6 @@ const createUnboundLocationInIds = (paths: {
     holding: {
       binding: {},
       held: "carried",
-      entry: { reason: "uuid and zod stay here." },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "established" },
     },
@@ -1183,7 +1178,6 @@ describe("answerFindings, answer", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: { reason: "uuid stays here." },
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "established" },
         },
@@ -3188,7 +3182,6 @@ describe("answerFindings, what the runs measured", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: { reason: "The parser's class is wrapped here." },
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-entry-unmapped" },
         },
@@ -4359,7 +4352,7 @@ describe("answerFindings, debt counts", () => {
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
       file: fileA.value,
       findings: 3,
-      holding: { held: "carried", entry: {}, lacks: [], standing: { judgement: "established" } },
+      holding: { held: "carried", lacks: [], standing: { judgement: "established" } },
     };
     const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
     const noClassInA = createNoClassInA({ fileA: fileA.value });

@@ -31,7 +31,6 @@ const createRowLocation = (request: {
     holding: {
       binding: { "target-type": "RowShape" },
       held: "carried",
-      entry: {},
       lacks: [],
       standing: { judgement: "established" },
     },

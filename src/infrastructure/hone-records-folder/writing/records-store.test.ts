@@ -9,7 +9,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
-import { mapRepointingsToDocuments } from "./records-edit.ts";
+import { createHeldRecords } from "./held-records.ts";
 import { createRecordsStore } from "./records-store.ts";
 
 const REPO_ROOT = "/work/shop";
@@ -62,7 +62,7 @@ describe("the store that writes and removes the files of hone-records", () => {
     });
   });
 
-  it("writes a debt record the editor repointed as text that reads back through the wire as the same record", () => {
+  it("writes a repointed debt record as text that reads back through the wire as the same record", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
@@ -70,8 +70,8 @@ describe("the store that writes and removes the files of hone-records", () => {
     const keptFile = createRepoPath("src/kept.ts");
     assert(keptFile.outcome === "ok");
     const { write, ports } = createPorts({ repoRoot: repoRoot.value });
-    const repointed = mapRepointingsToDocuments({
-      documents: [
+    const held = createHeldRecords({
+      held: [
         {
           file: debtFile.value,
           document: {
@@ -82,10 +82,24 @@ describe("the store that writes and removes the files of hone-records", () => {
           },
         },
       ],
-      repointings: [{ place: { file: debtFile.value, index: 0 }, file: keptFile.value }],
+      recordsReader: { recordsReadingOf: vi.fn() },
     });
-    assert(repointed.outcome === "ok", "the editor repoints the record");
-    createRecordsStore(ports).apply({ edit: { write: repointed.value, remove: [] } });
+    const repointed = held.mapEditToWritten({
+      edit: {
+        write: [
+          {
+            file: debtFile.value,
+            entries: [
+              { kind: "read", place: { file: debtFile.value, index: 0 }, file: keptFile.value },
+            ],
+          },
+        ],
+        remove: [],
+        removed: [],
+      },
+    });
+    assert(repointed.outcome === "ok", "the held records write the repointed record");
+    createRecordsStore(ports).apply({ edit: repointed.value });
     const written = write.mock.lastCall;
     assert(written !== undefined, "the store writes the document");
     const read = mapTextToJson({ text: written[0].text });

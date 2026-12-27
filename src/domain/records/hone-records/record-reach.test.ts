@@ -226,7 +226,6 @@ const createCastLocation = (paths: { readonly adapter: RepoPath }): AuthorisedLo
   holding: {
     binding: {},
     held: "carried",
-    entry: { reason: "Kept." },
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
@@ -257,7 +256,6 @@ const createCastLocationOffTheCatalogue = (paths: {
 
 const CARRIED_HOLDING: Carried<AuthorisedLocationLack> = {
   held: "carried",
-  entry: {},
   lacks: ["case", "owes", "whyChain"],
   standing: { judgement: "unjudged", cause: "base-not-measured" },
 };

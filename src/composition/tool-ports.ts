@@ -7,7 +7,7 @@ import type { FileRemovalPort } from "../application/ports/file-system/file-remo
 import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitTreePort } from "../application/ports/git-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
+import type { RecordsFormat } from "../application/ports/records/records-format.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type {
@@ -50,13 +50,13 @@ export type ToolPorts = VersionOneToolPorts &
     readonly recordsSourceOf: RecordsSourceOf;
     readonly createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf;
     readonly recordsReader: RecordsReader;
-    readonly recordsEditor: RecordsEditor;
     readonly fileCreation: FileCreationPort;
     readonly fileRemoval: FileRemovalPort;
     readonly directoryRemoval: DirectoryRemovalPort;
     readonly entryKind: EntryKindPort;
     readonly boundCatalogueOf: BoundCatalogueOf;
     readonly settingsFormat: SettingsFileFormat;
+    readonly recordsFormat: RecordsFormat;
     readonly settingsSourcesOf: SettingsSourcesOf;
     readonly checkPieceSourceOf: CheckPieceSourceOf;
     readonly versionOneProjectionOf: VersionOneProjectionPortOf;

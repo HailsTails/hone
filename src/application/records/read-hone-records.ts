@@ -15,7 +15,7 @@ import { createGitFailedAvailability } from "../../domain/repository/git-failed-
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { Result } from "../../domain/result.ts";
-import type { RecordsContent, RecordsReader } from "../ports/records/records-reader.ts";
+import type { RecordsContent } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 
 export const createRecordsAtBase = (request: {
@@ -49,7 +49,6 @@ export const readRecordsAtBase = (request: {
 export const readHoneRecords = (request: {
   readonly source: Pick<RecordsSource, "read">;
   readonly readAtBase: () => Result<RecordsAtBase, HoneRecordsFailure>;
-  readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly content: RecordsContent;
 }): Result<RecordsReading, HoneRecordsFailure> => {
   const working = request.source.read();
@@ -60,8 +59,8 @@ export const readHoneRecords = (request: {
   if (base.outcome === "failed") {
     return base;
   }
-  const reading = request.recordsReader.recordsReadingOf({
-    documents: working.value,
+  const reading = working.value.mapDocumentsToReading({
+    documents: working.value.documents,
     content: request.content,
     base: base.value,
   });

@@ -2,26 +2,26 @@ import type {
   RecordPlace,
   RecordRefusal,
   RecordsAtBase,
-  RecordsDocument,
   RecordsReading,
 } from "../../domain/records/hone-records/hone-record.ts";
-import type { RecordAddition } from "../../domain/records/hone-records/records-edit.ts";
+import {
+  mapAdditionsToDocuments,
+  mapAdditionToPlace,
+  type RecordAddition,
+  type RecordsDocument,
+} from "../../domain/records/hone-records/records-edit.ts";
 import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusals-at-place.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
-import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
-import type { RecordsContent, RecordsReader } from "../ports/records/records-reader.ts";
+import type { RecordsContent } from "../ports/records/records-reader.ts";
+import type { HeldRecords, RecordsEditFailure } from "../ports/records/records-source.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
 
-export type AdditionJudgingPorts = {
-  readonly recordsFolder: RepoPath;
-  readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
-  readonly recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition">;
-};
+export type AdditionJudgingPorts = { readonly recordsFolder: RepoPath };
 
-type HeldRecords = {
-  readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
+export type ReadRecords = {
+  readonly records: Pick<HeldRecords, "mapDocumentsToReading">;
   readonly documents: readonly RecordsDocument[];
   readonly content: RecordsContent;
 };
@@ -44,10 +44,10 @@ export type AdditionJudgement =
 const UNMEASURED_BASE: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
 
 export const readEditedRecords = (
-  request: HeldRecords & { readonly edited: readonly RecordsDocument[] },
+  request: ReadRecords & { readonly edited: readonly RecordsDocument[] },
 ): Result<RecordsReading, RecordsEditFailure> => {
   const editedFiles = new Set(request.edited.map((document) => document.file));
-  const reading = request.recordsReader.recordsReadingOf({
+  const reading = request.records.mapDocumentsToReading({
     documents: [
       ...request.documents.filter((document) => !editedFiles.has(document.file)),
       ...request.edited,
@@ -77,7 +77,7 @@ const mapRefusalsToJudgement = (request: {
 };
 
 export const createAdditionJudgement = (
-  request: AdditionJudgingPorts & HeldRecords & { readonly request: AuthoriseRequest },
+  request: AdditionJudgingPorts & ReadRecords & { readonly request: AuthoriseRequest },
 ): Result<AdditionJudgement, RecordsEditFailure> => {
   const addition = createAuthorisedAddition({
     request: request.request,
@@ -86,20 +86,17 @@ export const createAdditionJudgement = (
   if (addition.outcome === "failed") {
     return { outcome: "ok", value: { judged: "refused", refusals: [addition.error] } };
   }
-  const added = request.recordsEditor.documentsWithAdded({
+  const added = mapAdditionsToDocuments({
     documents: request.documents,
     additions: [addition.value],
   });
-  if (added.outcome === "failed") {
-    return added;
-  }
-  const reading = readEditedRecords({ ...request, edited: added.value });
+  const reading = readEditedRecords({ ...request, edited: added });
   if (reading.outcome === "failed") {
     return reading;
   }
   const refusals = mapRefusedToRefusalsAt({
     refused: reading.value.refused,
-    place: request.recordsEditor.placeOfAddition({
+    place: mapAdditionToPlace({
       documents: request.documents,
       addition: addition.value,
     }),
@@ -108,7 +105,7 @@ export const createAdditionJudgement = (
     outcome: "ok",
     value: mapRefusalsToJudgement({
       refusals,
-      written: added.value,
+      written: added,
       reading: reading.value,
       addition: addition.value,
     }),

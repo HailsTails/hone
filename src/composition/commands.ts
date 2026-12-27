@@ -93,7 +93,7 @@ import {
 } from "./version-two-repository.ts";
 
 export type VersionTwoRecordPorts = VersionTwoRepositoryPorts &
-  Pick<ToolPorts, "fileRemoval" | "recordsFolder" | "recordsReader" | "recordsEditor">;
+  Pick<ToolPorts, "fileRemoval" | "recordsFolder">;
 
 type AuthoriseParsed = {
   readonly repo: string;
@@ -164,8 +164,6 @@ const createRecordInput = (request: {
         repoRoot,
       }),
     recordsFolder: ports.recordsFolder,
-    recordsReader: ports.recordsReader,
-    recordsEditor: ports.recordsEditor,
   };
 };
 

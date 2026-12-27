@@ -9,7 +9,6 @@ import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
@@ -450,7 +449,6 @@ const runCommand = async ({
         create: vi.fn<DirectoryPort["create"]>(),
       },
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
-      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
       settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
       stagesOver: request.stagesOver,
     },
@@ -639,7 +637,6 @@ describe("versionTwoProjectCommandOf", () => {
       ports: {
         fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
         namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         gitCommit: { readCommit, readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>() },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
         directory: {

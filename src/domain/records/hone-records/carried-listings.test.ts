@@ -25,7 +25,6 @@ describe("mapPlacedRecordsToCarriedListings", () => {
           holding: {
             binding: {},
             held: "carried",
-            entry: { kind: "authorised-location" },
             lacks: ["case", "owes", "whyChain"],
             standing: { judgement: "established" },
           },
@@ -60,7 +59,6 @@ describe("mapPlacedRecordsToCarriedListings", () => {
           file: schemasFile.value,
           holding: {
             held: "carried",
-            entry: {},
             lacks: [],
             standing: { judgement: "unjudged", cause: "base-not-measured" },
           },

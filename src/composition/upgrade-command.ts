@@ -107,10 +107,7 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
         moduleUrl: command.moduleUrl,
         located,
       }),
-      ...createFoundTreeStages({
-        sourceFor: createRecordsSource,
-        recordsReader: ports.recordsReader,
-      }),
+      ...createFoundTreeStages({ sourceFor: createRecordsSource }),
     },
     recordsSourceFor: createRecordsSource,
   };

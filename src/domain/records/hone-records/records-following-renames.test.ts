@@ -177,7 +177,6 @@ describe("recordsFollowingRenames, an authorised location bound to an outside pa
     const holding: AuthorisedLocation["holding"] = {
       held: "carried",
       binding: { "outside-party": { kind: "package", dependency: "zod" } },
-      entry: { reason: "zod stays here." },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "unjudged", cause: "base-not-measured" },
     };

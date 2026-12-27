@@ -35,6 +35,8 @@ const mapDocumentRefusalToText = (request: {
       return `${lead} ${refusal.ruleSet}: no check this run reads comes from that rule set; declare it in ${refusal.settingsFile} and list its checks, or remove its records`;
     case "document-refused":
       return `${lead} ${onOneLine({ text: refusal.fields.map((field) => mapFieldToText({ field })).join(", ") })}`;
+    case "place-unread":
+      return `${lead} records[${refusal.index}]: this run never read a record there, so it writes nothing; run the command again`;
   }
 };
 

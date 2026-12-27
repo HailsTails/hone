@@ -43,6 +43,11 @@ const recordsRefusalSchema = z.discriminatedUnion("kind", [
     file: repoPathSchema,
     fields: z.array(fieldRefusedSchema).readonly(),
   }),
+  z.strictObject({
+    kind: z.literal("place-unread"),
+    file: repoPathSchema,
+    index: z.number(),
+  }),
 ]);
 
 export const recordsFailureSchema = z.discriminatedUnion("kind", [

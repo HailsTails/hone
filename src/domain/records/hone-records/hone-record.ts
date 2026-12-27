@@ -27,7 +27,6 @@ export type CarriedStanding = { readonly judgement: "established" } | Unjudged;
 
 export type Carried<Lack extends string> = {
   readonly held: "carried";
-  readonly entry: ReadonlyJsonValue;
   readonly lacks: readonly Lack[];
   readonly standing: CarriedStanding;
 };
@@ -176,10 +175,10 @@ export type RefusedRecord = {
   readonly stated?: StatedIdentity;
 };
 
-export type RecordsDocument = { readonly file: RepoPath; readonly document: unknown };
+export type WrittenRecordsDocument = { readonly file: RepoPath; readonly document: unknown };
 
 export type RecordsAtRevision = {
-  readonly documents: readonly RecordsDocument[];
+  readonly documents: readonly WrittenRecordsDocument[];
   readonly unmapped: readonly ReadonlyJsonValue[];
 };
 
@@ -224,4 +223,5 @@ export type RecordsDocumentRefusal =
       readonly kind: "document-refused";
       readonly file: RepoPath;
       readonly fields: readonly FieldRefused[];
-    };
+    }
+  | { readonly kind: "place-unread"; readonly file: RepoPath; readonly index: number };
