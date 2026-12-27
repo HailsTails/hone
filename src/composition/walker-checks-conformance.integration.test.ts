@@ -75,6 +75,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "process-global-used-in-place#direct-global-use",
   "prose-in-code#comment-prose",
   "rebinding#test-body",
+  "schema-past-its-adapter#schema-use",
   "shorthand-name#identifier-names",
   "strictness-weakened#exact-optional-property-types",
   "strictness-weakened#no-fallthrough-cases-in-switch",
