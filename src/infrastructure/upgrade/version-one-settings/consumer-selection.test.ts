@@ -17,10 +17,7 @@ import type {
   DisciplineFile,
 } from "../../../domain/rule-set/rule-set-types.ts";
 import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
-import type {
-  ConsumerSelectionFile,
-  GivenClauseSettings,
-} from "../../../domain/settings/selection/selection-file.ts";
+import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import { clauseEditionsSchema } from "../../content-files/edition.ts";
 import type { HeldResult, RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
@@ -1309,12 +1306,7 @@ describe("selectionFrom with clauseSettings", () => {
     ]);
   });
 
-  it.each<{
-    readonly name: string;
-    readonly address: "CD-14#class-syntax" | "CD-14#abstract-syntax";
-    readonly settings: GivenClauseSettings["values"];
-    readonly refusal: ClauseSettingRefusal;
-  }>([
+  it.each([
     {
       name: "a key the piece does not declare",
       address: "CD-14#class-syntax",
@@ -1351,7 +1343,7 @@ describe("selectionFrom with clauseSettings", () => {
       settings: { limit: 1 },
       refusal: { kind: "settings-not-taken" },
     },
-  ])(
+  ] as const)(
     "is file-malformed for $name, naming the clause, the key and what is accepted",
     ({ address, settings, refusal }) => {
       const listed = createClauseAddress(address);

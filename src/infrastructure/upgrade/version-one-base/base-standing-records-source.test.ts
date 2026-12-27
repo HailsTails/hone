@@ -1726,18 +1726,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly file:
-      | "hone-records/acme/authorised-locations/direct-console.json"
-      | "hone-records/authorised-locations/direct-console.json";
-    readonly entry: {
-      readonly answers: string;
-      readonly file: string;
-      readonly outsideParty?: string;
-      readonly carried: ReadonlyJsonValue;
-    };
-  }>([
+  it.each([
     {
       name: "repointed alone to another check of the set",
       file: locationFile,
@@ -1763,7 +1752,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       file: "hone-records/authorised-locations/direct-console.json",
       entry: { answers: "direct-console#console-calls", file: "src/a.ts", carried: location },
     },
-  ])("refuses a team's carried record $name", ({ file: fileText, entry }) => {
+  ] as const)("refuses a team's carried record $name", ({ file: fileText, entry }) => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");

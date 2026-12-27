@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
 import type { ItemFiles } from "../../content-files/item-folders/item-identity.ts";
-import type { ItemFile } from "./example-standing.ts";
-import {
-  createItemFiles,
-  createRecipeFolder,
-  type FactsPlace,
-  mapRecipeToFiles,
-} from "./recipe-files.ts";
+import { createItemFiles, createRecipeFolder, mapRecipeToFiles } from "./recipe-files.ts";
 
 const FILES: ItemFiles = {
   identity: { kind: "recipe", name: "seam" },
@@ -18,11 +11,7 @@ const FILES: ItemFiles = {
 };
 
 describe("createItemFiles", () => {
-  it.each<{
-    readonly factsPlace: FactsPlace;
-    readonly order: string;
-    readonly expected: readonly ItemFile[];
-  }>([
+  it.each([
     {
       factsPlace: "beside-the-page",
       order: "the page first, so no facts file stands without one",
@@ -39,7 +28,7 @@ describe("createItemFiles", () => {
         { path: "cases/a.md", text: "# A\n" },
       ],
     },
-  ])("for facts found $factsPlace, places $order", ({ factsPlace, expected }) => {
+  ] as const)("for facts found $factsPlace, places $order", ({ factsPlace, expected }) => {
     const texts = { page: "# A\n", facts: "{}\n" };
 
     const files = createItemFiles({ page: "cases/a.md", texts, factsPlace });
@@ -154,15 +143,7 @@ describe("mapRecipeToFiles", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly page: string;
-    readonly facts: string;
-    readonly factsPlace: FactsPlace;
-    readonly held: readonly ItemFile[];
-    readonly path: string;
-    readonly fault: ItemFault;
-  }>([
+  it.each([
     {
       name: "an example whose own page holds other text, so no page is written over",
       page: "# Seam\n",
@@ -233,7 +214,7 @@ describe("mapRecipeToFiles", () => {
         ],
       },
     },
-  ])("refuses $name", ({ page, facts, factsPlace, held, path, fault }) => {
+  ] as const)("refuses $name", ({ page, facts, factsPlace, held, path, fault }) => {
     const texts = { page, facts };
 
     const files = mapRecipeToFiles({ files: FILES, texts, factsPlace, held });

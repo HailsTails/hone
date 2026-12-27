@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { type BrokenText, mapBrokenToFileText, mapFileTextToBroken } from "./line-breaks.ts";
+import { mapBrokenToFileText, mapFileTextToBroken } from "./line-breaks.ts";
 
 describe("mapFileTextToBroken", () => {
-  it.each<{ readonly name: string; readonly fileText: string; readonly expected: BrokenText }>([
+  it.each([
     {
       name: "Unix line ends",
       fileText: "a\n\nb\n",
@@ -20,7 +20,7 @@ describe("mapFileTextToBroken", () => {
       expected: { text: "a\nb\n", lineBreak: "\n" },
     },
     { name: "no line end", fileText: "a", expected: { text: "a", lineBreak: "\n" } },
-  ])("reads a file with $name", ({ fileText, expected }) => {
+  ] as const)("reads a file with $name", ({ fileText, expected }) => {
     const broken = mapFileTextToBroken({ fileText });
 
     expect(broken).toEqual(expected);

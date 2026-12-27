@@ -1,8 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type { CheckAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionOneSight } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
@@ -11,17 +9,7 @@ import { createPathPort } from "../../node/path-port.ts";
 import { readVersionOneClauses } from "./read-version-one-clauses.ts";
 
 describe("readVersionOneClauses", () => {
-  it.each<{
-    readonly name: string;
-    readonly address:
-      | "CD-44#parameter-reassignment"
-      | "CD-27#test-body-logic"
-      | "CD-9#result-failures"
-      | "CD-32#pii-redaction";
-    readonly namesText: string;
-    readonly sight: VersionOneSight;
-    readonly checks: readonly CheckAddress[];
-  }>([
+  it.each([
     {
       name: "reads a one-symptom clause's symptom and the checks version 1 names for it",
       address: "CD-44#parameter-reassignment",
@@ -56,7 +44,7 @@ describe("readVersionOneClauses", () => {
       sight: { kind: "sees-no-symptom" },
       checks: [],
     },
-  ])("$name", ({ address, namesText, sight, checks }) => {
+  ] as const)("$name", ({ address, namesText, sight, checks }) => {
     const installRoot = createAbsoluteRoot("/install");
     const clause = createClauseAddress(address);
     assert(installRoot.outcome === "ok");

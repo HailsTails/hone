@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { SplitRecipe } from "../../content-files/item-folders/found-item.ts";
 import type { ItemTexts } from "../../content-files/item-folders/item-text.ts";
-import { mapPageToUnmatched, mapRecipeToSplit, type UnmatchedExamples } from "./split-recipe.ts";
+import { mapPageToUnmatched, mapRecipeToSplit } from "./split-recipe.ts";
 
 type SplitRow = {
   readonly name: string;
@@ -126,10 +125,10 @@ describe("mapRecipeToSplit", () => {
     expect(split).toEqual({ outcome: "ok", value: expected });
   });
 
-  it.each<{ readonly name: string; readonly facts: string }>([
+  it.each([
     { name: "facts that name no example", facts: '{"standing":"accepted"}' },
     { name: "facts that are not JSON, which the reader refuses", facts: "{" },
-  ])("leaves a recipe as it was found on $name", ({ facts }) => {
+  ] as const)("leaves a recipe as it was found on $name", ({ facts }) => {
     const recipe = { page: "# A\n\n## Examples\n\n### An else\n", facts };
 
     const split = mapRecipeToSplit(recipe);
@@ -137,7 +136,7 @@ describe("mapRecipeToSplit", () => {
     expect(split).toEqual({ outcome: "ok", value: { recipe, examples: [] } });
   });
 
-  it.each<{ readonly name: string; readonly facts: string; readonly field: FieldRefused }>([
+  it.each([
     {
       name: "an anchor that is no name",
       facts:
@@ -158,7 +157,7 @@ describe("mapRecipeToSplit", () => {
         refusal: { kind: "text-misformed", form: "check-address" },
       },
     },
-  ])("refuses an example with $name, naming where", ({ facts, field }) => {
+  ] as const)("refuses an example with $name, naming where", ({ facts, field }) => {
     const split = mapRecipeToSplit({ page: "# A\n", facts });
 
     expect(split).toEqual({ outcome: "failed", error: [field] });
@@ -166,11 +165,7 @@ describe("mapRecipeToSplit", () => {
 });
 
 describe("mapPageToUnmatched", () => {
-  it.each<{
-    readonly name: string;
-    readonly page: string;
-    readonly expected: UnmatchedExamples;
-  }>([
+  it.each([
     {
       name: "nothing when each example has its heading",
       page: "# A\n\n## Examples\n\n### An else\n\n## Notes\n\n### Other\n",
@@ -181,7 +176,7 @@ describe("mapPageToUnmatched", () => {
       page: "# A\n\n## Examples\n\n### An else (edited)\n",
       expected: { examples: ["an-else"], headings: ["An else (edited)"] },
     },
-  ])("gives $name", ({ page, expected }) => {
+  ] as const)("gives $name", ({ page, expected }) => {
     const unmatched = mapPageToUnmatched({ page, examples: ["an-else"] });
 
     expect(unmatched).toEqual(expected);

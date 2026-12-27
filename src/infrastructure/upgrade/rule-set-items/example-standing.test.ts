@@ -1,19 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  type ExampleSection,
-  type ExampleStanding,
-  type ItemFile,
-  mapExampleToStanding,
-} from "./example-standing.ts";
+import { mapExampleToStanding } from "./example-standing.ts";
 
 describe("mapExampleToStanding", () => {
-  it.each<{
-    readonly name: string;
-    readonly section: ExampleSection;
-    readonly held: readonly ItemFile[];
-    readonly expected: ExampleStanding;
-  }>([
+  it.each([
     {
       name: "has no file of its own yet",
       section: "on-the-page",
@@ -68,7 +58,7 @@ describe("mapExampleToStanding", () => {
       ],
       expected: "clashing",
     },
-  ])("is $expected when the example $name", ({ section, held, expected }) => {
+  ] as const)("is $expected when the example $name", ({ section, held, expected }) => {
     const files = [
       { path: "typescript/recipes/seam/an-else.md", text: "# An else\n" },
       { path: "typescript/recipes/seam/an-else.json", text: "{}\n" },
