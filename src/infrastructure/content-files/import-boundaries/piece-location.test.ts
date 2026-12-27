@@ -90,14 +90,21 @@ describe("mapFileToNamedPieceLocations", () => {
     },
   );
 
-  it("refuses a file under a team's engines folder for an engine Hone does not have", () => {
-    const file = "tools/acme/engines/biome/scratch-file/scratch-files/scratch-files.ts";
-
-    const located = mapFileToNamedPieceLocations({
-      file,
+  it.each([
+    {
+      file: "tools/acme/engines/biome/scratch-file/scratch-files/scratch-files.ts",
       ruleSetRoot: TEAM_ROOT,
-      installRoot: INSTALL_ROOT,
-    });
+    },
+    {
+      file: "packages/hone/src/infrastructure/engines/biome/scratch-file/scratch-files.ts",
+      ruleSetRoot: INSTALL_ROOT,
+    },
+    {
+      file: "packages/hone/src/infrastructure/engines/biome/scratch-file/scratch-files/a.ts",
+      ruleSetRoot: INSTALL_ROOT,
+    },
+  ])("refuses an unknown engine in $file", ({ file, ruleSetRoot }) => {
+    const located = mapFileToNamedPieceLocations({ file, ruleSetRoot, installRoot: INSTALL_ROOT });
 
     expect(located).toEqual({
       outcome: "failed",
@@ -117,6 +124,7 @@ describe("mapFileToNamedPieceLocations", () => {
 
   it.each([
     "packages/hone/src/infrastructure/engines/protocol/checks/checks-runner.ts",
+    "packages/hone/src/infrastructure/engines/package-scripts/package-script-scanner.ts",
     "packages/hone/src/infrastructure/engines/walker/runner/runner.ts",
     "packages/hone/src/infrastructure/engines/eslint/eslint-config-lookup.ts",
     "packages/hone/src/infrastructure/engines/walker/scratch-file/scratch-files/piece.test.ts",

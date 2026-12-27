@@ -76,14 +76,20 @@ const mapPlaceToOwner = (place: RuleSetPlace): RuleSetOwner => {
 };
 
 const mapUnknownEngineToLocations = (
-  request: FileInRuleSet & { readonly engine: string },
-): PieceLocations =>
-  mapPlaceToOwner(request) === "install"
+  request: FileInRuleSet & { readonly engine: string; readonly segments: readonly string[] },
+): PieceLocations => {
+  const { engine, segments } = request;
+  const [, folder] = segments;
+  const isInstallSupport =
+    mapPlaceToOwner(request) === "install" &&
+    (segments.length < 3 ||
+      folder === RUNNER_FOLDER ||
+      engine === "protocol" ||
+      engine === "package-scripts");
+  return isInstallSupport
     ? NO_PIECES
-    : {
-        outcome: "failed",
-        error: { kind: "unknown-engine", file: request.file, engine: request.engine },
-      };
+    : { outcome: "failed", error: { kind: "unknown-engine", file: request.file, engine } };
+};
 
 export const mapFileToNamedPieceLocations: MapFileToPieceLocations = (request) => {
   const segments = mapFileToSegmentsUnder({
@@ -93,7 +99,8 @@ export const mapFileToNamedPieceLocations: MapFileToPieceLocations = (request) =
   if (segments === undefined) return NO_PIECES;
   const [engineText = "", folder] = segments;
   const engine = engineIdSchema.safeParse(engineText);
-  if (!engine.success) return mapUnknownEngineToLocations({ ...request, engine: engineText });
+  if (!engine.success)
+    return mapUnknownEngineToLocations({ ...request, engine: engineText, segments });
   const isEnginesOwnFile = segments.length === 2 && mapPlaceToOwner(request) === "install";
   if (folder === RUNNER_FOLDER || isEnginesOwnFile) return NO_PIECES;
   const location = mapSegmentsToLocation({ ...request, segments, engine: engine.data });
