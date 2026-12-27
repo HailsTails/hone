@@ -1,9 +1,11 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
   Principle,
+  Recipe,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -408,9 +410,10 @@ describe("readNamedSettings and the settings document", () => {
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
     });
 
-    expect({ heldLoops, catalogue: content.catalogue }).toEqual({
+    expect({ heldLoops, checks: content.checks, symptoms: content.symptoms }).toEqual({
       heldLoops: { outcome: "ok", value: LOOP_KEYWORD_LOOPS },
-      catalogue: settingsCatalogue,
+      checks: settingsCatalogue.checks,
+      symptoms: settingsCatalogue.symptoms,
     });
   });
 
@@ -1177,7 +1180,7 @@ describe("readNamedSettings", () => {
     ]);
   });
 
-  it("holds the installed catalogue's record kinds, review-only checks and named bans, and its symptoms first, when the file lists only a team's check", () => {
+  it("holds the installed catalogue's named bans, and its symptoms and checks first, when the file lists only a team's check", () => {
     const { settingsCatalogue } = createSettingsFixtures();
     const installed: SymptomCatalogue = {
       ...settingsCatalogue,
@@ -1228,55 +1231,59 @@ describe("readNamedSettings", () => {
 
     assert(settingsRead.outcome === "ok");
 
-    expect(settingsRead.value.content.catalogue).toEqual({
-      ...installed,
+    const { symptoms, checks, namedBans } = settingsRead.value.content;
+    expect({ symptoms, checks, namedBans }).toEqual({
       symptoms: [...installed.symptoms, teamLoop],
       checks: [...installed.checks, teamCheck],
+      namedBans: installed.namedBans,
     });
   });
 
   it.each([
     {
       entry: "recipe",
-      extend: (acme: TeamRuleSet): Partial<SymptomCatalogue> => ({
-        recipes: [
-          {
-            ruleSet: acme,
-            name: "team-iteration",
-            sourceFile: "/repo/team-rules/rules/typescript/recipes/team-iteration.md",
-            title: "Team iteration",
-            standing: "accepted",
-            reason: { text: "It reads flat.", standing: "accepted" },
-          },
-        ],
-      }),
+      extend: (acme: TeamRuleSet) => {
+        const recipe: Recipe = {
+          ruleSet: acme,
+          name: "team-iteration",
+          sourceFile: "/repo/team-rules/rules/typescript/recipes/team-iteration.md",
+          title: "Team iteration",
+          standing: "accepted",
+          reason: { text: "It reads flat.", standing: "accepted" },
+        };
+        return { catalogue: { recipes: [recipe] }, entry: recipe };
+      },
+      find: (content: RuleContent, acme: TeamRuleSet): Result<object, object> =>
+        content.recipe({ ruleSet: acme, name: "team-iteration" }),
     },
     {
       entry: "symptom",
-      extend: (acme: TeamRuleSet): Partial<SymptomCatalogue> => ({
-        symptoms: [
-          {
-            ...LOOP_KEYWORD,
-            ruleSet: acme,
-            name: "team-loop",
-            sourceFile: "/repo/team-rules/rules/typescript/symptoms/team-loop.md",
-          },
-        ],
-      }),
+      extend: (acme: TeamRuleSet) => {
+        const symptom: Symptom = {
+          ...LOOP_KEYWORD,
+          ruleSet: acme,
+          name: "team-loop",
+          sourceFile: "/repo/team-rules/rules/typescript/symptoms/team-loop.md",
+        };
+        return { catalogue: { symptoms: [symptom] }, entry: symptom };
+      },
+      find: (content: RuleContent, acme: TeamRuleSet): Result<object, object> =>
+        content.symptom({ ruleSet: acme, name: "team-loop" }),
     },
     {
       entry: "check",
-      extend: (acme: TeamRuleSet, loopsCheck: Check): Partial<SymptomCatalogue> => ({
-        checks: [
-          {
-            ...loopsCheck,
-            symptom: { ruleSet: acme, name: "team-loop" },
-            page: "/repo/team-rules/rules/typescript/symptoms/team-loop/loops.md",
-          },
-        ],
-      }),
+      extend: (acme: TeamRuleSet, loopsCheck: Check) => {
+        const check: Check = {
+          ...loopsCheck,
+          symptom: { ruleSet: acme, name: "team-loop" },
+          page: "/repo/team-rules/rules/typescript/symptoms/team-loop/loops.md",
+        };
+        return { catalogue: { checks: [check] }, entry: check };
+      },
+      find: (content: RuleContent, acme: TeamRuleSet): Result<object, object> =>
+        content.check({ name: "loops", symptom: { ruleSet: acme, name: "team-loop" } }),
     },
-  ])("keeps the $entry location supplied by the catalogue", ({ extend }) => {
+  ])("keeps the $entry location supplied by the catalogue", ({ extend, find }) => {
     const fixtures = createSettingsFixtures();
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
@@ -1290,12 +1297,13 @@ describe("readNamedSettings", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const teamSymptom: Symptom = { ...LOOP_KEYWORD, ruleSet: acme, name: "team-loop" };
+    const { catalogue: extended, entry } = extend(acme, LOOP_KEYWORD_LOOPS);
     const teamCatalogue: SymptomCatalogue = {
       ...fixtures.settingsCatalogue,
       symptoms: [teamSymptom],
       reviewOnlyChecks: [],
       checks: [{ ...LOOP_KEYWORD_LOOPS, symptom: teamSymptom }],
-      ...extend(acme, LOOP_KEYWORD_LOOPS),
+      ...extended,
     };
 
     const read = readNamedSettings({
@@ -1325,14 +1333,9 @@ describe("readNamedSettings", () => {
     });
 
     assert(read.outcome === "ok");
+    const found = find(read.value.content, acme);
 
-    expect(read.value.content.catalogue).toEqual({
-      ...fixtures.settingsCatalogue,
-      principles: [...fixtures.settingsCatalogue.principles, ...teamCatalogue.principles],
-      recipes: [...fixtures.settingsCatalogue.recipes, ...teamCatalogue.recipes],
-      symptoms: [...fixtures.settingsCatalogue.symptoms, ...teamCatalogue.symptoms],
-      checks: [...fixtures.settingsCatalogue.checks, ...teamCatalogue.checks],
-    });
+    expect(found).toEqual({ outcome: "ok", value: entry });
   });
 
   it("binds a team's check under a symptom that shares its name with one of Hone's, beside Hone's own", () => {

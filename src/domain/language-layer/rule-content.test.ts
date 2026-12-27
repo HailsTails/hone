@@ -25,7 +25,6 @@ import type {
   NamedBan,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
 } from "./symptom-catalogue.ts";
@@ -549,16 +548,15 @@ describe("createRuleContent", () => {
       ],
     });
 
-    const { catalogue } = content;
+    const { symptoms, checks } = content;
 
-    expect(catalogue).toEqual({
-      ...NO_CONTENT,
+    expect({ symptoms, checks }).toEqual({
       symptoms: [HONE_LOOP_KEYWORD, acmeLoopKeyword],
       checks: [HONE_LOOPS, acmeLoops],
     });
   });
 
-  it("gives the tool's principles, rules, cases and recipes, then each team's, in the order the catalogues came", () => {
+  it("answers the tool's and a team's principle, rule, case and recipe of one name, each under its own rule set", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
@@ -570,7 +568,8 @@ describe("createRuleContent", () => {
     const teamRule: Rule = { ...toolRule, ruleSet: acme, principle: teamPrinciple };
     const teamCase: Case = { ...toolCase, ruleSet: acme };
     const teamRecipe: Recipe = { ...toolRecipe, ruleSet: acme };
-
+    const toolHidden = { ruleSet: TOOL_RULE_SET, name: "hidden" };
+    const teamHidden = { ruleSet: acme, name: "hidden" };
     const content = createRuleContent({
       catalogues: [
         {
@@ -596,80 +595,57 @@ describe("createRuleContent", () => {
       ],
     });
 
-    const { catalogue } = content;
+    const answered = {
+      principles: [content.principle(toolHidden), content.principle(teamHidden)],
+      rules: [content.rule(toolHidden), content.rule(teamHidden)],
+      cases: [content.case(toolHidden), content.case(teamHidden)],
+      recipes: [content.recipe(toolHidden), content.recipe(teamHidden)],
+    };
 
-    expect(catalogue).toEqual({
-      ...NO_CONTENT,
-      principles: [toolPrinciple, teamPrinciple],
-      rules: [toolRule, teamRule],
-      cases: [toolCase, teamCase],
-      recipes: [toolRecipe, teamRecipe],
+    expect(answered).toEqual({
+      principles: [
+        { outcome: "ok", value: toolPrinciple },
+        { outcome: "ok", value: teamPrinciple },
+      ],
+      rules: [
+        { outcome: "ok", value: toolRule },
+        { outcome: "ok", value: teamRule },
+      ],
+      cases: [
+        { outcome: "ok", value: toolCase },
+        { outcome: "ok", value: teamCase },
+      ],
+      recipes: [
+        { outcome: "ok", value: toolRecipe },
+        { outcome: "ok", value: teamRecipe },
+      ],
     });
   });
 
-  it("gives the tool's record kinds, review-only checks and named bans only, whatever a team catalogue holds", () => {
+  it("gives the tool's named bans only, whatever a team catalogue holds", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
-    const toolRecordKind: RecordKind = {
-      name: "debt",
-      title: "Debt",
-      phrase: "owes",
-      todaysFormat: "none-yet",
-    };
-    const toolReviewOnly = ["loop-keyword#loops"] as const;
-    const teamReviewOnly = ["loop-keyword#test-body"] as const;
     const toolBan: NamedBan = { outsideDependency: "Lodash" };
-    const teamRecordKind: RecordKind = { ...toolRecordKind, name: "deviation" };
     const teamBan: NamedBan = { outsideDependency: "Moment" };
 
     const content = createRuleContent({
       catalogues: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          catalogue: {
-            ...NO_CONTENT,
-            recordKinds: [toolRecordKind],
-            reviewOnlyChecks: toolReviewOnly,
-            namedBans: [toolBan],
-          },
-        },
-        {
-          ruleSet: acme,
-          catalogue: {
-            ...NO_CONTENT,
-            recordKinds: [teamRecordKind],
-            reviewOnlyChecks: teamReviewOnly,
-            namedBans: [teamBan],
-          },
-        },
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, namedBans: [toolBan] } },
+        { ruleSet: acme, catalogue: { ...NO_CONTENT, namedBans: [teamBan] } },
       ],
     });
 
-    const { catalogue } = content;
+    const { namedBans } = content;
 
-    expect(catalogue).toEqual({
-      ...NO_CONTENT,
-      recordKinds: [toolRecordKind],
-      reviewOnlyChecks: toolReviewOnly,
-      namedBans: [toolBan],
-    });
+    expect(namedBans).toEqual([toolBan]);
   });
 
-  it("gives the tool's entries first and its record kinds, review-only checks and named bans only, when a team catalogue is listed first", () => {
+  it("gives the tool's entries first and its named bans only, when a team catalogue is listed first", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const toolRecordKind: RecordKind = {
-      name: "debt",
-      title: "Debt",
-      phrase: "owes",
-      todaysFormat: "none-yet",
-    };
-    const toolReviewOnly = ["loop-keyword#loops"] as const;
     const toolBan: NamedBan = { outsideDependency: "Lodash" };
-    const teamRecordKind: RecordKind = { ...toolRecordKind, name: "deviation" };
-    const teamReviewOnly = ["loop-keyword#test-body"] as const;
     const teamBan: NamedBan = { outsideDependency: "Moment" };
 
     const content = createRuleContent({
@@ -680,8 +656,6 @@ describe("createRuleContent", () => {
             ...NO_CONTENT,
             symptoms: [acmeLoopKeyword],
             checks: [acmeLoops],
-            recordKinds: [teamRecordKind],
-            reviewOnlyChecks: teamReviewOnly,
             namedBans: [teamBan],
           },
         },
@@ -691,27 +665,22 @@ describe("createRuleContent", () => {
             ...NO_CONTENT,
             symptoms: [HONE_LOOP_KEYWORD],
             checks: [HONE_LOOPS],
-            recordKinds: [toolRecordKind],
-            reviewOnlyChecks: toolReviewOnly,
             namedBans: [toolBan],
           },
         },
       ],
     });
 
-    const { catalogue } = content;
+    const { symptoms, checks, namedBans } = content;
 
-    expect(catalogue).toEqual({
-      ...NO_CONTENT,
+    expect({ symptoms, checks, namedBans }).toEqual({
       symptoms: [HONE_LOOP_KEYWORD, acmeLoopKeyword],
       checks: [HONE_LOOPS, acmeLoops],
-      recordKinds: [toolRecordKind],
-      reviewOnlyChecks: toolReviewOnly,
       namedBans: [toolBan],
     });
   });
 
-  it("gives the tool's catalogue as it is when it is the only one", () => {
+  it("gives the tool's symptoms, checks and named bans as they are when it is the only catalogue", () => {
     const toolCatalogue = {
       ...NO_CONTENT,
       symptoms: [HONE_LOOP_KEYWORD],
@@ -723,9 +692,13 @@ describe("createRuleContent", () => {
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: toolCatalogue }],
     });
 
-    const { catalogue } = content;
+    const { symptoms, checks, namedBans } = content;
 
-    expect(catalogue).toEqual(toolCatalogue);
+    expect({ symptoms, checks, namedBans }).toEqual({
+      symptoms: toolCatalogue.symptoms,
+      checks: toolCatalogue.checks,
+      namedBans: toolCatalogue.namedBans,
+    });
   });
 });
 
