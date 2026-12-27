@@ -307,6 +307,73 @@ describe("createPlannedProjection", () => {
     });
   });
 
+  it("refuses a casing folder git tracks no file under, naming the settings file it is handed", async () => {
+    const located = { repoRoot: "/repo", installRoot: "/install" };
+    assert(areAbsolutePaths(located));
+    const paths = {
+      gone: "packages/gone",
+      order: "src/order.ts",
+      settingsFile: "config/hone.config.json",
+    };
+    assert(areRepoPaths(paths));
+    const settings: VersionTwoSettingsFile = {
+      ...SETTINGS,
+      conventions: {
+        conventions: {
+          ...SETTINGS.conventions.conventions,
+          casing: [{ folders: [paths.gone], files: ["PascalCase"] }],
+        },
+        declared: ["casing"],
+      },
+    };
+    const plan = createPlannedProjection({
+      settingsFile: paths.settingsFile,
+      command: {
+        ...EMPTY_REPOSITORY_COMMAND,
+        fileText: { ...EMPTY_REPOSITORY_COMMAND.fileText, exists: () => "present" },
+        git: {
+          ...EMPTY_REPOSITORY_COMMAND.git,
+          trackedEntries: () => ({
+            outcome: "ok",
+            value: [{ kind: "file", path: paths.order }],
+          }),
+        },
+      },
+      ...located,
+      ...createProjectionPorts(),
+      recordsReader: {
+        recordsReadingOf: () => ({
+          outcome: "ok",
+          value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
+        }),
+      },
+      boundCatalogueOf: () => ({
+        outcome: "ok",
+        value: { held: "catalogue", catalogue: NOTHING_CATALOGUED },
+      }),
+      settingsSourcesOf: createEmptySettingsSources,
+      namedEngine: { load: vi.fn() },
+    });
+
+    const projected = await plan({ settings, documents: [] });
+
+    expect(projected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "projection-failed",
+        failure: {
+          context: "repository",
+          failure: {
+            kind: "convention-folder-untracked",
+            key: "casing",
+            folder: paths.gone,
+            settingsFile: paths.settingsFile,
+          },
+        },
+      },
+    });
+  });
+
   it("reads the records against the planned settings' content, whose catalogue holds the team's symptoms after Hone's", async () => {
     const root = createAbsoluteRoot("/install");
     assert(root.outcome === "ok");

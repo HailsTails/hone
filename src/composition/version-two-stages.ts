@@ -37,6 +37,7 @@ import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { Result } from "../domain/result.ts";
+import { mapConventionsToScopedFolders } from "../domain/settings/scoped-folders.ts";
 import { createLandingDirectivesPort } from "../infrastructure/engines/landing-directives.ts";
 import { createLandingReaders } from "../infrastructure/engines/protocol/landing/landing-readers.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -138,6 +139,7 @@ const readTreeStage = (
     excluded: request.settings.selection.excluded,
     fixtures: request.settings.conventions.fixtures,
     eslintConfigRoots: request.settings.selection.eslintConfigRoots,
+    scopedFolders: mapConventionsToScopedFolders(request.settings.conventions),
     settingsFile: request.settingsFile,
   });
   return mapSourceOutcomeToRunOutcome({ outcome: tree });

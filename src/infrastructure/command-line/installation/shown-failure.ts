@@ -160,6 +160,7 @@ export const mapFailureToShown = (
     case "unexpected-error":
     case "git-failed":
     case "config-root-untracked":
+    case "convention-folder-untracked":
       return failure;
   }
 };

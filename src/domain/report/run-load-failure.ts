@@ -134,6 +134,7 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "item-facts-in-page": createFilesFailure,
   "git-failed": createRepositoryFailure,
   "config-root-untracked": createRepositoryFailure,
+  "convention-folder-untracked": createRepositoryFailure,
   "unexpected-error": createCommandLineFailure,
   "not-ready-yet": createCommandLineFailure,
   "upgrade-needed": createSettingsFailure,

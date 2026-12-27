@@ -61,6 +61,7 @@ const createCheckedTree = (request: {
     excluded: request.excluded,
     fixtures: request.fixtures,
     eslintConfigRoots: request.roots,
+    scopedFolders: [],
     settingsFile: request.settingsFile,
   });
 
@@ -127,6 +128,7 @@ describe("readCheckedTree", () => {
       excluded: [],
       fixtures: [],
       eslintConfigRoots: [],
+      scopedFolders: [],
     });
 
     expect(checkedTree).toEqual({
@@ -163,6 +165,7 @@ describe("readCheckedTree", () => {
       excluded: [],
       fixtures: [],
       eslintConfigRoots: [],
+      scopedFolders: [],
     });
 
     expect(checkedTree).toEqual({
@@ -207,6 +210,7 @@ describe("readCheckedTree", () => {
       excluded: [dist, packagesWeb],
       fixtures: [],
       eslintConfigRoots: [],
+      scopedFolders: [],
     });
 
     expect(tree).toEqual({
@@ -312,6 +316,7 @@ describe("readCheckedTree", () => {
       excluded: [],
       fixtures: [],
       eslintConfigRoots: [],
+      scopedFolders: [],
     });
 
     expect(checkedTree).toEqual({
@@ -611,6 +616,7 @@ describe("readCheckedTree", () => {
       excluded: [],
       fixtures: ["held"],
       eslintConfigRoots: [],
+      scopedFolders: [],
     });
 
     expect(tree).toEqual({
@@ -649,5 +655,81 @@ describe("readCheckedTree", () => {
         settingsFile: "config/hone.config.json",
       },
     });
+  });
+
+  it("fails naming the first convention folder git tracks no file under, its key and the settings file, taking an excluded folder's files as tracked", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = { a: A, src: "src", web: "Src", docs: "docs", settingsFile: "config/h.json" };
+    assert(areRepoPaths(paths));
+    const { a, src, web, docs, settingsFile } = paths;
+
+    const tree = readCheckedTree({
+      settingsFile,
+      git: createTrackedGit({ entries: [{ kind: "file", path: a }] }),
+      fileText: ALL_PRESENT,
+      path: POSIX,
+      repoRoot: repo.value,
+      excluded: [src],
+      fixtures: [],
+      eslintConfigRoots: [],
+      scopedFolders: [
+        { key: "casing", folder: src },
+        { key: "casing", folder: web },
+        { key: "casing", folder: docs },
+      ],
+    });
+
+    expect(tree).toEqual({
+      outcome: "failed",
+      error: { kind: "convention-folder-untracked", key: "casing", folder: "Src", settingsFile },
+    });
+  });
+
+  it("takes a folder as untracked when git tracks only a folder or file whose name begins with it", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = { page: "website/page.ts", web: "web", settingsFile: "hone.config.json" };
+    assert(areRepoPaths(paths));
+    const { page, web, settingsFile } = paths;
+
+    const tree = readCheckedTree({
+      settingsFile,
+      git: createTrackedGit({ entries: [{ kind: "file", path: page }] }),
+      fileText: ALL_PRESENT,
+      path: POSIX,
+      repoRoot: repo.value,
+      excluded: [],
+      fixtures: [],
+      eslintConfigRoots: [],
+      scopedFolders: [{ key: "casing", folder: web }],
+    });
+
+    expect(tree).toEqual({
+      outcome: "failed",
+      error: { kind: "convention-folder-untracked", key: "casing", folder: "web", settingsFile },
+    });
+  });
+
+  it("takes a folder as tracked when the only file git tracks under it has a name Hone can't read as a path", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = { vendor: "vendor", settingsFile: "hone.config.json" };
+    assert(areRepoPaths(paths));
+    const { vendor, settingsFile } = paths;
+
+    const tree = readCheckedTree({
+      settingsFile,
+      git: createTrackedGit({ entries: [{ kind: "unheld", name: "vendor/\uDCE9.txt" }] }),
+      fileText: ALL_PRESENT,
+      path: POSIX,
+      repoRoot: repo.value,
+      excluded: [vendor],
+      fixtures: [],
+      eslintConfigRoots: [],
+      scopedFolders: [{ key: "casing", folder: vendor }],
+    });
+
+    expect(tree.outcome).toBe("ok");
   });
 });

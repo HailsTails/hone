@@ -64,6 +64,7 @@ const FRONT_DOOR_DETAILS: FrontDoorDetails = {
   "not-ready-yet": mapContextFailureToDetails,
   "git-failed": mapContextFailureToDetails,
   "config-root-untracked": mapContextFailureToDetails,
+  "convention-folder-untracked": mapContextFailureToDetails,
   "file-unreadable": mapContextFailureToDetails,
   "file-malformed": mapContextFailureToDetails,
   "file-unwritable": mapContextFailureToDetails,

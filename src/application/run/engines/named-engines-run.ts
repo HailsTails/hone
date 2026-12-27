@@ -25,6 +25,7 @@ import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
 import type { ProjectionKind } from "../../ports/settings/settings-file-format.ts";
 import { mapRunToGeneratedScope } from "./generated-scope.ts";
 import { mapRequestToJudgedRequest } from "./judged-request.ts";
+import { mapRunToJudgedRun } from "./judging-convention.ts";
 
 export type EngineSettings = {
   readonly selection: { readonly selected: readonly { readonly binding: CheckBinding }[] };
@@ -222,7 +223,12 @@ export const runNamedEngines = async (
   const measured = await runProjectedEngines({ ...request, runEngine: runLoadedEngine });
   return measured.outcome === "failed"
     ? measured
-    : { outcome: "ok", value: measured.value.map(({ report }) => report) };
+    : {
+        outcome: "ok",
+        value: measured.value.map(({ report }) =>
+          mapRunToJudgedRun({ run: report, casing: request.settings.conventions.casing }),
+        ),
+      };
 };
 
 export type NamedProjectionRequest = Omit<NamedEnginesRequest, "readChangedFiles">;

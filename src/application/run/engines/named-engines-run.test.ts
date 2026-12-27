@@ -7,6 +7,7 @@ import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { BoundCheckHit } from "../../../domain/runner/check-observations.ts";
 import type { Layer } from "../../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -491,6 +492,56 @@ describe("runNamedEngines", () => {
     });
 
     expect(run.mock.calls).toEqual([[{ ...judged, uncheckedPaths: [added] }], [judged]]);
+  });
+
+  it("names on a hit the casing entry that judged it", async () => {
+    assert(areAbsolutePaths(ENGINE_ROOTS));
+    const { repo, install } = ENGINE_ROOTS;
+    const paths = { typescript: TYPESCRIPT };
+    assert(areRepoPaths(paths));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const hit: BoundCheckHit = {
+      check: "name-off-its-casing#filename-case",
+      file: paths.typescript,
+      anchor: { line: 1, column: 0 },
+      snippet: "x",
+      ruleSet: "hone",
+    };
+    const run: LoadedEngine["run"] = async () => ({
+      outcome: "ok",
+      value: { ...EMPTY_RUN, hits: [hit] },
+    });
+    const load: NamedEnginePort["load"] = async () => ({
+      outcome: "ok",
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
+    });
+
+    const runs = await runNamedEngines({
+      settings: {
+        ...DETECTED_MJS_SETTINGS,
+        selection: { selected: [{ binding: { ...BINDING, edition: firstEdition.value } }] },
+        conventions: {
+          ...DETECTED_MJS_SETTINGS.conventions,
+          casing: [{ folders: ["."], files: ["snake_case"] }],
+        },
+      },
+      repoRoot: repo,
+      installRoot: install,
+      ...TYPESCRIPT_RUN_INPUTS,
+      engine: { load },
+      tree: { unchecked: [], tracked: [paths.typescript], declaredConfigRoots: [] },
+    });
+
+    expect(runs).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ...EMPTY_RUN,
+          hits: [{ ...hit, judgedBy: { reach: "files", folder: ".", casings: ["snake_case"] } }],
+        },
+      ],
+    });
   });
 
   it("returns a failed projection without running any engine", async () => {

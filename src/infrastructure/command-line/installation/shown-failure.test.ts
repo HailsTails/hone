@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { UNLINKED } from "./package-link.ts";
@@ -174,6 +175,27 @@ describe("mapFailureToShown", () => {
           installRoot: "node_modules/@hailstails/hone",
         },
       ],
+    });
+  });
+
+  it("leaves an untracked convention folder and its settings file as they are", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = { folder: "packages/gone", settingsFile: "config/hone.config.json" };
+    assert(areRepoPaths(paths));
+
+    const shownFailure = mapFailureToShown({
+      failure: { kind: "convention-folder-untracked", key: "casing", ...paths },
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toEqual({
+      kind: "convention-folder-untracked",
+      key: "casing",
+      folder: "packages/gone",
+      settingsFile: "config/hone.config.json",
     });
   });
 

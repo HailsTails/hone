@@ -1145,6 +1145,42 @@ describe("createVersionTwoStages", () => {
     });
   });
 
+  it("refuses a casing folder git tracks nothing under, naming the settings file it is handed", () => {
+    const roots = { repoRoot: REPO, installRoot: INSTALL };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
+    const paths = {
+      settingsFile: "config/hone.config.json",
+      recordsFolder: RECORDS_FOLDER,
+      gone: "packages/gone",
+    };
+    assert(areRepoPaths(paths));
+    const { settingsFile, recordsFolder, gone } = paths;
+    const settings: NamedSettingsReading = {
+      ...SETTINGS,
+      conventions: {
+        ...DEFAULT_CONVENTIONS,
+        casing: [{ folders: [gone], files: ["PascalCase"] }],
+      },
+    };
+
+    const tree = createStages({
+      recordsFolder,
+      git: GIT_EMPTY,
+      repoRoot,
+      installRoot,
+      settingsFile,
+    }).tree({ settings });
+
+    expect(tree).toEqual({
+      outcome: "failed",
+      error: {
+        context: "repository",
+        failure: { kind: "convention-folder-untracked", key: "casing", folder: gone, settingsFile },
+      },
+    });
+  });
+
   it("reads the landing of a debt pair through git at the commit the base measures changes from", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");

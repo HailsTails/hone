@@ -35,6 +35,19 @@ describe("repositoryFailureSchema", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads an untracked convention folder back whole", () => {
+    const failure = {
+      kind: "convention-folder-untracked",
+      key: "casing",
+      folder: "packages/gone",
+      settingsFile: "config/hone.config.json",
+    };
+
+    const parsed = repositoryFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("refuses a config root that is not a repository path", () => {
     const parsed = repositoryFailureSchema.safeParse({
       kind: "config-root-untracked",

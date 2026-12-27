@@ -501,6 +501,37 @@ describe("mapFindingToLine", () => {
     },
   );
 
+  it.each([
+    {
+      name: "file names",
+      judging: { reach: "files", casings: ["PascalCase", "camelCase"] },
+      written: "x_y judged by: casing of web, files in PascalCase or camelCase symptom:",
+    },
+    {
+      name: "identifiers",
+      judging: {
+        reach: "identifiers",
+        casings: { constant: ["snake_case"], type: ["PascalCase", "CONSTANT_CASE"] },
+      },
+      written:
+        "x_y judged by: casing of web, constant in snake_case, type in PascalCase or CONSTANT_CASE, any other kind in Hone's default symptom:",
+    },
+  ] as const)("names the casing entry that judged a finding: $name", ({ judging, written }) => {
+    const { content, engines } = REPORT_CONTENT;
+    const paths = { file: ORDER_FILE, folder: "web" };
+    assert(areRepoPaths(paths));
+    const { file, folder } = paths;
+
+    const line = mapFindingToLine({
+      content,
+      engines,
+      finding: { ...CLOCK_FINDING, file, snippet: "x_y", judgedBy: { ...judging, folder } },
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toContain(written);
+  });
+
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
     const { content, engines } = REPORT_CONTENT;
     const testFile = createRepoPath(TEST_FILE);
