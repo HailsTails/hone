@@ -13,6 +13,7 @@ describe("contentFileFailureSchema", () => {
     { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
     { kind: "item-facts-in-page", path: "/install/rules/typescript/symptoms/a.md" },
     { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
+    { kind: "symptom-catalogue-absent", path: "/install/rules" },
   ])("reads a content file failure of kind $kind back whole", (failure) => {
     const parsed = contentFileFailureSchema.safeParse(failure);
 

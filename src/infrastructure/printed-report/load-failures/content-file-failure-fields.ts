@@ -15,6 +15,11 @@ const CONTENT_FILE_FAILURE_FIELDS: FailureFieldsTable<ContentFileFailure, Upgrad
     mapMalformedDetailToText(failure),
   ],
   "file-unwritable": mapPathAndDetailToFields,
+  "symptom-catalogue-absent": ({ failure }) => [
+    "file-unreadable",
+    failure.path,
+    "the install holds no symptom catalogue",
+  ],
   "unsupported-version": ({ failure }) => [
     failure.kind,
     failure.path,

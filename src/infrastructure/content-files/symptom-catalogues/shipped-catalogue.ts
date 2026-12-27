@@ -32,11 +32,10 @@ export const readShippedCatalogue = (request: {
     return {
       outcome: "failed",
       error: {
-        kind: "file-unreadable",
+        kind: "symptom-catalogue-absent",
         path: request.path.join({
           segments: [request.installRoot, ...SYMPTOM_CATALOGUE_SEGMENTS],
         }),
-        detail: "the install holds no symptom catalogue",
       },
     };
   }
