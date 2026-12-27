@@ -1,7 +1,10 @@
 import { createRuleSetSettingsSources } from "./composition/catalogue-readers.ts";
 import { readChains } from "./composition/chain-reading.ts";
 import { createCatalogueStages } from "./composition/version-two-stages.ts";
-import type { Chain, ChainReadingFailure } from "./domain/language-layer/rule-chain.ts";
+import type {
+  ChainReadingFailure,
+  PublishedChain,
+} from "./domain/language-layer/published-chain.ts";
 import type { Result } from "./domain/result.ts";
 import { createDefaultDirectoryPort } from "./infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
@@ -40,17 +43,17 @@ export type { JsonValue, ReadonlyJsonValue } from "./domain/settings/json-values
 export type { EslintPieceSettings } from "./infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
 export type { RuleOptions } from "./infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
 
+export type { ChainUnheld } from "./domain/language-layer/chain-unheld.ts";
 export type {
-  CaseChain,
-  Chain,
+  PublishedCaseChain as CaseChain,
+  PublishedChain as Chain,
   ChainNotRead,
   ChainReadingFailure,
-  ChainUnheld,
-  CheckChain,
-  PrincipleChain,
-  RuleChain,
-  SymptomChain,
-} from "./domain/language-layer/rule-chain.ts";
+  PublishedCheckChain as CheckChain,
+  PublishedPrincipleChain as PrincipleChain,
+  PublishedRuleChain as RuleChain,
+  PublishedSymptomChain as SymptomChain,
+} from "./domain/language-layer/published-chain.ts";
 
 const PORTS = {
   fileText: createDefaultFileTextPort({}),
@@ -62,7 +65,7 @@ const PORTS = {
 export const readRuleChains = (request: {
   readonly repo: string;
   readonly name: string;
-}): Result<readonly Chain[], ChainReadingFailure> => {
+}): Result<readonly PublishedChain[], ChainReadingFailure> => {
   const chains = readChains({
     path: PORTS.path,
     catalogueStagesOver: ({ locations }) => createCatalogueStages({ ports: PORTS, locations }),

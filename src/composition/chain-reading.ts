@@ -1,14 +1,13 @@
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import { readSettledCatalogue, type VersionTwoStages } from "../application/run/version-two-run.ts";
+import type { ChainUnheld } from "../domain/language-layer/chain-unheld.ts";
 import type { ChainUnread } from "../domain/language-layer/chain-unread.ts";
-import {
-  type Chain,
-  type ChainUnheld,
-  mapNameToChains,
-} from "../domain/language-layer/rule-chain.ts";
-import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type { PublishedChain } from "../domain/language-layer/published-chain.ts";
+import { type Chain, mapNameToChains } from "../domain/language-layer/rule-chain.ts";
+import type { RuleSetsInEffect } from "../domain/language-layer/rule-sets-in-effect.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { Result } from "../domain/result.ts";
+import { mapRuleChainsToPublishedChains } from "./published-chains.ts";
 import { createRepositoryLocated, mapLocatedToLocations } from "./version-two-repository.ts";
 import type { VersionTwoLocations } from "./version-two-stages.ts";
 
@@ -19,7 +18,7 @@ export type CatalogueStagesOver = (request: {
 }) => CatalogueStages;
 
 export type CatalogueChains = {
-  readonly catalogue: SymptomCatalogue;
+  readonly content: RuleSetsInEffect;
   readonly chains: Result<readonly Chain[], ChainUnheld>;
 };
 
@@ -31,11 +30,20 @@ export const readCatalogueChains = (request: {
   if (settled.outcome === "failed") {
     return settled;
   }
-  const { catalogue } = settled.value.content;
+  const { content } = settled.value;
   return {
     outcome: "ok",
-    value: { catalogue, chains: mapNameToChains({ catalogue, name: request.name }) },
+    value: { content, chains: mapNameToChains({ content, name: request.name }) },
   };
+};
+
+const mapChainsToPublished = (request: {
+  readonly catalogueChains: CatalogueChains;
+}): Result<readonly PublishedChain[], ChainUnheld> => {
+  const { content, chains } = request.catalogueChains;
+  return chains.outcome === "failed"
+    ? chains
+    : { outcome: "ok", value: mapRuleChainsToPublishedChains({ content, chains: chains.value }) };
 };
 
 export const readChains = (request: {
@@ -44,7 +52,7 @@ export const readChains = (request: {
   readonly moduleUrl: string;
   readonly repo: string;
   readonly name: string;
-}): Result<readonly Chain[], ChainUnheld | ChainUnread> => {
+}): Result<readonly PublishedChain[], ChainUnheld | ChainUnread> => {
   const located = createRepositoryLocated({
     path: request.path,
     moduleUrl: request.moduleUrl,
@@ -71,5 +79,5 @@ export const readChains = (request: {
           failure: { kind: "run-load-failed", failure: read.error },
         },
       }
-    : read.value.chains;
+    : mapChainsToPublished({ catalogueChains: read.value });
 };

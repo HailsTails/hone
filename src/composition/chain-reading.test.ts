@@ -369,7 +369,7 @@ describe("readChains", () => {
 });
 
 describe("readCatalogueChains", () => {
-  it("gives the settled catalogue, team rule set included, with the chain for the name", () => {
+  it("gives the settled rule content, team rule set included", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const team = createTeam(acme.value);
@@ -384,17 +384,45 @@ describe("readCatalogueChains", () => {
 
     const read = readCatalogueChains({ stages, name: "acme/team-write" });
 
-    expect(read).toEqual({
+    assert(read.outcome === "ok", "the catalogue was read");
+    expect(read.value.content).toBe(team.settings.content);
+  });
+
+  it("gives the chain for the name in a team rule set", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeam(acme.value);
+    const stages = {
+      catalogue: vi
+        .fn<VersionTwoStages["catalogue"]>()
+        .mockReturnValue({ outcome: "ok", value: TOOL_CATALOGUE }),
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: team.settings }),
+    };
+    const ruleSet = { name: acme.value };
+
+    const read = readCatalogueChains({ stages, name: "acme/team-write" });
+
+    assert(read.outcome === "ok", "the catalogue was read");
+    expect(read.value.chains).toEqual({
       outcome: "ok",
-      value: {
-        catalogue: {
-          ...TOOL_CATALOGUE,
-          principles: [NO_HIDDEN_EFFECTS, team.principle],
-          cases: [CAUSES_AN_EFFECT, team.effectCase],
-          symptoms: [HIDDEN_WRITE, team.symptom],
+      value: [
+        {
+          kind: "symptom",
+          symptom: {
+            symptom: { ruleSet, name: "team-write" },
+            indications: [
+              {
+                case: { ruleSet, name: "causes-an-effect" },
+                points: [{ kind: "principle", ruleSet, name: "no-hidden-effects" }],
+              },
+            ],
+            recipes: [],
+          },
+          checks: [],
         },
-        chains: { outcome: "ok", value: [{ kind: "symptom", symptom: team.symptom, checks: [] }] },
-      },
+      ],
     });
   });
 

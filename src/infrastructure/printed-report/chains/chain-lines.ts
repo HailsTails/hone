@@ -1,4 +1,5 @@
-import type { Chain, ChainUnheld } from "../../../domain/language-layer/rule-chain.ts";
+import type { ChainUnheld } from "../../../domain/language-layer/chain-unheld.ts";
+import type { Chain } from "../../../domain/language-layer/rule-chain.ts";
 import { type ChainLink, type ChainPages, mapChainToLinks } from "./chain-links.ts";
 
 const JSON_INDENT = 2;
