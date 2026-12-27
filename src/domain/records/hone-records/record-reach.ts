@@ -22,7 +22,7 @@ import type {
   HoneRecord,
   OutsideParty,
   RecordReach,
-} from "../hone-records/hone-record.ts";
+} from "./hone-record.ts";
 import { banStandingOf, dependencyOf } from "./outside-dependency.ts";
 
 export type Site<Held extends Check = Check> = {

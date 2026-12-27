@@ -14,7 +14,7 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
-import { holdsAt, type ResolvedSite } from "./record-reach.ts";
+import { holdsAt, type ResolvedSite } from "../hone-records/record-reach.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = {
   ruleSet: TOOL_RULE_SET,

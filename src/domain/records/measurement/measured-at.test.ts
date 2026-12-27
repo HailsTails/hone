@@ -5,7 +5,7 @@ import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { areRepoPaths } from "../../repository/repo-paths.ts";
-import type { ReachedPlace } from "../answering/record-reach.ts";
+import type { ReachedPlace } from "../hone-records/record-reach.ts";
 import {
   type Measurement,
   type MeasurementIndex,

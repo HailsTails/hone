@@ -13,6 +13,16 @@ import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { BoundCheckException } from "../../runner/check-observations.ts";
 import type { HoneRecord, PlacedRecord } from "../hone-records/hone-record.ts";
 import { mapPlacedRecordToDebt, mapPlacedRecordsToDebts } from "../hone-records/placed-debt.ts";
+import {
+  createResolvedSite,
+  holdsAt,
+  mapSiteToLackingSpecifics,
+  mapSiteToUnreportedSpecifics,
+  type UnreportedSpecific,
+  listReachedPlaces,
+  type RecipeChecks,
+  type Site,
+} from "../hone-records/record-reach.ts";
 import type { Unjudged, UnjudgedCause } from "../hone-records/unjudged.ts";
 import {
   type MeasurementIndex,
@@ -51,16 +61,6 @@ import {
 } from "./debt-standing.ts";
 import { createFindingCounts, type FindingCounts } from "./finding-counts.ts";
 import { createBaselinedPairs } from "./landing-escapes.ts";
-import {
-  createResolvedSite,
-  holdsAt,
-  mapSiteToLackingSpecifics,
-  mapSiteToUnreportedSpecifics,
-  type UnreportedSpecific,
-  listReachedPlaces,
-  type RecipeChecks,
-  type Site,
-} from "./record-reach.ts";
 import {
   placedInRecordOrder,
   type RecordsByPlace,

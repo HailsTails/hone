@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRuleContent } from "../../../../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../../../../domain/language-layer/symptom-catalogue.ts";
-import { holdsAt } from "../../../../../domain/records/answering/record-reach.ts";
+import { holdsAt } from "../../../../../domain/records/hone-records/record-reach.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";

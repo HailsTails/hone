@@ -15,7 +15,7 @@ import type {
   PlacedRecord,
   SymptomReach,
 } from "../hone-records/hone-record.ts";
-import type { ResolvedSite } from "./record-reach.ts";
+import type { ResolvedSite } from "../hone-records/record-reach.ts";
 import { placedInRecordOrder, recordsByPlaceOf, recordsReachingSites } from "./records-by-place.ts";
 
 const STUB_WITH_VIFN: Recipe = {
