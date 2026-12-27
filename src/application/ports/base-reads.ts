@@ -1,4 +1,3 @@
-import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type { RecordsAtBase } from "../../domain/records/hone-records/hone-record.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
@@ -8,6 +7,7 @@ import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
+import type { LandingEscape } from "../../domain/runner/landing-escape.ts";
 import type { LandingDirectivesRequest } from "./engine/landing-directives-port.ts";
 import type { RecordsSource } from "./records/records-source.ts";
 

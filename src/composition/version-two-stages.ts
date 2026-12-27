@@ -19,6 +19,7 @@ import {
   runNamedEngines,
 } from "../application/run/engines/named-engines-run.ts";
 import { readFilesNotInGit } from "../application/run/files-not-in-git.ts";
+import { mapSourceOutcomeToRunOutcome } from "../application/run/run-load-outcome.ts";
 import {
   readNamedSettings,
   type NamedSettingsReading,
@@ -30,10 +31,7 @@ import type {
   VersionTwoStages,
 } from "../application/run/version-two-run.ts";
 import type { Check, SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
-import { answeredFilesOf } from "../domain/records/answering/answered-files.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
-import type { RunLoadFailureSource } from "../domain/report/run-load-failure.ts";
-import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
@@ -100,12 +98,7 @@ const readSettingsStage = (
     readPiece: createCheckPieceSource({ fileText, path, installRoot, moduleExtension }),
     settingsFormat: SETTINGS_FILE_FORMAT,
   });
-  return read.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: createRunLoadFailure({ source: read.error }),
-      }
-    : read;
+  return mapSourceOutcomeToRunOutcome({ outcome: read });
 };
 
 const createRecordsStage = (
@@ -131,12 +124,7 @@ const createRecordsStage = (
     recordsReader,
     content: request.content,
   });
-  return read.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: createRunLoadFailure({ source: read.error }),
-      }
-    : read;
+  return mapSourceOutcomeToRunOutcome({ outcome: read });
 };
 
 const readTreeStage = (
@@ -156,9 +144,7 @@ const readTreeStage = (
     eslintConfigRoots: request.settings.selection.eslintConfigRoots,
     settingsFile: request.settingsFile,
   });
-  return tree.outcome === "failed"
-    ? { outcome: "failed", error: createRunLoadFailure({ source: tree.error }) }
-    : tree;
+  return mapSourceOutcomeToRunOutcome({ outcome: tree });
 };
 
 export const mapEngineStageToEnginesRequest = <Stage extends ProjectionStageRequest>(request: {
@@ -173,19 +159,7 @@ export const mapEngineStageToEnginesRequest = <Stage extends ProjectionStageRequ
   path: request.ports.path,
   modules: request.ports.modules,
   engine: request.ports.namedEngine,
-  checks: request.stage.checks,
-  answered: answeredFilesOf({ records: request.stage.records.records }),
 });
-
-const mapSourceOutcomeToRunOutcome = <Value>(request: {
-  readonly outcome: Result<Value, RunLoadFailureSource>;
-}): Result<Value, RunLoadFailure> =>
-  request.outcome.outcome === "ok"
-    ? request.outcome
-    : {
-        outcome: "failed",
-        error: createRunLoadFailure({ source: request.outcome.error }),
-      };
 
 export const createCatalogueStages = (
   request: CatalogueStagesRequest,

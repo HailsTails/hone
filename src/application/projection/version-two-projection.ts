@@ -1,3 +1,4 @@
+import { answeredFilesOf } from "../../domain/records/answering/answered-files.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { NO_BASE_REQUESTED } from "../../domain/repository/base-request.ts";
 import type { Result } from "../../domain/result.ts";
@@ -15,5 +16,10 @@ export const createVersionTwoProjection = async (request: {
   const tree = request.stages.tree({ settings });
   return tree.outcome === "failed"
     ? tree
-    : request.stages.projections({ settings, records, checks, tree: tree.value.tree });
+    : request.stages.projections({
+        settings,
+        answered: answeredFilesOf({ records: records.records }),
+        checks,
+        tree: tree.value.tree,
+      });
 };

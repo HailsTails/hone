@@ -140,7 +140,7 @@ const createStubStages = (request: {
 });
 
 describe("createVersionTwoProjection", () => {
-  it("gives the files the projection stage wrote, over the checks, settings, records and tree that were read", async () => {
+  it("gives the files the projection stage wrote, over the checks, settings, answered files and tree that were read", async () => {
     const tracked = createRepoPath(FILE_A);
     assert(tracked.outcome === "ok");
     const written = createRepoPath(WRITTEN_FILE);
@@ -162,11 +162,54 @@ describe("createVersionTwoProjection", () => {
       [
         {
           settings: SETTINGS,
-          records: RECORDS,
+          answered: [],
           tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
           checks: [],
         },
       ],
+    ]);
+  });
+
+  it("hands the projection stage the file each of its records answers", async () => {
+    const tracked = createRepoPath(FILE_A);
+    assert(tracked.outcome === "ok");
+    const written = createRepoPath(WRITTEN_FILE);
+    assert(written.outcome === "ok");
+    const other = createRepoPath("src/b.ts");
+    assert(other.outcome === "ok");
+    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
+    assert(debtFile.outcome === "ok");
+    const debt = {
+      kind: "debt",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      reach: { reaches: "whole-symptom" },
+      findings: 1,
+      holding: { held: "stated" },
+    } as const;
+    const records: RecordsReading = {
+      ...RECORDS,
+      records: [
+        { place: { file: debtFile.value, index: 0 }, record: { ...debt, file: tracked.value } },
+        { place: { file: debtFile.value, index: 1 }, record: { ...debt, file: other.value } },
+      ],
+    };
+    const stages = createStubStages({
+      tracked: tracked.value,
+      written: written.value,
+      overrides: {
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "ok", value: records }),
+      },
+    });
+
+    await createVersionTwoProjection({ stages });
+    const [projectionCall] = vi.mocked(stages.projections).mock.calls;
+
+    assert(projectionCall !== undefined, "the projection stage was asked");
+    expect(projectionCall[0].answered).toEqual([
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: tracked.value },
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: other.value },
     ]);
   });
 

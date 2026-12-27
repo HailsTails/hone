@@ -1,13 +1,15 @@
-import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
-import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import { type OwnedName, ownedNameText } from "../../rule-set/rule-set-identity.ts";
-import type { AnsweredFile } from "../../runner/checks-run-report.ts";
+import {
+  type AnsweredKey,
+  createCheckAnsweredKey,
+  createSymptomAnsweredKey,
+} from "../../runner/answered-by-place.ts";
 import type { HoneRecord, PlacedRecord, RecordReach } from "../hone-records/hone-record.ts";
-import type { Holding, ResolvedSite } from "./record-reach.ts";
+import type { ResolvedSite } from "./record-reach.ts";
 
-type ReachKey = `symptom:${string}` | `check:${string}` | `recipe:${string}`;
+type ReachKey = AnsweredKey | `recipe:${string}`;
 
 type Ranked = { readonly placed: PlacedRecord; readonly rank: number };
 
@@ -20,57 +22,6 @@ export type RecordsByPlace = {
   readonly inFile: ReadonlyMap<RepoPath, ByKey>;
 };
 
-const symptomKey = (request: { readonly symptom: SymptomAddress }): ReachKey =>
-  `symptom:${ownedNameText(request.symptom)}`;
-
-const addressKey = (request: { readonly address: OwnedName }): ReachKey =>
-  `check:${ownedNameText(request.address)}`;
-
-const checkKey = (request: {
-  readonly symptom: SymptomAddress;
-  readonly check: string;
-}): ReachKey =>
-  addressKey({
-    address: {
-      ruleSet: request.symptom.ruleSet,
-      name: mapCheckToAddressText({ check: { name: request.check, symptom: request.symptom } }),
-    },
-  });
-
-export type AnsweredByPlace = ReadonlyMap<RepoPath, ReadonlySet<ReachKey>>;
-
-export const answeredByPlaceOf = (request: {
-  readonly answered: readonly AnsweredFile[];
-}): AnsweredByPlace =>
-  new Map(
-    [...Map.groupBy(request.answered, ({ file }) => file)].map(([file, answers]) => [
-      file,
-      new Set(
-        answers.map(({ ruleSet, symptom, check }) =>
-          check === undefined
-            ? symptomKey({ symptom: { ruleSet, name: symptom } })
-            : checkKey({ symptom: { ruleSet, name: symptom }, check }),
-        ),
-      ),
-    ]),
-  );
-
-export const answeredAt = (request: {
-  readonly byPlace: AnsweredByPlace;
-  readonly file: RepoPath;
-  readonly ruleSet: RuleSetIdentity;
-  readonly symptom: string;
-  readonly address: string;
-}): Holding => {
-  const answers = request.byPlace.get(request.file);
-  const { ruleSet } = request;
-  return answers !== undefined &&
-    (answers.has(symptomKey({ symptom: { ruleSet, name: request.symptom } })) ||
-      answers.has(addressKey({ address: { ruleSet, name: request.address } })))
-    ? "holds"
-    : "does-not-hold";
-};
-
 const recipeKey = (request: { readonly recipe: OwnedName }): ReachKey =>
   `recipe:${ownedNameText(request.recipe)}`;
 
@@ -81,9 +32,9 @@ const symptomReachKeysOf = (request: {
   const { symptom, reach } = request;
   switch (reach.reaches) {
     case "whole-symptom":
-      return [symptomKey({ symptom })];
+      return [createSymptomAnsweredKey({ symptom })];
     case "one-check":
-      return [checkKey({ symptom, check: reach.check.name })];
+      return [createCheckAnsweredKey({ symptom, check: reach.check.name })];
     case "unknown-check":
       return [];
   }
@@ -168,8 +119,8 @@ const siteKeysOf = (request: { readonly site: ResolvedSite }): readonly ReachKey
   const { check, recipes } = request.site;
   const { symptom } = check;
   return [
-    symptomKey({ symptom }),
-    checkKey({ symptom, check: check.name }),
+    createSymptomAnsweredKey({ symptom }),
+    createCheckAnsweredKey({ symptom, check: check.name }),
     ...recipes.map((recipe) => recipeKey({ recipe })),
   ];
 };

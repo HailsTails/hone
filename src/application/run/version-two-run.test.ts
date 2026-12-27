@@ -811,7 +811,9 @@ describe("runVersionTwo", () => {
     assert(run.outcome === "ok");
     assert(engineCall !== undefined, "the engines were run");
     expect(engines).toHaveBeenCalledTimes(1);
-    expect(engineCall[0].records).toEqual(debt);
+    expect(engineCall[0].answered).toEqual([
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: source.value },
+    ]);
     expect(run.value.report).toEqual({
       ...EMPTY_REPORT,
       findings: [finding],
@@ -1105,7 +1107,7 @@ describe("runVersionTwo", () => {
 
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
       settings,
-      records: onDisk,
+      answered: [{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: basket.value }],
       tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
       readChangedFiles: BASE_READS.changedFiles,
@@ -1206,7 +1208,7 @@ describe("runVersionTwo", () => {
         [
           {
             settings,
-            records: RECORDS,
+            answered: [],
             tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
             checks: STAGE_CHECKS,
             readChangedFiles: BASE_READS.changedFiles,
@@ -1724,6 +1726,47 @@ describe("measureEngines", () => {
 
     assert(engineCall !== undefined, "the engines were run");
     expect(engineCall[0].typedChecks).toBe("elsewhere");
+  });
+
+  it("hands the engines the file each of the records answers", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const built = { a: "src/a.ts", b: "src/b.ts", debt: "hone-records/debt/claimed-type.json" };
+    assert(areRepoPaths(built));
+    const debt = {
+      kind: "debt",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      reach: { reaches: "whole-symptom" },
+      findings: 1,
+      holding: { held: "stated" },
+    } as const;
+    const records: RecordsReading = {
+      ...RECORDS,
+      records: [
+        { place: { file: built.debt, index: 0 }, record: { ...debt, file: built.a } },
+        { place: { file: built.debt, index: 1 }, record: { ...debt, file: built.b } },
+      ],
+    };
+    const stages = createStubStages({
+      baseCommit: baseCommit.value,
+      edition: firstEdition.value,
+      records: vi
+        .fn<VersionTwoStages["records"]>()
+        .mockReturnValue({ outcome: "ok", value: records }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await measureEngines({ stages, inputs: inputs.value });
+    const [engineCall] = vi.mocked(stages.engines).mock.calls;
+
+    assert(engineCall !== undefined, "the engines were run");
+    expect(engineCall[0].answered).toEqual([
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: "src/a.ts" },
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: "src/b.ts" },
+    ]);
   });
 
   it("hands the engines the base's read of the changed files, unread", async () => {

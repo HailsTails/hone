@@ -17,18 +17,14 @@ import type {
   SettingsText,
   SettingsTextFailure,
 } from "../application/ports/settings/settings-text.ts";
-import {
-  authorise,
-  pruneDebt,
-  type RecordCommandFailure,
-  recordDebt,
-} from "../application/records/record-commands.ts";
+import { authorise, pruneDebt, recordDebt } from "../application/records/record-commands.ts";
 import {
   mapAssessmentToRecording,
   mapReportToHeldTotals,
 } from "../application/records/recording-assessment.ts";
 import { refreshableProjectionOf } from "../application/run/engines/engine-states.ts";
 import { createPlannedAssessment } from "../application/run/planned-assessment.ts";
+import { mapSourceOutcomeToRunOutcome } from "../application/run/run-load-outcome.ts";
 import {
   readSettledCatalogue,
   createVersionTwoInputs,
@@ -89,16 +85,6 @@ export type VersionTwoRecordInput = {
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
 };
-
-const recordFailureOf = <Value>(request: {
-  readonly recorded: Result<Value, RecordCommandFailure>;
-}): Result<Value, RunLoadFailure> =>
-  request.recorded.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: createRunLoadFailure({ source: request.recorded.error }),
-      }
-    : request.recorded;
 
 type ProjectCommand = { readonly projectCommand: string };
 
@@ -163,8 +149,8 @@ export const runVersionTwoRecordDebt = async (
     return run;
   }
   const { content, engines, report, runs, touched, moved, records } = run.value;
-  const recorded = recordFailureOf({
-    recorded: recordDebt({
+  const recorded = mapSourceOutcomeToRunOutcome({
+    outcome: recordDebt({
       ports: {
         source: request.recordsSourceFor({ content }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
@@ -260,8 +246,8 @@ export const runVersionTwoPruneDebt = async (
   if (edit.outcome === "failed") {
     return { outcome: "failed", error: createRunLoadFailure({ source: edit.error }) };
   }
-  const pruned = recordFailureOf({
-    recorded: pruneDebt({
+  const pruned = mapSourceOutcomeToRunOutcome({
+    outcome: pruneDebt({
       ports: {
         source: request.recordsSourceFor({ content: run.value.content }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
@@ -295,8 +281,8 @@ export const runVersionTwoAuthorise = (
     return settings;
   }
   const { content } = settings.value;
-  return recordFailureOf({
-    recorded: authorise({
+  return mapSourceOutcomeToRunOutcome({
+    outcome: authorise({
       ports: {
         content,
         source: request.recordsSourceFor({ content }),

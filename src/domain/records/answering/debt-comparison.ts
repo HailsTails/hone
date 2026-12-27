@@ -13,6 +13,8 @@ import type {
   BoundCheckMeasurement,
   CheckMeasurement,
 } from "../../runner/check-observations.ts";
+import { filterFileWideExceptions } from "../../runner/file-wide-exceptions.ts";
+import type { LandingEscape } from "../../runner/landing-escape.ts";
 import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
 import { mapPlacedRecordsToDebts } from "../hone-records/placed-debt.ts";
 import {
@@ -25,9 +27,7 @@ import {
   mapOwnedPairToMeasurement,
   mapTotalsToIncreased,
 } from "./check-totals.ts";
-import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "./finding-counts.ts";
-import type { LandingEscape } from "./landing-escapes.ts";
 
 type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasured" | "no-checks";
 

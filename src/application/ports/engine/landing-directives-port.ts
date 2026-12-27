@@ -1,10 +1,7 @@
-import type {
-  LandingEscape,
-  LandingPair,
-} from "../../../domain/records/answering/landing-escapes.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { LandingEscape, LandingPair } from "../../../domain/runner/landing-escape.ts";
 import type { EngineCheck } from "./engine-run.ts";
 
 export type LandingDirectivesRequest = {

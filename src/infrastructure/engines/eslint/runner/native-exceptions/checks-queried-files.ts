@@ -1,13 +1,13 @@
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
-import {
-  answeredAt,
-  type AnsweredByPlace,
-} from "../../../../../domain/records/answering/records-by-place.ts";
 import type { ParserText } from "../../../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import {
+  type AnsweredByPlace,
+  mapAnsweredByPlaceToHolding,
+} from "../../../../../domain/runner/answered-by-place.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
 import type { RunnerOutcome } from "../../../../../domain/runner/runner-failure.ts";
@@ -210,7 +210,11 @@ const answeredHolds = (request: {
   readonly entry: Pick<SelectedNamedCheck, "ruleSet" | "address" | "symptom">;
   readonly file: RepoPath;
 }): Holding =>
-  answeredAt({ byPlace: request.answeredByPlace, ...request.entry, file: request.file });
+  mapAnsweredByPlaceToHolding({
+    byPlace: request.answeredByPlace,
+    ...request.entry,
+    file: request.file,
+  });
 
 type ProjectedRule = Pick<
   SelectedNamedCheck,

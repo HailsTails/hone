@@ -4,8 +4,8 @@ import type { CheckAddressText } from "../../language-layer/check-address-text.t
 import { qualifiedAddressOf } from "../../language-layer/check-address.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { BoundCheckMeasurement, CheckMeasurement } from "../../runner/check-observations.ts";
+import { mapPairToKey } from "../../runner/measurement-key.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
-import { mapPairToKey } from "./finding-counts.ts";
 
 export type CountedPlace = BoundCheckMeasurement & Pick<Debt, "findings">;
 

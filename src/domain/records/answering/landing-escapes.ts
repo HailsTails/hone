@@ -4,14 +4,11 @@ import type {
   BoundCheckMeasurement,
   BoundCheckException,
 } from "../../runner/check-observations.ts";
+import { filterFileWideExceptions } from "../../runner/file-wide-exceptions.ts";
+import type { LandingEscape, LandingPair } from "../../runner/landing-escape.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
 import { mapPlacedRecordsToDebts } from "../hone-records/placed-debt.ts";
 import { mapDebtToCountedPlace, mapOwnedPairToKey } from "./check-totals.ts";
-import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
-
-export type LandingPair = BoundCheckMeasurement & { readonly landingFile: RepoPath };
-
-export type LandingEscape = BoundCheckMeasurement & { readonly landing: "file-wide" | "unread" };
 
 export const createLandingPairs = (request: {
   readonly records: readonly PlacedRecord[];
