@@ -22,7 +22,7 @@ import {
   mapVersionOneImportsToVersionTwo,
 } from "../../src/infrastructure/upgrade/eslint-projection/version-one-imports.ts";
 import { mapCheckToVersionOneNamespace } from "../../src/infrastructure/upgrade/eslint-projection/version-one-plugins.ts";
-import { packagePlanOf } from "./building/package-plan.ts";
+import { createPackagePlan } from "./building/package-plan.ts";
 import type { ModuleExport } from "./published-manifest/published-manifest.ts";
 import { PUBLIC_TYPE_ENTRIES } from "./type-declarations/package-declarations.ts";
 
@@ -446,7 +446,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
     });
     assert(read.outcome === "ok");
 
-    const plan = packagePlanOf({
+    const plan = createPackagePlan({
       sourcePaths: [piecePath],
       pieces: [{ path: piecePath, text: read.value }],
     });

@@ -3,21 +3,6 @@
   "records": [
     {
       "answers": "text-past-its-reader#parse-or-stringify",
-      "file": "delivery/install-proof/install-proof-failure-text.ts",
-      "findings": 5
-    },
-    {
-      "answers": "text-past-its-reader#parse-or-stringify",
-      "file": "delivery/packaging/building/package-plan.ts",
-      "findings": 1
-    },
-    {
-      "answers": "text-past-its-reader#parse-or-stringify",
-      "file": "delivery/packaging/packaging-failure-text.ts",
-      "findings": 1
-    },
-    {
-      "answers": "text-past-its-reader#parse-or-stringify",
       "file": "delivery/packaging/published-manifest/published-manifest.ts",
       "findings": 1
     },
