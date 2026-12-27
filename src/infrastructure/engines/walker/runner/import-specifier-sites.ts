@@ -5,8 +5,8 @@ import type {
   ImportSpecifierSite,
   WrittenImport,
 } from "../../../../domain/runner/written-import-types.ts";
+import { SCRIPT_FILE } from "../../protocol/check-scope/source-scope.ts";
 import { MODULE_MOCK_RECEIVERS } from "./pieces/module-mock-call.ts";
-import { SCRIPT_FILE } from "./pieces/source-scope.ts";
 import type {
   ExportDeclaration,
   ExportSpecifier,
