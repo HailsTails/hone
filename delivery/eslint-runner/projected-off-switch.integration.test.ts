@@ -32,7 +32,6 @@ import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { mapCheckRuleToVersionOneRuleId } from "../../src/infrastructure/upgrade/eslint-projection/version-one-plugins.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const fileText = createDefaultFileTextPort({});
@@ -185,7 +184,6 @@ const createRouteRunner = (request: {
     modules: createDefaultModuleLoaderPort({}),
     path,
     moduleExtension: ".ts",
-    readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
     eslint: request.eslint,
   };
   return createRequestChecksRunner({

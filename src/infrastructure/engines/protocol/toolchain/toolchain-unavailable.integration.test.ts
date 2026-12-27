@@ -11,7 +11,6 @@ import { createDefaultFileTextPort } from "../../../node/file-system/file-text-p
 import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { mapLoadFailureToText } from "../../../printed-report/load-failures/load-failure-text.ts";
-import { mapCheckRuleToVersionOneRuleId } from "../../../upgrade/eslint-projection/version-one-plugins.ts";
 import { createEslintRunnerModule } from "../../eslint/runner/eslint-runner-module.ts";
 import { createEslintProjectionFiles } from "../../eslint/runner/projection/projection-kinds.ts";
 import {
@@ -97,7 +96,6 @@ const createLocatingEslintRunner = (request: {
       modules: request.pieces,
       path,
       moduleExtension: ".ts",
-      readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
     },
     projectionFiles: createEslintProjectionFiles(),
   }).namedChecksRunner;

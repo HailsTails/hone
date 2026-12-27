@@ -35,7 +35,6 @@ import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { mapCheckRuleToVersionOneRuleId } from "../../src/infrastructure/upgrade/eslint-projection/version-one-plugins.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -73,7 +72,6 @@ const createShippedRunner = (request: {
             }),
           }),
           moduleExtension: ".ts",
-          readReplacedRuleId: mapCheckRuleToVersionOneRuleId,
         } as const;
         return createRequestChecksRunner({
           platform,
