@@ -1,8 +1,6 @@
-import type { ItemFileText } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import type { FactsBlockFault, PageFault } from "../../../domain/language-layer/item-fault.ts";
 import { LINE_BREAK } from "../../../domain/line-break.ts";
 import type { Result } from "../../../domain/result.ts";
-import { FACTS_EXTENSION, PAGE_EXTENSION } from "./item-identity.ts";
 
 export { LINE_BREAK };
 
@@ -37,8 +35,6 @@ export const mapLinesToBody = (request: { readonly lines: readonly string[] }): 
   const last = lines.findLastIndex((line) => line.trim().length > 0);
   return first === -1 ? "" : lines.slice(first, last + 1).join("\n");
 };
-
-const FACTS_INDENT = 2;
 
 type NumberedLine = { readonly line: string; readonly at: number };
 
@@ -92,17 +88,6 @@ export const mapTextToItemPage = (request: {
       }
     : { outcome: "failed", error: refusal };
 };
-
-export const createFactsText = (request: { readonly facts: unknown }): string =>
-  `${JSON.stringify(request.facts, null, FACTS_INDENT)}\n`;
-
-export const createItemFileTexts = (request: {
-  readonly title: string;
-  readonly facts: unknown;
-}): readonly ItemFileText[] => [
-  { extension: PAGE_EXTENSION, text: `# ${request.title}\n` },
-  { extension: FACTS_EXTENSION, text: createFactsText(request) },
-];
 
 export const mapFactsPageToItemTexts = (request: {
   readonly text: string;

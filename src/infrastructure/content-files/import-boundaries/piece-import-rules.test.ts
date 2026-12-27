@@ -244,6 +244,12 @@ describe("mapImportsToPieceRefusals", () => {
       reason: "outside-piece-reach",
     },
     {
+      name: "a type import of the records folder only the upgrade reads",
+      form: { form: "import-from", binding: "type-only" },
+      text: "../../../upgrade/discipline-exceptions-folder/clause-address.ts",
+      reason: "outside-piece-reach",
+    },
+    {
       name: "a re-export of another mechanism's runner",
       form: { form: "export-from", binding: "value" },
       text: "../../eslint/runner/eslint-instance.ts",

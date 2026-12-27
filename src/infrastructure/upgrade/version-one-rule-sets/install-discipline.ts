@@ -1,6 +1,6 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type { Held } from "../../../application/ports/rule-set/rule-set-files.ts";
+import type { Held } from "../../../application/ports/upgrade/rule-set-files.ts";
 import type { CatalogueReadFailure } from "../../../domain/language-layer/catalogue-failure.ts";
 import type {
   ClauseDefinition,
@@ -16,16 +16,16 @@ import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { readClauseEntries } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type {
-  NamedClause,
-  VersionOneNames,
-} from "../../upgrade/version-one-names/version-one-names.ts";
 import {
-  installedNamesPathOf,
+  readClauseCases,
+  readVersionOneJson,
+} from "../../content-files/rule-sets/rule-set-documents.ts";
+import {
+  createInstalledNamesPath,
   readInstalledClausePieces,
   readInstalledNames,
-} from "./installed-pieces.ts";
-import { readClauseCases, readVersionOneJson } from "./rule-set-documents.ts";
+} from "../version-one-clauses/clause-pieces.ts";
+import type { NamedClause, VersionOneNames } from "../version-one-names/version-one-names.ts";
 
 type InstallSource = {
   readonly fileText: FileTextPort;
@@ -124,7 +124,7 @@ const readClauseDefinition = (
 export const readInstallDiscipline = (
   request: InstallSource,
 ): Result<Held<DisciplineFile>, CatalogueReadFailure> => {
-  const namesPath = installedNamesPathOf(request);
+  const namesPath = createInstalledNamesPath(request);
   const names = readInstalledNames(request);
   if (names.outcome === "failed") {
     return names;

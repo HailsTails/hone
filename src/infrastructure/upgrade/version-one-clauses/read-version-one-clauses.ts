@@ -13,12 +13,12 @@ import {
   createMemberClauseIndex,
   readClauseEntry,
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
-import { readPieceSights } from "../../content-files/rule-sets/installed-pieces.ts";
 import type { CatalogueFile } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
   readRuleSetVersionOneNames,
   type VersionOneNames,
 } from "../version-one-names/version-one-names.ts";
+import { readPieceSights } from "./clause-pieces.ts";
 
 type SightEntry = CatalogueFile["clauses"][number];
 

@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
+import type { LocatedPieceFile } from "../../../application/ports/upgrade/rule-set-files.ts";
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type {
   ClauseDefinition,
@@ -19,9 +19,9 @@ import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-cla
 import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import { clauseEditionsSchema } from "../../content-files/edition.ts";
-import type { HeldResult, RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createPathPort } from "../../node/path-port.ts";
+import type { HeldResult, RuleSetFiles } from "../version-one-rule-sets/rule-set-files.ts";
 import { createSelectionRepository, selectionFrom } from "./consumer-selection.ts";
 
 const REPO_ROOT = "/repo";

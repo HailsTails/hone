@@ -49,8 +49,8 @@ import { mapProjectionWritesToOutcome } from "../infrastructure/command-line/out
 import {
   mapRecordCommandToOutcome,
   mapSettingsFileWriteToOutcome,
-  mapRecordsSplitToOutcome,
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
+import { mapRecordsSplitToOutcome } from "../infrastructure/command-line/upgrade/records-split-outcome.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";

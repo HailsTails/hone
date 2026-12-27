@@ -1,6 +1,6 @@
 import type { ModuleExtension } from "../../../application/ports/host/module-extension.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
+import type { LocatedPieceFile } from "../../../application/ports/upgrade/rule-set-files.ts";
 import type { SelectionRepository } from "../../../application/ports/upgrade/selection-repository.ts";
 import type { LoadFailure } from "../../../domain/command-line/load-failure.ts";
 import type { AddressedCheck } from "../../../domain/language-layer/check-address-text.ts";
@@ -37,8 +37,8 @@ import type {
   ClauseEditionReading,
   SelectionReading,
 } from "../../../domain/settings/upgrade/selection/selection.ts";
-import type { RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
 import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
+import type { RuleSetFiles } from "../version-one-rule-sets/rule-set-files.ts";
 import { mapGivenToClauseSettings } from "./clause-settings.ts";
 
 type ResolvedClause = {

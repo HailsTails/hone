@@ -7,7 +7,6 @@ import type { Result } from "../../../domain/result.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import type { ExampleTexts, SplitRecipe } from "../../content-files/item-folders/found-item.ts";
 import {
-  createFactsText,
   type ItemTexts,
   mapLinesToBody,
   mapLinesToScan,
@@ -15,6 +14,7 @@ import {
 } from "../../content-files/item-folders/item-text.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { recipeExampleWireSchema } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+import { createFactsText } from "./facts-text.ts";
 
 const recipeFactsSchema = z.looseObject({
   examples: z

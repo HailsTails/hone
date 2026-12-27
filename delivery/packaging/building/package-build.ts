@@ -1,10 +1,8 @@
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
-import {
-  readCheckForms,
-  readPieceSights,
-} from "../../../src/infrastructure/content-files/rule-sets/installed-pieces.ts";
+import { readCheckForms } from "../../../src/infrastructure/content-files/rule-sets/installed-pieces.ts";
 import { createEngineBindingsRepository } from "../../../src/infrastructure/engines/piece-engines.ts";
+import { readPieceSights } from "../../../src/infrastructure/upgrade/version-one-clauses/clause-pieces.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import type { DeclarationPort } from "../type-declarations/package-declarations.ts";
 import type { BundlerPort } from "./esbuild-bundler-port.ts";

@@ -8,7 +8,6 @@ import { createToolRuleSetInEffect } from "../../src/domain/language-layer/rule-
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { readShippedCatalogue } from "../../src/infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts";
 import {
   createDefaultGitCommitPort,
   createDefaultGitPort,
@@ -19,6 +18,7 @@ import { createRecordsReader } from "../../src/infrastructure/hone-records-folde
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
+import { readShippedCatalogue } from "../../src/infrastructure/upgrade/version-one-clauses/shipped-catalogue.ts";
 import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 

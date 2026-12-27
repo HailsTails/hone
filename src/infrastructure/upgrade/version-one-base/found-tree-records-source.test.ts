@@ -1,11 +1,9 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type {
-  FoundTreeRecordsSource,
-  RecordsSource,
-} from "../../../application/ports/records/records-source.ts";
+import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
 import type { FoundTreeExceptions } from "../../../application/ports/upgrade/exception-repository.ts";
+import type { FoundTreeRecordsSource } from "../../../application/ports/upgrade/found-tree-records-source.ts";
 import type { FoundTreeTextPort } from "../../../application/ports/upgrade/found-tree-text.ts";
 import {
   createRuleContent,

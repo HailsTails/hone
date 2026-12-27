@@ -9,7 +9,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { BaseReads } from "../../ports/base-reads.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
-import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
+import type { FoundTreeRecordsSource } from "../../ports/upgrade/found-tree-records-source.ts";
 import { createFoundTreeStages } from "./found-tree-stages.ts";
 
 const CATALOGUE: SymptomCatalogue = {
