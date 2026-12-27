@@ -8,7 +8,7 @@ import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
-import { patchedProjectionsOf, type VersionOneImportsMapping } from "./projection-patching.ts";
+import { writePatchedProjections, type VersionOneImportsMapping } from "./projection-patching.ts";
 
 const REPO = "/repo";
 
@@ -26,7 +26,7 @@ const CONFIG = "eslint.config.mjs";
 
 const CONFIG_PATH = "/repo/eslint.config.mjs";
 
-describe("patchedProjectionsOf", () => {
+describe("writePatchedProjections", () => {
   it("writes the version 2 text the engine maps a tracked version 1 projection to, reading it again for the original it keeps, and reads no other file", async () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
@@ -55,7 +55,7 @@ describe("patchedProjectionsOf", () => {
       settled: [{ effect: replacement, outcome: "applied" }],
     });
 
-    const patched = await patchedProjectionsOf({
+    const patched = await writePatchedProjections({
       mapImports,
       queries: {
         fileText: { read, exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present") },
@@ -95,7 +95,7 @@ describe("patchedProjectionsOf", () => {
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce({ outcome: "all-applied", settled: [] });
 
-    const patched = await patchedProjectionsOf({
+    const patched = await writePatchedProjections({
       mapImports,
       queries: {
         fileText: { read, exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("absent") },
@@ -136,7 +136,7 @@ describe("patchedProjectionsOf", () => {
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce({ outcome: "all-applied", settled: [] });
 
-    const patched = await patchedProjectionsOf({
+    const patched = await writePatchedProjections({
       mapImports,
       queries: {
         fileText: {
@@ -203,7 +203,7 @@ describe("patchedProjectionsOf", () => {
       assert(paths.outcome === "ok");
       const apply = vi.fn<ProofEffects["apply"]>();
 
-      const patched = await patchedProjectionsOf({
+      const patched = await writePatchedProjections({
         mapImports: vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
           outcome: "ok",
           value: { text: PATCHED, droppedNamespaces: dropped },
@@ -267,7 +267,7 @@ describe("patchedProjectionsOf", () => {
       settled: [{ effect: replacement, outcome: "applied" }],
     });
 
-    const patched = await patchedProjectionsOf({
+    const patched = await writePatchedProjections({
       mapImports: vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
         outcome: "ok",
         value: { text: PATCHED, droppedNamespaces: ["hone-cd2"] },
@@ -317,7 +317,7 @@ describe("patchedProjectionsOf", () => {
       detail: "EACCES",
     };
 
-    const patched = await patchedProjectionsOf({
+    const patched = await writePatchedProjections({
       mapImports: vi
         .fn<VersionOneImportsMapping>()
         .mockResolvedValueOnce({ outcome: "failed", error: unmapped }),
@@ -362,7 +362,7 @@ describe("patchedProjectionsOf", () => {
     const apply = vi.fn<ProofEffects["apply"]>();
     const mapImports = vi.fn<VersionOneImportsMapping>();
 
-    const patched = await patchedProjectionsOf({
+    const patched = await writePatchedProjections({
       mapImports,
       queries: {
         fileText: {

@@ -68,7 +68,7 @@ import {
 import type { VersionOneCheckInput } from "../../application/upgrade/record-answers/version-one-check-input.ts";
 import {
   type TeamLayoutPlan,
-  teamLayoutPlanOf,
+  mapTeamLayoutsToPlan,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { runTeamLayoutProof } from "../../application/upgrade/team-layout/team-layout-proof.ts";
 import type { VersionOneContent } from "../../domain/records/upgrade/version-one-clauses.ts";
@@ -102,7 +102,7 @@ export type UpgradeInput = {
   readonly located: RepositoryLocated;
   readonly runSettingsOf: RunSettingsOf;
   readonly readToolUpgradeContent: () => Result<ToolUpgradeContent, UpgradeLoadFailure>;
-  readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
+  readonly readVersionOneTeamLayouts: VersionOneTeamLayoutsOf;
   readonly createItemFileTexts: CreateItemFileTexts;
   readonly createFactsText: CreateFactsText;
   readonly importsRewriterOf: ImportsRewriterOf;
@@ -429,7 +429,7 @@ const IMPORTS_KEPT: ImportsRewrittenOf = ({ text }) => ({ outcome: "ok", value: 
 const createTeamLayoutPlan = async (
   request: UpgradeInput & { readonly prepared: Prepared },
 ): Promise<Result<TeamLayoutPlan, UpgradeStop>> => {
-  const layouts = request.versionOneTeamLayoutsOf({
+  const layouts = request.readVersionOneTeamLayouts({
     selection: request.prepared.read.reading.selection,
     toolRecordKinds: request.prepared.tool.toolRecordKinds,
   });
@@ -444,7 +444,7 @@ const createTeamLayoutPlan = async (
   if (importsRewrittenOf.outcome === "failed") {
     return stoppedByLoad({ failure: importsRewrittenOf.error });
   }
-  const plan = teamLayoutPlanOf({
+  const plan = mapTeamLayoutsToPlan({
     layouts: layouts.value,
     toolChecks: request.prepared.tool.toolChecks,
     createItemFileTexts: request.createItemFileTexts,

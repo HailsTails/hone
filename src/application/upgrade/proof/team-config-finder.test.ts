@@ -5,7 +5,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
-import { teamConfigsOf, type TeamConfigsRequest } from "./team-config-finder.ts";
+import { findTeamConfigs, type TeamConfigsRequest } from "./team-config-finder.ts";
 
 const PROJECTION = "disciplines.eslint.mjs";
 
@@ -30,7 +30,7 @@ const fileTextHolding = (request: { readonly text: string }): Pick<FileTextPort,
   read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: request.text }),
 });
 
-describe("teamConfigsOf", () => {
+describe("findTeamConfigs", () => {
   it("finds the one tracked script whose static import resolves to the version 1 projection", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
@@ -59,7 +59,7 @@ describe("teamConfigsOf", () => {
       },
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({
       outcome: "ok",
@@ -104,7 +104,7 @@ describe("teamConfigsOf", () => {
       },
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({
       outcome: "ok",
@@ -143,7 +143,7 @@ describe("teamConfigsOf", () => {
       },
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({
       outcome: "ok",
@@ -171,7 +171,7 @@ describe("teamConfigsOf", () => {
       path: { join: vi.fn<PathPort["join"]>().mockReturnValueOnce("/repo/eslint.config.mjs") },
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({
       outcome: "failed",
@@ -208,7 +208,7 @@ describe("teamConfigsOf", () => {
       },
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({
       outcome: "failed",
@@ -241,7 +241,7 @@ describe("teamConfigsOf", () => {
       },
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({
       outcome: "ok",
@@ -277,7 +277,7 @@ describe("teamConfigsOf", () => {
       path: { join: vi.fn<PathPort["join"]>().mockReturnValueOnce("/repo/eslint.config.mjs") },
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({
       outcome: "failed",
@@ -308,7 +308,7 @@ describe("teamConfigsOf", () => {
       },
     });
 
-    const found = teamConfigsOf(request);
+    const found = findTeamConfigs(request);
 
     expect(found).toEqual({
       outcome: "ok",
@@ -333,7 +333,7 @@ describe("teamConfigsOf", () => {
     assert(repoRoot.outcome === "ok");
     const join = vi.fn<PathPort["join"]>().mockReturnValue("/repo/eslint.config.mjs");
 
-    const found = teamConfigsOf(
+    const found = findTeamConfigs(
       createTeamConfigsRequest({
         repoRoot: repoRoot.value,
         projections: [paths.projection],
@@ -369,7 +369,7 @@ describe("teamConfigsOf", () => {
       trackedPaths: [vendored.value],
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({
       outcome: "ok",
@@ -389,7 +389,7 @@ describe("teamConfigsOf", () => {
       trackedPaths: [eslintConfig.value],
     });
 
-    const teamConfigs = teamConfigsOf(request);
+    const teamConfigs = findTeamConfigs(request);
 
     expect(teamConfigs).toEqual({ outcome: "ok", value: [] });
     expect(request.fileText.read).not.toHaveBeenCalled();

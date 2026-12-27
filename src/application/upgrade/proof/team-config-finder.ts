@@ -29,7 +29,7 @@ const ESLINT_CONFIG_FILE = /(?:^|\/)eslint\.config\.[cm]?[jt]s$/;
 
 const IN_NODE_MODULES = /(?:^|\/)node_modules\//;
 
-const candidatesOf = (
+const listCandidates = (
   request: Pick<TeamConfigsRequest, "trackedPaths" | "projections" | "removed">,
 ): readonly RepoPath[] =>
   request.trackedPaths.filter(
@@ -58,7 +58,7 @@ const readCandidate = (
     : { outcome: "ok", value: { file: request.file, text: read.value } };
 };
 
-const importersOf = (request: {
+const listImporters = (request: {
   readonly candidates: readonly PlannedRepoFile[];
   readonly projection: RepoPath;
 }): readonly PlannedRepoFile[] =>
@@ -81,26 +81,26 @@ const findConfigInFolder = (request: {
   );
 };
 
-const teamConfigFor = (request: {
+const findTeamConfig = (request: {
   readonly trackedPaths: readonly RepoPath[];
   readonly candidates: readonly PlannedRepoFile[];
   readonly projection: RepoPath;
 }): Result<VersionOneProjection, TeamConfigRefusal> => {
   const { projection } = request;
-  const teamConfigs = importersOf(request);
+  const teamConfigs = listImporters(request);
   return teamConfigs.length === 0 && findConfigInFolder(request) !== undefined
     ? { outcome: "failed", error: { kind: "no-file-imports-projection", projection } }
     : { outcome: "ok", value: { projection, teamConfigs } };
 };
 
-export const teamConfigsOf = (
+export const findTeamConfigs = (
   request: TeamConfigsRequest,
 ): Result<readonly VersionOneProjection[], TeamConfigRefusal> => {
   if (request.projections.length === 0) {
     return { outcome: "ok", value: [] };
   }
   const candidates = gatheredOutcomes({
-    outcomes: candidatesOf(request).map((file) =>
+    outcomes: listCandidates(request).map((file) =>
       listedOutcome({ outcome: readCandidate({ ...request, file }) }),
     ),
   });
@@ -110,7 +110,7 @@ export const teamConfigsOf = (
   return gatheredOutcomes({
     outcomes: request.projections.map((projection) =>
       listedOutcome({
-        outcome: teamConfigFor({
+        outcome: findTeamConfig({
           trackedPaths: request.trackedPaths,
           candidates: candidates.value,
           projection,

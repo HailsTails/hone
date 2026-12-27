@@ -22,7 +22,7 @@ import type {
   VersionOneReading,
 } from "../../ports/upgrade/version-one-reading.ts";
 import {
-  patchedProjectionsOf,
+  writePatchedProjections,
   type VersionOneImportsMapping,
 } from "../patching/projection-patching.ts";
 import {
@@ -90,13 +90,13 @@ type Placed = {
   readonly removal: VersionOneRemoval;
 };
 
-const unplaceable = (request: { readonly file: RepoPath }): ProofRefusal => ({
+const createUnplaceableRefusal = (request: { readonly file: RepoPath }): ProofRefusal => ({
   kind: "unplaceable-path",
   file: request.file,
   unrestored: [],
 });
 
-const absoluteOf = (request: {
+const createPlacedPath = (request: {
   readonly queries: ProofQueries;
   readonly repoRoot: AbsolutePath;
   readonly file: RepoPath;
@@ -104,15 +104,15 @@ const absoluteOf = (request: {
   const joined = request.queries.path.join({ segments: [request.repoRoot, request.file] });
   return isAbsolutePath(joined)
     ? { outcome: "ok", value: joined }
-    : { outcome: "failed", error: unplaceable({ file: request.file }) };
+    : { outcome: "failed", error: createUnplaceableRefusal({ file: request.file }) };
 };
 
-const plannedFileOf = (request: {
+const createPlacedFile = (request: {
   readonly queries: ProofQueries;
   readonly repoRoot: AbsolutePath;
   readonly planned: PlannedRepoFile;
 }): Result<PlacedRepoFile, ProofRefusal> => {
-  const path = absoluteOf({ ...request, file: request.planned.file });
+  const path = createPlacedPath({ ...request, file: request.planned.file });
   return path.outcome === "ok"
     ? {
         outcome: "ok",
@@ -121,7 +121,7 @@ const plannedFileOf = (request: {
     : path;
 };
 
-const allOf = <Value>(request: {
+const mapResultsToValues = <Value>(request: {
   readonly results: readonly Result<Value, ProofRefusal>[];
 }): Result<readonly Value[], ProofRefusal> => {
   const failed = request.results.find((settled) => settled.outcome === "failed");
@@ -135,57 +135,65 @@ const allOf = <Value>(request: {
   );
 };
 
-export const placedFilesOf = (request: {
+export const createPlacedFiles = (request: {
   readonly queries: ProofQueries;
   readonly repoRoot: AbsolutePath;
   readonly files: readonly PlannedRepoFile[];
 }): Result<readonly PlacedRepoFile[], ProofRefusal> =>
-  allOf({
+  mapResultsToValues({
     results: request.files.map((planned) =>
-      plannedFileOf({ queries: request.queries, repoRoot: request.repoRoot, planned }),
+      createPlacedFile({ queries: request.queries, repoRoot: request.repoRoot, planned }),
     ),
   });
 
-const absolutesOf = (request: {
+const createPlacedPaths = (request: {
   readonly queries: ProofQueries;
   readonly repoRoot: AbsolutePath;
   readonly files: readonly RepoPath[];
 }): Result<readonly AbsolutePath[], ProofRefusal> =>
-  allOf({
+  mapResultsToValues({
     results: request.files.map((file) =>
-      absoluteOf({ queries: request.queries, repoRoot: request.repoRoot, file }),
+      createPlacedPath({ queries: request.queries, repoRoot: request.repoRoot, file }),
     ),
   });
 
-const recordsRootOf = (request: UpgradeProofRequest): Result<RecordsRoot, ProofRefusal> => {
+const createRecordsRoot = (request: UpgradeProofRequest): Result<RecordsRoot, ProofRefusal> => {
   const { queries, repoRoot, versionOneFiles } = request;
   if (versionOneFiles.recordsRoot.kind === "repository") {
     return { outcome: "ok", value: { kind: "repository", path: repoRoot } };
   }
-  const folder = absoluteOf({ queries, repoRoot, file: versionOneFiles.recordsRoot.folder });
+  const folder = createPlacedPath({ queries, repoRoot, file: versionOneFiles.recordsRoot.folder });
   return folder.outcome === "ok"
     ? { outcome: "ok", value: { kind: "folder", path: folder.value } }
     : folder;
 };
 
-const removalOf = (
+const createRemoval = (
   request: UpgradeProofRequest & {
     readonly projections: readonly VersionOneProjection[];
     readonly removed: readonly AbsolutePath[];
   },
 ): Result<VersionOneRemoval, ProofRefusal> => {
   const { queries, repoRoot, versionOneFiles, ruleSetLayout } = request;
-  const recordsFiles = absolutesOf({ queries, repoRoot, files: versionOneFiles.recordsFiles });
-  const recordsFolders = absolutesOf({ queries, repoRoot, files: versionOneFiles.recordsFolders });
-  const ruleSetFiles = absolutesOf({ queries, repoRoot, files: ruleSetLayout.removed });
-  const ruleSetFolders = absolutesOf({ queries, repoRoot, files: ruleSetLayout.folders });
-  const recordsRoot = recordsRootOf(request);
-  const projections = allOf({
+  const recordsFiles = createPlacedPaths({
+    queries,
+    repoRoot,
+    files: versionOneFiles.recordsFiles,
+  });
+  const recordsFolders = createPlacedPaths({
+    queries,
+    repoRoot,
+    files: versionOneFiles.recordsFolders,
+  });
+  const ruleSetFiles = createPlacedPaths({ queries, repoRoot, files: ruleSetLayout.removed });
+  const ruleSetFolders = createPlacedPaths({ queries, repoRoot, files: ruleSetLayout.folders });
+  const recordsRoot = createRecordsRoot(request);
+  const projections = mapResultsToValues({
     results: request.projections.map(({ projection }) =>
-      absoluteOf({ queries, repoRoot, file: projection }),
+      createPlacedPath({ queries, repoRoot, file: projection }),
     ),
   });
-  const settings = absoluteOf({ queries, repoRoot, file: versionOneFiles.settings });
+  const settings = createPlacedPath({ queries, repoRoot, file: versionOneFiles.settings });
   if (recordsFiles.outcome === "failed") return recordsFiles;
   if (recordsFolders.outcome === "failed") return recordsFolders;
   if (ruleSetFiles.outcome === "failed") return ruleSetFiles;
@@ -218,12 +226,12 @@ type ToPlace = UpgradeProofRequest & {
   readonly replacements: readonly PlannedRepoFile[];
 };
 
-const placedOf = (request: ToPlace): Result<Placed, ProofRefusal> => {
+const createPlaced = (request: ToPlace): Result<Placed, ProofRefusal> => {
   const { queries, repoRoot, plan } = request;
   const writes = plan.projectionEntries.filter((entry) => entry.kind === "write");
-  const files = placedFilesOf({ queries, repoRoot, files: [...plan.files, ...writes] });
-  const replacements = placedFilesOf({ queries, repoRoot, files: request.replacements });
-  const removal = removalOf(request);
+  const files = createPlacedFiles({ queries, repoRoot, files: [...plan.files, ...writes] });
+  const replacements = createPlacedFiles({ queries, repoRoot, files: request.replacements });
+  const removal = createRemoval(request);
   if (files.outcome === "failed") return files;
   if (replacements.outcome === "failed") return replacements;
   if (removal.outcome === "failed") return removal;
@@ -238,14 +246,20 @@ const placedOf = (request: ToPlace): Result<Placed, ProofRefusal> => {
   };
 };
 
-const removedPlacedOf = (request: {
+const createRemovedPaths = (request: {
   readonly queries: ProofQueries;
   readonly repoRoot: AbsolutePath;
   readonly removed: readonly RepoPath[];
 }): Result<readonly AbsolutePath[], ProofRefusal> =>
-  absolutesOf({ queries: request.queries, repoRoot: request.repoRoot, files: request.removed });
+  createPlacedPaths({
+    queries: request.queries,
+    repoRoot: request.repoRoot,
+    files: request.removed,
+  });
 
-const projectionsRefusalOf = (request: { readonly refusal: ProjectionsRefusal }): ProofRefusal => {
+const mapProjectionsRefusalToProofRefusal = (request: {
+  readonly refusal: ProjectionsRefusal;
+}): ProofRefusal => {
   const { refusal } = request;
   switch (refusal.kind) {
     case "project-failed":
@@ -401,7 +415,7 @@ const runVersionOneRemoval = (
       };
 };
 
-const writtenAndChecked = async (
+const writeAndCheck = async (
   request: UpgradeProofRequest & Omit<Written, "writes">,
 ): Promise<Result<ProofCarriedOver, ProofRefusal>> => {
   const removals = mapChangesToEffects({
@@ -440,7 +454,7 @@ type Projected = {
   readonly removed: readonly AbsolutePath[];
 };
 
-const afterProjecting = async (
+const runAfterProjecting = async (
   request: UpgradeProofRequest & Projected & { readonly plan: UpgradePlan },
 ): Promise<Result<ProofCarriedOver, ProofRefusal>> => {
   const replacements = replacementsOf({
@@ -457,7 +471,7 @@ const afterProjecting = async (
       },
     };
   }
-  const placed = placedOf({ ...request, replacements: replacements.value });
+  const placed = createPlaced({ ...request, replacements: replacements.value });
   if (placed.outcome === "failed") {
     return placed;
   }
@@ -468,7 +482,7 @@ const afterProjecting = async (
       error: { kind: "removal-refused", failure: outside, unrestored: [] },
     };
   }
-  return writtenAndChecked({ ...request, placed: placed.value });
+  return writeAndCheck({ ...request, placed: placed.value });
 };
 
 const runProof = async (
@@ -524,14 +538,14 @@ const runProof = async (
       },
     };
   }
-  return afterProjecting({ ...request, plan: plan.value });
+  return runAfterProjecting({ ...request, plan: plan.value });
 };
 
 const createProofCarriedOver = async (
   request: UpgradeProofRequest & { readonly projectionsReading: VersionOneProjectionsReading },
 ): Promise<Result<ProofCarriedOver, ProofRefusal>> => {
   const reading = request.projectionsReading;
-  const removed = removedPlacedOf({
+  const removed = createRemovedPaths({
     queries: request.queries,
     repoRoot: request.repoRoot,
     removed: reading.removed,
@@ -540,7 +554,10 @@ const createProofCarriedOver = async (
     return removed;
   }
   if (reading.outcome.outcome === "failed") {
-    return { outcome: "failed", error: projectionsRefusalOf({ refusal: reading.outcome.error }) };
+    return {
+      outcome: "failed",
+      error: mapProjectionsRefusalToProofRefusal({ refusal: reading.outcome.error }),
+    };
   }
   return runProof({
     ...request,
@@ -553,7 +570,7 @@ export const upgradeProof = async (
   request: UpgradeProofRequest,
 ): Promise<Result<ProofCarriedOver, ProofRefusal>> => {
   const { queries, effects, repoRoot, trackedPaths } = request;
-  const patches = await patchedProjectionsOf({
+  const patches = await writePatchedProjections({
     mapImports: request.mapVersionOneImports,
     queries,
     effects,

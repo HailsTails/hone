@@ -21,7 +21,9 @@ type Planning = {
   readonly repoRoot: AbsolutePath;
 };
 
-const unplaceable = (request: { readonly file: RepoPath }): Result<never, ProofRefusal> => ({
+const createUnplaceableRefusal = (request: {
+  readonly file: RepoPath;
+}): Result<never, ProofRefusal> => ({
   outcome: "failed",
   error: { kind: "unplaceable-path", file: request.file, unrestored: [] },
 });
@@ -32,7 +34,7 @@ const placeChange = <Change>(
   const path = request.queries.path.join({ segments: [request.repoRoot, request.file] });
   return isAbsolutePath(path)
     ? { outcome: "ok", value: { change: request.change, path } }
-    : unplaceable({ file: request.file });
+    : createUnplaceableRefusal({ file: request.file });
 };
 
 const placeEvery = <Change>(
