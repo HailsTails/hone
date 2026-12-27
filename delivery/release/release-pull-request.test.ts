@@ -208,6 +208,23 @@ describe("runReleasePullRequest preparing a release", () => {
     ]);
   });
 
+  it("escapes an invisible control in a subject it warns about", () => {
+    const commits = [{ parentCount: 1, message: "Keep\u202Eversions" }];
+
+    const run = runWith({
+      arguments: [],
+      changelog: CHANGELOG,
+      manifest: MANIFEST,
+      tags: TAGS,
+      commits,
+      lineCommits: commits,
+    });
+
+    expect(run.errors).toEqual([
+      [{ text: expect.stringMatching(/^release-pull-request: "Keep\\u202eversions" /u) }],
+    ]);
+  });
+
   it("warns that a subject that is not conventional but carries a breaking footer counts as a major", () => {
     const squashedWithFooter = {
       parentCount: 1,

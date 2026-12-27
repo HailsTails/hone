@@ -5,6 +5,8 @@ import type { ProcessPort } from "../../src/application/ports/host/process-port.
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { GitFailure } from "../../src/domain/repository/git-failure.ts";
 import type { Result } from "../../src/domain/result.ts";
+import { mapVersionToManifestField } from "../../src/infrastructure/package-manifest/manifest-version-field.ts";
+import { quoted } from "../../src/infrastructure/printed-report/printed-text.ts";
 import { type ChangeEntry, changeEntryOf } from "../commit-subject/conventional-subject.ts";
 import {
   type ManifestFailure,
@@ -16,7 +18,7 @@ import {
   changelogGroupOf,
   createFoldedChangelog,
 } from "./changelog.ts";
-import { MANIFEST_FILE, mapVersionToManifestField } from "./release-files.ts";
+import { MANIFEST_FILE } from "./release-files.ts";
 import { mapReleasePullRequestRefusalToText } from "./release-pull-request-refusal-text.ts";
 import {
   changeSizeOf,
@@ -457,7 +459,7 @@ const unclassifiedWarningsOf = (request: {
   request.entries.flatMap((entry) =>
     entry.kind === "unclassified"
       ? [
-          `${COMMAND}: ${JSON.stringify(entry.subject)} is not a conventional subject; it is listed under ${changelogGroupOf({ entry })} and counted as a ${changeSizeOf({ entry })}.\n`,
+          `${COMMAND}: ${quoted({ text: entry.subject })} is not a conventional subject; it is listed under ${changelogGroupOf({ entry })} and counted as a ${changeSizeOf({ entry })}.\n`,
         ]
       : [],
   );
