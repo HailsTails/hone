@@ -1322,6 +1322,8 @@ const DOES_ONE_JOB: Case = {
   owes: [{ kind: "rule", rule: DOER_OR_ORCHESTRATOR }],
 };
 
+const HANDED_WHAT_IT_USES: Case = { ...DOES_ONE_JOB, name: "handed-what-it-uses" };
+
 const createChainContent = () =>
   createRuleContent({
     catalogues: [
@@ -1331,13 +1333,35 @@ const createChainContent = () =>
           ...NO_CONTENT,
           principles: [ONE_PLACE_DECIDES],
           rules: [DOER_OR_ORCHESTRATOR],
-          cases: [DOES_ONE_JOB],
+          cases: [DOES_ONE_JOB, HANDED_WHAT_IT_USES],
           symptoms: [
             {
               ...HONE_LOOP_KEYWORD,
               mayIndicate: [
                 { case: DOES_ONE_JOB, points: [{ kind: "rule", rule: DOER_OR_ORCHESTRATOR }] },
+                { case: DOES_ONE_JOB, points: [] },
               ],
+              recipes: [
+                {
+                  ruleSet: TOOL_RULE_SET,
+                  name: "guard-clauses",
+                  title: "Guard clauses",
+                  standing: "accepted",
+                  reason: { text: "It reads flat.", standing: "accepted" },
+                },
+                {
+                  ruleSet: TOOL_RULE_SET,
+                  name: "composed-orchestrator",
+                  title: "Composed orchestrator",
+                  standing: "accepted",
+                  reason: { text: "Each step is named.", standing: "accepted" },
+                },
+              ],
+            },
+            {
+              ...HONE_LOOP_KEYWORD,
+              name: "class-keyword",
+              mayIndicate: [{ case: DOES_ONE_JOB, points: [] }],
             },
           ],
           checks: [HONE_LOOPS],
@@ -1395,8 +1419,12 @@ describe("symptomLinks", () => {
               case: { ruleSet: TOOL_RULE_SET, name: "does-one-job" },
               points: [{ kind: "rule", ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" }],
             },
+            { case: { ruleSet: TOOL_RULE_SET, name: "does-one-job" }, points: [] },
           ],
-          recipes: [],
+          recipes: [
+            { ruleSet: TOOL_RULE_SET, name: "guard-clauses" },
+            { ruleSet: TOOL_RULE_SET, name: "composed-orchestrator" },
+          ],
         },
       },
       { outcome: "failed", error: { kind: "symptom-unheld", symptom: missing } },
@@ -1426,7 +1454,10 @@ describe("indicatingSymptoms", () => {
   it.each<{ readonly indicated: IndicatedAddress; readonly indicating: readonly OwnedName[] }>([
     {
       indicated: { kind: "case", ruleSet: TOOL_RULE_SET, name: "does-one-job" },
-      indicating: [{ ruleSet: TOOL_RULE_SET, name: "loop-keyword" }],
+      indicating: [
+        { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+        { ruleSet: TOOL_RULE_SET, name: "class-keyword" },
+      ],
     },
     {
       indicated: { kind: "rule", ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" },
@@ -1463,7 +1494,13 @@ describe("owingCases", () => {
       name: "one-place-decides",
     });
 
-    expect([owing, none]).toEqual([[{ ruleSet: TOOL_RULE_SET, name: "does-one-job" }], []]);
+    expect([owing, none]).toEqual([
+      [
+        { ruleSet: TOOL_RULE_SET, name: "does-one-job" },
+        { ruleSet: TOOL_RULE_SET, name: "handed-what-it-uses" },
+      ],
+      [],
+    ]);
   });
 });
 
@@ -1490,8 +1527,10 @@ describe("itemAddresses", () => {
         check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
       },
       { kind: "symptom", ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      { kind: "symptom", ruleSet: TOOL_RULE_SET, name: "class-keyword" },
       { kind: "rule", ruleSet: TOOL_RULE_SET, name: "doer-or-orchestrator" },
       { kind: "case", ruleSet: TOOL_RULE_SET, name: "does-one-job" },
+      { kind: "case", ruleSet: TOOL_RULE_SET, name: "handed-what-it-uses" },
       { kind: "principle", ruleSet: TOOL_RULE_SET, name: "one-place-decides" },
     ]);
   });

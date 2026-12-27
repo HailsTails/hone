@@ -267,6 +267,26 @@ describe("readChains", () => {
     expect(catalogueStagesOver).not.toHaveBeenCalled();
   });
 
+  it("fails naming the name unheld, with the closest names held, when no rule set holds it", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const team = createTeam(acme.value);
+    const catalogueStagesOver = createCatalogueStagesOver({ settings: team.settings });
+
+    const read = readChains({
+      path: PATH,
+      catalogueStagesOver,
+      moduleUrl: MODULE_URL,
+      repo: "shop",
+      name: "hidden-wrote",
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "chain-unheld", name: "hidden-wrote", closest: ["hidden-write"] },
+    });
+  });
+
   it("fails as not read, with the run's load failure, when the install holds no catalogue", () => {
     const catalogueStagesOver = vi.fn<CatalogueStagesOver>().mockReturnValue({
       catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
