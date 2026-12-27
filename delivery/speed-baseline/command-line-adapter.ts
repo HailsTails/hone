@@ -7,10 +7,10 @@ import {
   REPO_OPTION,
 } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { repoPathSchema } from "../../src/infrastructure/hone-records-folder/repo-path.ts";
-import { mapArgumentProblemToText } from "../../src/infrastructure/printed-report/argument-problem-text.ts";
 import type {
   SpeedBaselineArguments,
   SpeedBaselineArgumentsPort,
+  SpeedBaselineUsageProblem,
   SpeedBaselineUsageRefusal,
 } from "./speed-baseline-arguments-port.ts";
 import type { SpeedMeasure } from "./speed-samples.ts";
@@ -87,9 +87,11 @@ const speedBaselineOptionsSchema = z.discriminatedUnion("calibrate", [
   }),
 ]);
 
-const createUsageRefusal = (request: { readonly detail: string }): SpeedBaselineUsageRefusal => ({
+const createUsageRefusal = (request: {
+  readonly problem: SpeedBaselineUsageProblem;
+}): SpeedBaselineUsageRefusal => ({
   kind: "usage-refused",
-  detail: request.detail,
+  problem: request.problem,
   usage: SPEED_BASELINE_USAGE,
 });
 
@@ -102,9 +104,7 @@ const mapArgumentsToJoinedOptionRefusal = (request: {
   });
   return joined === undefined
     ? undefined
-    : createUsageRefusal({
-        detail: mapArgumentProblemToText({ problem: { kind: "option-joined", ...joined } }),
-      });
+    : createUsageRefusal({ problem: { kind: "option-joined", ...joined } });
 };
 
 const mapArgumentsToOptionValues = (request: {
@@ -153,14 +153,18 @@ export const createCommandLineArgumentsPort = (options: {
     if (!parsed.success) {
       return {
         outcome: "failed",
-        error: createUsageRefusal({ detail: z.prettifyError(parsed.error) }),
+        error: createUsageRefusal({
+          problem: { kind: "options-unparsed", parserText: z.prettifyError(parsed.error) },
+        }),
       };
     }
     const repo = options.path.resolve({ path: parsed.data.repo });
     if (repo.outcome === "failed") {
       return {
         outcome: "failed",
-        error: createUsageRefusal({ detail: `${parsed.data.repo} cannot be resolved` }),
+        error: createUsageRefusal({
+          problem: { kind: "repo-unresolvable", given: parsed.data.repo },
+        }),
       };
     }
     const given = parsed.data;

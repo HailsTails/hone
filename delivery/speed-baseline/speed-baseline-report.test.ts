@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
+import { REPO_OPTION } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import type { SpeedBaselineOutcome } from "./speed-baseline-outcome.ts";
 import { mapSpeedBaselineOutcomeToReport } from "./speed-baseline-report.ts";
 
@@ -221,7 +222,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error: expect.stringMatching(/hook refused[\s\S]*\/work\/hone\/baseline/),
+      error: expect.stringMatching(/\b1\b[^\n]*\bhook refused\b[\s\S]*\/work\/hone\/baseline\b/u),
       exitCode: 3,
     });
   });
@@ -249,22 +250,60 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("prints the usage and exits 2 when the command line is refused", () => {
-    const outcome: SpeedBaselineOutcome = {
-      kind: "usage-refused",
-      refusal: {
-        kind: "usage-refused",
-        detail: "Unknown option '--pairs'",
-        usage: "usage: speed-baseline --repo <dir>\n",
+  it.each([
+    {
+      case: "options the parser refused",
+      problem: { kind: "options-unparsed", parserText: "Unknown option '--pairs'" },
+      words: /^Unknown option '--pairs'\nusage: speed-baseline --repo <dir>\n$/u,
+    },
+    {
+      case: "a joined option",
+      problem: {
+        kind: "option-joined",
+        option: REPO_OPTION,
+        given: "--repo=/work/large-repo",
       },
+      words:
+        /\B--repo\b[^\n]*"--repo=\/work\/large-repo"[^\n]*\nusage: speed-baseline --repo <dir>\n$/u,
+    },
+    {
+      case: "a target that resolves to no absolute path",
+      problem: { kind: "repo-unresolvable", given: "large-repo" },
+      words: /\blarge-repo\b[^\n]*\nusage: speed-baseline --repo <dir>\n$/u,
+    },
+  ] as const)(
+    "prints the usage and exits 2 when the command line is refused for $case",
+    ({ problem, words }) => {
+      const outcome: SpeedBaselineOutcome = {
+        kind: "usage-refused",
+        refusal: { kind: "usage-refused", problem, usage: "usage: speed-baseline --repo <dir>\n" },
+      };
+
+      const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+      expect(report).toEqual({ out: "", error: expect.stringMatching(words), exitCode: 2 });
+    },
+  );
+
+  it("names the variable that named no pnpm when Hone's dependencies could not be installed", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "head",
+        failure: {
+          kind: "hone-dependencies-uninstalled",
+          command: { kind: "pnpm-unnamed", variable: "npm_execpath" },
+        },
+      },
+      leftovers: [],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
     expect(report).toEqual({
       out: "",
-      error: "Unknown option '--pairs'\nusage: speed-baseline --repo <dir>\n",
-      exitCode: 2,
+      error: expect.stringMatching(/\bhead\b[^\n]*\bnpm_execpath\b[^\n]*\n$/u),
+      exitCode: 3,
     });
   });
 

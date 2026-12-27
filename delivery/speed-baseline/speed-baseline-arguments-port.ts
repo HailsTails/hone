@@ -1,3 +1,4 @@
+import type { ArgumentProblem } from "../../src/domain/report/argument-problem.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
@@ -20,9 +21,13 @@ export type SpeedBaselineArguments = {
   readonly measurement: SpeedMeasurement;
 };
 
+export type SpeedBaselineUsageProblem =
+  | Extract<ArgumentProblem, { readonly kind: "option-joined" | "repo-unresolvable" }>
+  | { readonly kind: "options-unparsed"; readonly parserText: string };
+
 export type SpeedBaselineUsageRefusal = {
   readonly kind: "usage-refused";
-  readonly detail: string;
+  readonly problem: SpeedBaselineUsageProblem;
   readonly usage: string;
 };
 
