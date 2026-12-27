@@ -79,20 +79,6 @@ const mapFileToEntries = (request: {
 }): readonly RecordsEntry[] =>
   request.documents.find((document) => document.file === request.file)?.entries ?? [];
 
-const mapEntryToPlaced = <Placed>(request: {
-  readonly entry: RecordsEntry;
-  readonly placed: readonly Placed[];
-  readonly mapPlacedToPlace: (placed: Placed) => RecordPlace;
-}): Placed | undefined => {
-  const { entry } = request;
-  return entry.kind === "read"
-    ? request.placed.find((placed) => {
-        const place = request.mapPlacedToPlace(placed);
-        return place.file === entry.place.file && place.index === entry.place.index;
-      })
-    : undefined;
-};
-
 export const mapAdditionsToDocuments = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly additions: readonly RecordAddition[];
@@ -123,18 +109,22 @@ type EntryChange = {
 const mapChangesToDocuments = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly changes: readonly EntryChange[];
-}): readonly RecordsDocument[] =>
-  [...new Set(request.changes.map(({ place }) => place.file))].map((file) => ({
-    file,
-    entries: mapFileToEntries({ documents: request.documents, file }).map((entry) => {
-      const found = mapEntryToPlaced({
-        entry,
-        placed: request.changes,
-        mapPlacedToPlace: ({ place }) => place,
-      });
-      return found === undefined ? entry : { ...entry, ...found.change };
-    }),
-  }));
+}): readonly RecordsDocument[] => {
+  const byFile = Map.groupBy(request.changes, ({ place }) => place.file);
+  const documents = new Map(request.documents.map(({ file, entries }) => [file, entries]));
+  return [...byFile].map(([file, changes]) => {
+    const byIndex = new Map(changes.toReversed().map(({ place, change }) => [place.index, change]));
+    const entries = documents.get(file) ?? [];
+    return {
+      file,
+      entries: entries.map((entry) => {
+        if (entry.kind === "added" || entry.place.file !== file) return entry;
+        const change = byIndex.get(entry.place.index);
+        return change === undefined ? entry : { ...entry, ...change };
+      }),
+    };
+  });
+};
 
 export const mapRepointingsToDocuments = (request: {
   readonly documents: readonly RecordsDocument[];
@@ -169,11 +159,16 @@ export const mapRemovalsToEdit = (request: {
   readonly documents: readonly RecordsDocument[];
   readonly places: readonly RecordPlace[];
 }): RecordsEdit => {
+  const byFile = Map.groupBy(request.places, ({ file }) => file);
   const edited = request.documents.flatMap((document) => {
+    const places = byFile.get(document.file);
+    if (places === undefined) return [];
+    const removed = new Set(places.map(({ index }) => index));
     const kept = document.entries.filter(
       (entry) =>
-        mapEntryToPlaced({ entry, placed: request.places, mapPlacedToPlace: (place) => place }) ===
-        undefined,
+        entry.kind === "added" ||
+        entry.place.file !== document.file ||
+        !removed.has(entry.place.index),
     );
     return kept.length === document.entries.length ? [] : [{ file: document.file, entries: kept }];
   });
