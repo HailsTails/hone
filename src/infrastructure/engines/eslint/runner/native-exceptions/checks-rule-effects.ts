@@ -1,7 +1,6 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
-import type { UnappliedSetting } from "./projection-miss.ts";
 
 export type CheckedFile = {
   readonly file: RepoPath;
@@ -10,7 +9,7 @@ export type CheckedFile = {
 
 export type ProjectionEffect = "in-effect" | "not-in-effect";
 
-export type RuleSetting = "off" | UnappliedSetting;
+export type RuleSetting = "off" | "on" | "unconfigured";
 
 export type Holding = "holds" | "does-not-hold";
 

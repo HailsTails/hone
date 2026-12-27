@@ -1,6 +1,7 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { NotIncludedCause, UnconfiguredCause } from "./projection-cause.ts";
 import type { StaleProjectionState } from "./runner-result-types.ts";
 import type { StrictnessOptions } from "./strictness.ts";
 
@@ -42,31 +43,17 @@ export type ChecksProjectionProblem =
   | ChecksSliceProblem
   | { readonly state: "left-over"; readonly file: RepoPath };
 
-export type EngineInstructions = { readonly kind: "engine-instructions"; readonly detail: string };
-
-type CommandsAfterwards = readonly ["project", "check"];
-
-export type CommandAfterwards = CommandsAfterwards[number];
-
-export const COMMANDS_AFTERWARDS: CommandsAfterwards = ["project", "check"];
-
-export type ConfigurationInstructions = {
-  readonly kind: "engine-instructions";
-  readonly detail: string;
-  readonly afterwards: CommandAfterwards;
-};
-
 export type ChecksSliceProblem =
   | { readonly file: RepoPath; readonly state: StaleProjectionState }
   | {
       readonly file: RepoPath;
       readonly state: "not-included";
-      readonly recovery: EngineInstructions;
+      readonly cause: NotIncludedCause;
     }
   | {
       readonly file: RepoPath;
       readonly state: "unconfigured";
-      readonly recovery: ConfigurationInstructions;
+      readonly cause: UnconfiguredCause;
     };
 
 export type FilesWithoutTypes =

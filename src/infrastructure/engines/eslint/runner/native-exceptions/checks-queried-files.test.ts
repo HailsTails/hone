@@ -686,7 +686,7 @@ describe("listProjectionMisses", () => {
     });
 
     expect(misses).toEqual([
-      { reason: "rule-unconfigured", ruleId: "hone/untyped-value#explicit-any" },
+      { kind: "eslint-rule-unconfigured", ruleId: "hone/untyped-value#explicit-any" },
     ]);
   });
 
@@ -713,10 +713,9 @@ describe("listProjectionMisses", () => {
 
     expect(misses).toEqual([
       {
-        reason: "record-unapplied",
-        file: "src/b.ts",
+        kind: "eslint-recorded-rule-on",
+        recordedFile: "src/b.ts",
         ruleId: "hone/untyped-value#explicit-any",
-        setting: "on",
       },
     ]);
   });
@@ -744,10 +743,9 @@ describe("listProjectionMisses", () => {
 
     expect(misses).toEqual([
       {
-        reason: "record-unapplied",
-        file: "src/b.ts",
+        kind: "eslint-recorded-rule-unconfigured",
+        recordedFile: "src/b.ts",
         ruleId: "hone/untyped-value#explicit-any",
-        setting: "unconfigured",
       },
     ]);
   });
@@ -788,12 +786,11 @@ describe("a projection that misses twice", () => {
     });
 
     expect(misses).toEqual([
-      { reason: "rule-unconfigured", ruleId: "hone/claimed-type#non-null-assertions" },
+      { kind: "eslint-rule-unconfigured", ruleId: "hone/claimed-type#non-null-assertions" },
       {
-        reason: "record-unapplied",
-        file: "src/b.ts",
+        kind: "eslint-recorded-rule-on",
+        recordedFile: "src/b.ts",
         ruleId: "hone/untyped-value#explicit-any",
-        setting: "on",
       },
     ]);
   });
@@ -823,7 +820,7 @@ describe("a projection that misses twice", () => {
     });
 
     expect(judged).toEqual({
-      reason: "rule-unconfigured",
+      kind: "eslint-rule-unconfigured",
       ruleId: "hone/claimed-type#non-null-assertions",
     });
   });

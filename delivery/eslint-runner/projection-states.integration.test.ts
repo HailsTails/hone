@@ -338,10 +338,9 @@ export default [...checks];
           measured: [],
           projection: "not-included",
           projectionFile: "hone.eslint.mjs",
-          recovery: {
-            kind: "engine-instructions",
-            detail:
-              "the eslint configuration leaves the projection out of effect: no file under check has hone/authored-class-or-this#class-keyword configured; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+          cause: {
+            kind: "eslint-rule-unconfigured",
+            ruleId: "hone/authored-class-or-this#class-keyword",
           },
           slices: [],
         },

@@ -11,7 +11,6 @@ import type {
 } from "../../../../domain/runner/check-observations.ts";
 import {
   type ChecksSliceProblem,
-  COMMANDS_AFTERWARDS,
   type FilesWithoutTypes,
   type MisnamedRuleId,
   type ProjectedFile,
@@ -37,6 +36,7 @@ import {
   checkNativeExceptionSchema,
 } from "./check-wire.ts";
 import type { ChecksRunProjection } from "./checks-runner-types.ts";
+import { notIncludedCauseSchema, unconfiguredCauseSchema } from "./projection-cause-schema.ts";
 
 const unprojectedFolderSchema = z
   .object({
@@ -73,21 +73,6 @@ export const misnamedRuleIdSchema = z.discriminatedUnion("kind", [
     .readonly(),
 ]);
 
-const engineInstructionsSchema = z
-  .strictObject({
-    kind: z.literal("engine-instructions"),
-    detail: z.string().min(1),
-  })
-  .readonly();
-
-const configurationInstructionsSchema = z
-  .strictObject({
-    kind: z.literal("engine-instructions"),
-    detail: z.string().min(1),
-    afterwards: z.enum(COMMANDS_AFTERWARDS),
-  })
-  .readonly();
-
 export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scope: Shape) =>
   z.discriminatedUnion("state", [
     z
@@ -98,7 +83,7 @@ export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scop
         ...scope,
         file: repoPathSchema,
         state: z.literal("not-included"),
-        recovery: engineInstructionsSchema,
+        cause: notIncludedCauseSchema,
       })
       .readonly(),
     z
@@ -106,7 +91,7 @@ export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scop
         ...scope,
         file: repoPathSchema,
         state: z.literal("unconfigured"),
-        recovery: configurationInstructionsSchema,
+        cause: unconfiguredCauseSchema,
       })
       .readonly(),
   ]);
@@ -165,7 +150,7 @@ const checksReportSchema = z.strictObject({
   measured: z.array(checkMeasurementSchema).readonly(),
 });
 
-const reportWithProjection = <Shape extends z.ZodRawShape>(observations: Shape) => {
+const createProjectedReportSchema = <Shape extends z.ZodRawShape>(observations: Shape) => {
   const report = checksReportSchema.extend(observations);
   return z.discriminatedUnion("projection", [
     report.extend({ projection: z.literal("none") }).readonly(),
@@ -185,20 +170,20 @@ const reportWithProjection = <Shape extends z.ZodRawShape>(observations: Shape) 
       .extend({
         projection: z.literal("not-included"),
         projectionFile: repoPathSchema,
-        recovery: engineInstructionsSchema,
+        cause: notIncludedCauseSchema,
       })
       .readonly(),
   ]);
 };
 
-export const boundChecksRunReportSchema = reportWithProjection({
+export const boundChecksRunReportSchema = createProjectedReportSchema({
   hits: z.array(boundCheckHitSchema).readonly(),
   measured: z.array(boundCheckMeasurementSchema).readonly(),
   nativeExceptions: z.array(boundCheckExceptionSchema).readonly(),
   withoutTypes: z.array(boundFilesWithoutTypesSchema).readonly().optional(),
 });
 
-export const namedChecksRunReportSchema = reportWithProjection({
+export const namedChecksRunReportSchema = createProjectedReportSchema({
   hits: z.array(checkHitSchema).readonly(),
   nativeExceptions: z.array(checkNativeExceptionSchema).readonly(),
   withoutTypes: z.array(filesWithoutTypesSchema).readonly().optional(),
