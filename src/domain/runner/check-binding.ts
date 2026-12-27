@@ -5,8 +5,14 @@ import type { CheckScope } from "../rule-set/authored-rule-set-types.ts";
 import { type CheckOptionBinding, resolveCheckOptions } from "../rule-set/check-options.ts";
 import { mapEditionToReach } from "../rule-set/edition-reach.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
+import {
+  createFolderCheckOptions,
+  type FolderCheckOptions,
+} from "../rule-set/folder-check-options.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
+import { createRuleSetFacts } from "../rule-set/rule-set-facts.ts";
 import type { RuleSetIdentity } from "../rule-set/rule-set-identity-types.ts";
+import type { FolderCasing } from "../settings/casing.ts";
 import type { CheckSettingValues } from "../settings/clause-settings/check-setting-values.ts";
 import type { ConventionKey } from "../settings/conventions.ts";
 import type { TypeNeed } from "./type-need.ts";
@@ -28,6 +34,7 @@ type CheckBindingFields = {
 export type LintCheckBinding = CheckBindingFields &
   CheckOptionBinding & {
     readonly engine: Exclude<EngineId, "walker">;
+    readonly folderOptions?: readonly FolderCheckOptions[];
   };
 
 export type CheckBinding =
@@ -40,9 +47,10 @@ export const bindCheck = (
     readonly findingSpecificsFrom?: SpecificEditions | undefined;
     readonly ruleSet: RuleSetIdentity;
     readonly engine: EngineId;
+    readonly casing?: readonly FolderCasing[] | undefined;
   },
 ): CheckBinding => {
-  const { engine, conventions, scope, findingSpecificsFrom, ...rest } = request;
+  const { engine, conventions, scope, findingSpecificsFrom, casing = [], ...rest } = request;
   const scoped = scope === undefined ? rest : { ...rest, scope };
   const declared =
     findingSpecificsFrom === undefined || Object.keys(findingSpecificsFrom).length === 0
@@ -50,9 +58,13 @@ export const bindCheck = (
       : { ...scoped, findingSpecificsFrom };
   const fields =
     conventions === undefined || conventions.length === 0 ? declared : { ...declared, conventions };
-  return engine === "walker"
-    ? { ...fields, engine }
-    : { ...fields, ...resolveCheckOptions(request), engine };
+  if (engine === "walker") return { ...fields, engine };
+  const binding = { ...fields, ...resolveCheckOptions(request), engine };
+  const folderOptions =
+    createRuleSetFacts(request).checks === "pieces"
+      ? []
+      : createFolderCheckOptions({ address: request.address, casing });
+  return folderOptions.length === 0 ? binding : { ...binding, folderOptions };
 };
 
 export const listReportedSpecifics = (request: {

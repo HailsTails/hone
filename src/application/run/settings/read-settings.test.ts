@@ -12,6 +12,7 @@ import type {
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
@@ -620,6 +621,62 @@ describe("readNamedSettings and the settings document", () => {
         },
       },
     ]);
+  });
+
+  it("binds the file name check with the casing the file declares for each folder", () => {
+    const fixtures = createSettingsFixtures();
+    const symptom = { ruleSet: TOOL_RULE_SET, name: "name-off-its-casing" };
+    const settingsCatalogue: SymptomCatalogue = {
+      ...fixtures.settingsCatalogue,
+      symptoms: [{ ...LOOP_KEYWORD, name: "name-off-its-casing" }],
+      checks: [{ ...LOOP_KEYWORD_LOOPS, name: "filename-case", symptom }],
+    };
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const address = { ruleSet: TOOL_RULE_SET, check: "name-off-its-casing#filename-case" } as const;
+    const paths = { web: "web" };
+    assert(areRepoPaths(paths));
+    const casing = [
+      { folders: ["."], files: ["snake_case"] },
+      { folders: [paths.web], files: ["camelCase"] },
+    ] as const;
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          checks: [{ address, state: { state: "run", engine: "eslint" } }],
+          checkSettings: [],
+          conventions: { conventions: { ...DEFAULT_CONVENTIONS, casing }, declared: ["casing"] },
+        },
+      }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: () => ({
+        outcome: "ok",
+        value: createLoopsPiece({ first: edition.value, second: edition.value }),
+      }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const [selected] = settingsRead.value.selection.selected;
+    assert.isDefined(selected);
+    const { binding } = selected;
+
+    expect(binding).toEqual({
+      ...LOOPS_BINDING,
+      address: "name-off-its-casing#filename-case",
+      engine: "eslint",
+      edition: "1",
+      checkOptions: { kind: "piece" },
+      folderOptions: [
+        { folder: ".", checkOptions: { kind: "filename-case", casings: ["snake_case"] } },
+        { folder: "web", checkOptions: { kind: "filename-case", casings: ["camelCase"] } },
+      ],
+    });
   });
 
   it("binds a selected check with the need for types its piece declares", () => {

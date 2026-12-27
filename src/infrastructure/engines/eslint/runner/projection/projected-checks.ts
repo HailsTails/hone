@@ -23,7 +23,7 @@ import {
   createEslintRunChecks,
   type RuledCheck,
 } from "../hone-plugin/check-rule-id.ts";
-import { readEslintCheckOptions } from "../pieces/check-options.ts";
+import { readEslintCheckOptions, readEslintFolderOptions } from "../pieces/check-options.ts";
 import { createBindingFailure, type EslintBinding } from "../pieces/eslint-binding.ts";
 import type { ProjectedCheck } from "./checks-projection.ts";
 import type { CoreInstall } from "./core-install.ts";
@@ -43,9 +43,11 @@ const createProjectedRule = (request: {
   readonly settings: EslintPieceSettings;
   readonly edition: CheckBinding["edition"];
   readonly checkOptions: LintCheckBinding["checkOptions"];
+  readonly folderOptions: LintCheckBinding["folderOptions"];
   readonly scope: CheckBinding["scope"];
   readonly reported: ProjectedCheck["reported"];
 }): ProjectedCheck => {
+  const folderOptions = readEslintFolderOptions(request);
   const projected = {
     ruleSet: request.ruleSet,
     reported: request.reported,
@@ -53,6 +55,7 @@ const createProjectedRule = (request: {
     check: request.check.name,
     ruleId: checkRuleIdOf({ check: request.check }),
     options: readEslintCheckOptions(request),
+    ...(folderOptions.length === 0 ? {} : { folderOptions }),
   };
   const scoped = request.scope === undefined ? projected : { ...projected, scope: request.scope };
   const { reuses } = request.settings;
@@ -91,6 +94,7 @@ const createProjectedCheck = (request: {
     settings,
     edition: binding.edition,
     checkOptions: binding.checkOptions,
+    folderOptions: binding.folderOptions,
     scope: binding.scope,
     reported: listReportedSpecifics({ binding }),
   });

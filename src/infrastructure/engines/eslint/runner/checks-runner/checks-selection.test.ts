@@ -80,6 +80,37 @@ describe("createSelectedNamedChecks", () => {
     });
   });
 
+  it("carries the options a projected check has for each folder", () => {
+    const projected = [
+      {
+        ruleSet: "hone",
+        reported: [],
+        symptom: "untyped-value",
+        check: "explicit-any",
+        ruleId: "hone/untyped-value#explicit-any",
+        options: [],
+        folderOptions: [{ folder: ".", options: ["snake_case"] }],
+      },
+    ] as const;
+
+    const selected = createSelectedNamedChecks({ checks: [EXPLICIT_ANY], projected });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: "hone",
+          reported: [],
+          address: "untyped-value#explicit-any",
+          symptom: "untyped-value",
+          ruleId: "hone/untyped-value#explicit-any",
+          options: [],
+          folderOptions: [{ folder: ".", options: ["snake_case"] }],
+        },
+      ],
+    });
+  });
+
   it("carries what a projected check reports", () => {
     const projected = [
       {

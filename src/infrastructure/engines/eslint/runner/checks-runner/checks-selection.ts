@@ -38,6 +38,9 @@ export const createSelectedNamedChecks = (request: {
                   symptom: projected.symptom,
                   ruleId: projected.ruleId,
                   options: projected.options,
+                  ...(projected.folderOptions === undefined
+                    ? {}
+                    : { folderOptions: projected.folderOptions }),
                   ...(projected.scope === undefined ? {} : { scope: projected.scope }),
                 },
               ],

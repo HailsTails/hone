@@ -4,6 +4,7 @@ import type {
   FileReadResult,
   FileTextPort,
 } from "../../../../../application/ports/file-system/file-text-port.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createTeamRuleSet } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
@@ -197,6 +198,51 @@ describe("observeProjection", () => {
     expect(read.mock.calls).toEqual([
       [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_PROJECTION] }) }],
       [{ path: path.join({ segments: [REQUEST.repoRoot, PACKAGE_VALUE] }) }],
+    ]);
+  });
+
+  it("names the right file for a finding when one folder has its own options", () => {
+    const paths = { ui: "src/ui", button: "src/ui/button.ts" };
+    assert(areRepoPaths(paths));
+    const site = { rule: "eslint/max-params", line: 1, column: 0, spanText: "wide", index: 0 };
+    const included = { state: "included", sites: [], disables: [] } as const;
+    const configured = vi
+      .fn<typeof runConfiguredOxlint>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: { ...included, linted: [VALUE, VALUE_TEST] },
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: { ...included, linted: [paths.button], sites: [site] },
+      });
+
+    const observation = observeProjection({
+      ...REQUEST,
+      scope: { ...ROOT_SCOPE, files: [VALUE, paths.button, VALUE_TEST] },
+      rules: [
+        {
+          binding: bindCheck(PARAMETER_COUNT_CHECK),
+          rule: { ...MAX_PARAMS, folderOptions: [{ folder: paths.ui, options: [{ max: 5 }] }] },
+        },
+      ],
+      configured,
+    });
+
+    assert(observation.outcome === "ok");
+    const { hits, measured } = observation.value;
+    expect(hits).toEqual([
+      {
+        check: PARAMETER_COUNT,
+        file: "src/ui/button.ts",
+        anchor: { line: 1, column: 0 },
+        snippet: "{}",
+      },
+    ]);
+    expect(measured).toEqual([
+      { file: "src/value.ts", check: PARAMETER_COUNT },
+      { file: "src/value.test.ts", check: PARAMETER_COUNT },
+      { file: "src/ui/button.ts", check: PARAMETER_COUNT },
     ]);
   });
 

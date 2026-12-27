@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/rule-set-facts.ts";
@@ -48,6 +49,67 @@ describe("readRule", () => {
         kind: "native",
         id: "eslint/max-params",
         options: [{ max: 2, countVoidThis: true }],
+      },
+    });
+  });
+
+  it("gives each folder Oxlint's arguments for the casings chosen there", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = { web: "web" };
+    assert(areRepoPaths(paths));
+    const binding = {
+      address: "name-off-its-casing#filename-case",
+      engine: "oxlint",
+      ruleSet: TOOL_RULE_SET,
+      anchor: { kind: "file" },
+      pieceRoot: "/hone/filename-case",
+      checkOptions: { kind: "piece" },
+      folderOptions: [
+        { folder: ".", checkOptions: { kind: "filename-case", casings: ["snake_case"] } },
+        {
+          folder: paths.web,
+          checkOptions: { kind: "filename-case", casings: ["camelCase", "PascalCase"] },
+        },
+      ],
+      settingValues: {},
+      edition: firstEdition.value,
+    } as const;
+
+    const native = readRule({
+      binding: { ...binding, settings: { rule: "eslint/max-params" } },
+    });
+    const plugin = readRule({
+      binding: {
+        ...binding,
+        settings: { rule: "filename-case", pluginNamespace: "hone-names", module: "names.ts" },
+      },
+    });
+
+    expect(native).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "native",
+        id: "eslint/max-params",
+        options: [],
+        folderOptions: [
+          { folder: ".", options: [{ casings: ["snake_case"] }] },
+          { folder: "web", options: [{ casings: ["camelCase", "PascalCase"] }] },
+        ],
+      },
+    });
+    expect(plugin).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "plugin",
+        id: "hone-names/filename-case",
+        namespace: "hone-names",
+        module: expect.stringMatching(/names\.ts$/u),
+        options: [],
+        folderOptions: [
+          { folder: ".", options: [{ casings: ["snake_case"] }] },
+          { folder: "web", options: [{ casings: ["camelCase", "PascalCase"] }] },
+        ],
       },
     });
   });

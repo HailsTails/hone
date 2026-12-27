@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
@@ -446,6 +447,95 @@ describe("createChecksProjectionText", () => {
       testFiles: { suffixes: ["test"], folders: ["e2e"], integrationSuffixes: [] },
       sliceDirectory: sliceDirectory.value,
       checks: [{ ...NON_NULL_ASSERTIONS, scope: "production" }],
+      answered: [],
+    });
+
+    expect(text).toBe(
+      `import checks from "../hone.eslint.checks.mjs";\nexport default [...checks];\n`,
+    );
+  });
+
+  it("gives each folder its own options, outer folders first and before the answered files", () => {
+    const paths = { ui: "web/ui", web: "web", answered: "web/debt.ts" };
+    assert(areRepoPaths(paths));
+
+    const text = createChecksProjectionText({
+      kind: "mjs",
+      checksImport: CHECKS_IMPORT,
+      ...ROOT_SLICE,
+      checks: [
+        { ...SKIPPED_TESTS, folderOptions: [{ folder: paths.ui, options: ["ui"] }] },
+        {
+          ...FOCUSED_TESTS,
+          folderOptions: [
+            { folder: paths.ui, options: ["focused-ui"] },
+            { folder: paths.web, options: ["web"] },
+          ],
+        },
+      ],
+      answered: [
+        {
+          ruleSet: "hone",
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          file: paths.answered,
+        },
+      ],
+    });
+
+    expect(text).toBe(
+      `import checks from "../hone.eslint.checks.mjs";
+export default [...checks,
+{
+  name: "hone/folder/web",
+  files: [
+    "web/**/*.{ts,tsx,mts,cts}",
+  ],
+  ignores: [
+    "hone.eslint.d.mts",
+    "hone.eslint.checks.d.mts",
+  ],
+  rules: {
+    "hone/test-switched-off#focused-tests": ["error","web"],
+  },
+},
+{
+  name: "hone/folder/web/ui",
+  files: [
+    "web/ui/**/*.{ts,tsx,mts,cts}",
+  ],
+  ignores: [
+    "hone.eslint.d.mts",
+    "hone.eslint.checks.d.mts",
+  ],
+  rules: {
+    "hone/test-switched-off#focused-tests": ["error","focused-ui"],
+    "hone/test-switched-off#skipped-tests": ["error","ui"],
+  },
+},
+{
+  name: "hone/answered/test-switched-off#skipped-tests",
+  files: [
+    "web/debt.ts",
+  ],
+  rules: {
+    "hone/test-switched-off#skipped-tests": "off",
+  },
+}];
+`,
+    );
+  });
+
+  it("writes no block for a folder outside the package", () => {
+    const paths = { ui: "web/ui", slice: "server" };
+    assert(areRepoPaths(paths));
+
+    const text = createChecksProjectionText({
+      kind: "mjs",
+      checksImport: CHECKS_IMPORT,
+      ...ROOT_SLICE,
+      sliceDirectory: paths.slice,
+      checks: [{ ...SKIPPED_TESTS, folderOptions: [{ folder: paths.ui, options: ["ui"] }] }],
       answered: [],
     });
 

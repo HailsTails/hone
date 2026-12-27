@@ -14,6 +14,7 @@ import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
+import type { FolderOptions } from "../../protocol/check-scope/folder-options.ts";
 import { mapRuleOptionsToTypeNeed } from "../../protocol/plugin-settings/naming-type-filter.ts";
 import {
   pluginModulePathSchema,
@@ -43,6 +44,8 @@ const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[
       return typescriptEslintClassOptions(options);
     case "naming-convention":
       return typescriptEslintNamingOptions(options);
+    case "filename-case":
+      return [{ casings: options.casings }];
     case "non-null-assertions":
       return options.rejects.map((assertion) => ({
         selector: assertion === "asserted-value" ? "TSNonNullExpression" : "[definite=true]",
@@ -91,12 +94,14 @@ export type SelectedOxlintRule =
       readonly id: string;
       readonly leavesOut?: ReportFilter;
       readonly options: readonly ReadonlyJsonValue[];
+      readonly folderOptions?: readonly FolderOptions[];
     }
   | {
       readonly kind: "typed";
       readonly id: string;
       readonly leavesOut?: ReportFilter;
       readonly options: readonly ReadonlyJsonValue[];
+      readonly folderOptions?: readonly FolderOptions[];
     }
   | {
       readonly kind: "plugin";
@@ -106,6 +111,7 @@ export type SelectedOxlintRule =
       readonly id: string;
       readonly module: string;
       readonly options: readonly ReadonlyJsonValue[];
+      readonly folderOptions?: readonly FolderOptions[];
     };
 
 export type TypedOxlintRule = Extract<SelectedOxlintRule, { readonly kind: "typed" }>;
@@ -135,6 +141,18 @@ const mapBindingToOptions = (request: {
     : createArguments(checkOptions);
 };
 
+const mapBindingToFolderOptions = (
+  binding: Pick<LintCheckBinding, "folderOptions">,
+): Pick<SelectedOxlintRule, "folderOptions"> =>
+  binding.folderOptions === undefined
+    ? {}
+    : {
+        folderOptions: binding.folderOptions.map(({ folder, checkOptions }) => ({
+          folder,
+          options: createArguments(checkOptions),
+        })),
+      };
+
 const readNativeRule = (request: {
   readonly binding: LintCheckBinding;
 }): Result<SelectedOxlintRule, RunnerFailure> => {
@@ -148,7 +166,12 @@ const readNativeRule = (request: {
   }
   const { rule: id, leavesOut } = read.value;
   const options = mapBindingToOptions({ binding, settings: read.value });
-  const native = { id, options, ...(leavesOut === undefined ? {} : { leavesOut }) };
+  const native = {
+    id,
+    options,
+    ...mapBindingToFolderOptions(binding),
+    ...(leavesOut === undefined ? {} : { leavesOut }),
+  };
   return {
     outcome: "ok",
     value:
@@ -200,6 +223,7 @@ const readPluginRule = (request: {
       }),
       ...(settings.peer === undefined ? {} : { peerFolder: pieceRoot }),
       options,
+      ...mapBindingToFolderOptions(binding),
     },
   };
 };

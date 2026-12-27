@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createEdition } from "../rule-set/create-edition.ts";
+import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import { bindCheck, listReportedSpecifics } from "./check-binding.ts";
 
 describe("bindCheck", () => {
@@ -59,6 +60,59 @@ describe("bindCheck", () => {
       settingValues: {},
       edition: "1",
     });
+  });
+
+  it("carries the options each folder's casing gives Hone's own file name check", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+
+    const binding = bindCheck({
+      address: "name-off-its-casing#filename-case",
+      ruleSet: "hone",
+      engine: "oxlint",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/filename-case",
+      settings: {},
+      casing: [{ folders: ["."], files: ["snake_case"] }],
+      settingValues: {},
+      edition: edition.value,
+    });
+
+    expect(binding).toStrictEqual({
+      address: "name-off-its-casing#filename-case",
+      ruleSet: "hone",
+      engine: "oxlint",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/filename-case",
+      settings: {},
+      settingValues: {},
+      edition: "1",
+      checkOptions: { kind: "piece" },
+      folderOptions: [
+        { folder: ".", checkOptions: { kind: "filename-case", casings: ["snake_case"] } },
+      ],
+    });
+  });
+
+  it("gives a team's check at the same address no folder options", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+
+    const binding = bindCheck({
+      address: "name-off-its-casing#filename-case",
+      ruleSet: { name: team.value },
+      engine: "eslint",
+      anchor: { kind: "file" },
+      pieceRoot: "/repo/filename-case",
+      settings: {},
+      casing: [{ folders: ["."], files: ["snake_case"] }],
+      settingValues: {},
+      edition: edition.value,
+    });
+
+    expect(binding).not.toHaveProperty("folderOptions");
   });
 
   it("leaves conventions out of the binding of a piece that reads none", () => {
