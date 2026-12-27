@@ -737,18 +737,21 @@ describe("writing an edit to a file that is not a records document", () => {
     });
   });
 
-  it("refuses a removal of a record from it that the edit leaves out of its writes, naming the file", () => {
+  it("refuses removals of records from it that the edit leaves out of its writes, naming the file once", () => {
     const paths = { debtFile: DEBT_FILE, otherFile: OTHER_FILE };
     assert(areRepoPaths(paths));
     const { debtFile, otherFile } = paths;
     const held = [
-      { file: debtFile, document: { records: [FIRST] } },
+      { file: debtFile, document: { records: [FIRST, SECOND] } },
       { file: otherFile, document: { version: 2, records: [THIRD] } },
     ];
     const records = createHeldRecords({ held, recordsReader: READER_UNASKED });
     const edit = mapRemovalsToEdit({
       documents: records.documents,
-      places: [{ file: debtFile, index: 0 }],
+      places: [
+        { file: debtFile, index: 0 },
+        { file: debtFile, index: 1 },
+      ],
     });
 
     const written = records.mapEditToWritten({ edit });

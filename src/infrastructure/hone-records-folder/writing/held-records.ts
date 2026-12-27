@@ -247,16 +247,14 @@ const mapRemovedToRefusals = (request: {
   readonly held: readonly WrittenRecordsDocument[];
   readonly removed: readonly RecordPlace[];
 }): Refused =>
-  request.removed.flatMap((place) => {
-    const entries = mapHeldToEntries({
-      held: request.held.find((held) => held.file === place.file),
-    });
+  [...new Set(request.removed.map(({ file }) => file))].flatMap((file) => {
+    const entries = mapHeldToEntries({ held: request.held.find((held) => held.file === file) });
     if (entries.outcome === "failed") {
       return entries.error;
     }
-    return entries.value[place.index] === undefined
-      ? [{ kind: "place-unread", file: place.file, index: place.index }]
-      : [];
+    return request.removed
+      .filter((place) => place.file === file && entries.value[place.index] === undefined)
+      .map(({ index }) => ({ kind: "place-unread", file, index }));
   });
 
 const mapHeldToDocument = (request: { readonly held: WrittenRecordsDocument }): RecordsDocument => {
