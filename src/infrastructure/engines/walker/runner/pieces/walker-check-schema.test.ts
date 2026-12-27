@@ -1,5 +1,6 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import { walkerPieceSettingsSchema } from "./walker-check-schema.ts";
 
 describe("walkerPieceSettingsSchema", () => {
@@ -15,16 +16,17 @@ describe("walkerPieceSettingsSchema", () => {
   it.each(["../x.ts", "../x.js", "x.mjs", "x"])(
     "refuses the module %j as no piece module",
     (module) => {
-      const parsed = walkerPieceSettingsSchema.safeParse({ module });
+      const read = readDocumentFields({ schema: walkerPieceSettingsSchema, document: { module } });
 
-      assert(!parsed.success);
-      const [issue] = parsed.error.issues;
-
-      expect(issue).toEqual({
-        code: "invalid_format",
-        format: "piece-module",
-        path: ["module"],
-        message: expect.any(String),
+      expect(read).toEqual({
+        outcome: "failed",
+        error: [
+          {
+            kind: "field-refused",
+            path: ["module"],
+            refusal: { kind: "text-misformed", form: "piece-module" },
+          },
+        ],
       });
     },
   );
@@ -43,16 +45,20 @@ describe("walkerPieceSettingsSchema", () => {
   it("refuses a declared escape the compiler does not honour as one, at that entry", () => {
     const settings = { module: "cast-expressions.ts", escapingDirectives: ["@ts-check"] };
 
-    const parsed = walkerPieceSettingsSchema.safeParse(settings);
+    const read = readDocumentFields({ schema: walkerPieceSettingsSchema, document: settings });
 
-    assert(!parsed.success);
-    const [issue] = parsed.error.issues;
-
-    expect(issue).toEqual({
-      code: "invalid_value",
-      values: ["@ts-expect-" + "error", "@ts-ignore", "@ts-nocheck"],
-      path: ["escapingDirectives", 0],
-      message: expect.any(String),
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["escapingDirectives", 0],
+          refusal: {
+            kind: "value-not-allowed",
+            allowed: ["@ts-expect-" + "error", "@ts-ignore", "@ts-nocheck"],
+          },
+        },
+      ],
     });
   });
 

@@ -9,6 +9,16 @@ export type ToolchainRepair =
   | { readonly repair: "add-a-supported-version-of-each" }
   | { readonly repair: "reinstall-the-dependencies" };
 
+const PEER_STATE_FIXES: Readonly<
+  Record<UnavailablePeer["found"]["state"], "supply-the-package" | "reinstall-the-package">
+> = {
+  "not-installed": "supply-the-package",
+  installed: "supply-the-package",
+  unloadable: "reinstall-the-package",
+  "manifest-unparseable": "reinstall-the-package",
+  "manifest-unversioned": "reinstall-the-package",
+};
+
 const mapMissingPeerToRepair = (request: { readonly peer: UnavailablePeer }): ToolchainRepair =>
   request.peer.peer === "required" && request.peer.found.state === "not-installed"
     ? { repair: "complete-the-install", packageName: request.peer.packageName }
@@ -36,9 +46,13 @@ export const mapPeersToRepairs = (request: {
       versionSupport({ requirement: TYPESCRIPT_7_LINE, version: found.version }) === "supported",
   );
   if (typescript7 !== undefined) return [{ repair: "run-typescript-6-beside-7" }];
-  const unloadable = request.peers.filter(({ found }) => found.state === "unloadable");
-  const missingOrMisversioned = request.peers.filter(({ found }) => found.state !== "unloadable");
+  const broken = request.peers.filter(
+    ({ found }) => PEER_STATE_FIXES[found.state] === "reinstall-the-package",
+  );
+  const missingOrMisversioned = request.peers.filter(
+    ({ found }) => PEER_STATE_FIXES[found.state] === "supply-the-package",
+  );
   const reinstall: readonly ToolchainRepair[] =
-    unloadable.length === 0 ? [] : [{ repair: "reinstall-the-dependencies" }];
+    broken.length === 0 ? [] : [{ repair: "reinstall-the-dependencies" }];
   return [...mapMissingPeersToRepairs({ peers: missingOrMisversioned }), ...reinstall];
 };

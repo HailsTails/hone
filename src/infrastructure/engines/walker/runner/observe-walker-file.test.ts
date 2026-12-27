@@ -717,6 +717,40 @@ describe("observeWalkerFile", () => {
     expect(readHits).not.toHaveBeenCalled();
   });
 
+  it("attributes a throw while creating the observers to its piece", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: { kind: "syntax", createObservers: () => assert.fail("no observers") },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: SOURCE });
+
+    const observed = observeWalkerFile({
+      file: { file: filePath.value, readText },
+      pieces: [first],
+      parse: parseFixture(),
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: FIRST_CLAUSE.pieceRoot,
+        detail: { kind: "piece-text", text: "no observers" },
+      },
+    });
+  });
+
   it("names the version 2 observer members a piece still returns, with their version 3 names", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");

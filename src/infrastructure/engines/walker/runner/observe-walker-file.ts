@@ -218,7 +218,7 @@ const runCodeLinesCheck = (request: {
     : { outcome: "ok", value: { piece, completion: { kind: "complete", hits: hits.value } } };
 };
 
-const beginFile = (request: {
+const createActiveFilePiece = (request: {
   readonly selected: ApplicableFilePiece;
   readonly tree: SyntaxTree;
   readonly readCodeLines: () => readonly CodeLine[];
@@ -403,16 +403,16 @@ const syntaxChecksOf = (request: {
       : [],
   );
 
-const classifyPreparedPieces = (pieces: readonly FilePiece[]) => ({
-  applicable: pieces.flatMap(({ piece, check }): readonly ApplicableFilePiece[] =>
+const mapFilePiecesToApplicability = (request: { readonly pieces: readonly FilePiece[] }) => ({
+  applicable: request.pieces.flatMap(({ piece, check }): readonly ApplicableFilePiece[] =>
     check.kind === "skipped" ? [] : [{ piece, check }],
   ),
-  inapplicable: pieces.flatMap(({ piece, check }) =>
+  inapplicable: request.pieces.flatMap(({ piece, check }) =>
     check.kind === "skipped" ? piece.bindings.map(({ address }) => address) : [],
   ),
 });
 
-const observeParsedFile = (request: {
+const readParsedFileObservations = (request: {
   readonly file: WalkerFile;
   readonly parse: TypeScriptParsePort;
   readonly escapes: readonly DirectiveEscape[];
@@ -424,7 +424,7 @@ const observeParsedFile = (request: {
   const readCodeLines = createCodeLinesReader({ tree: request.tree, parse: request.parse });
   const active = mapOutcomesToGathered({
     outcomes: request.applicable.map((selected) =>
-      beginFile({ selected, tree: request.tree, readCodeLines }),
+      createActiveFilePiece({ selected, tree: request.tree, readCodeLines }),
     ),
     onOldNames: request.onOldNames,
   });
@@ -474,7 +474,9 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
   if (readFailure !== undefined) {
     return createOnOldNamesFailure({ onOldNames: prepared.value.onOldNames, failure: readFailure });
   }
-  const { applicable, inapplicable } = classifyPreparedPieces(prepared.value.values);
+  const { applicable, inapplicable } = mapFilePiecesToApplicability({
+    pieces: prepared.value.values,
+  });
   if (!applicable.some((selected) => selected.check.kind !== "complete")) {
     return mapOnOldNamesToObserved({
       onOldNames: prepared.value.onOldNames,
@@ -497,7 +499,7 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
       failure: parsed.error,
     });
   }
-  return observeParsedFile({
+  return readParsedFileObservations({
     file,
     parse: request.parse,
     escapes: request.escapes,

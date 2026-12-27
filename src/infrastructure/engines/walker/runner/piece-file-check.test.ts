@@ -99,6 +99,28 @@ describe("createPieceFileCheck", () => {
       },
     });
   });
+
+  it("is piece-invalid, with what the piece threw, when creating the file check throws", () => {
+    const checked = createPieceFileCheck({
+      file: {
+        file: repoPathSchema.parse("src/a.ts"),
+        readText: () => ({ outcome: "ok", value: "" }),
+      },
+      piece: {
+        ...PIECE,
+        check: { ...PIECE.check, createFileCheck: () => assert.fail("no file check") },
+      },
+    });
+
+    expect(checked).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: { kind: "piece-text", text: "no file check" },
+      },
+    });
+  });
 });
 
 describe("createTreeAnchor", () => {
