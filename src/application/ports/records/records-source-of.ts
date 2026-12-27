@@ -5,9 +5,7 @@ import type { DirectoryPort } from "../file-system/directory-port.ts";
 import type { FileTextPort } from "../file-system/file-text-port.ts";
 import type { GitPort, GitTreePort } from "../git-port.ts";
 import type { PathPort } from "../host/path-port.ts";
-import type { FoundTreeExceptions } from "../upgrade/exception-repository.ts";
-import type { FoundTreeTextPort } from "../upgrade/found-tree-text.ts";
-import type { FoundTreeRecordsSource, RecordsSource } from "./records-source.ts";
+import type { RecordsSource } from "./records-source.ts";
 
 export type RecordsFolderPorts = {
   readonly fileText: Pick<FileTextPort, "exists" | "read">;
@@ -26,13 +24,3 @@ export type RecordsFolderRequest = RecordsFolderPorts & {
 };
 
 export type RecordsSourceOf = (request: RecordsFolderRequest) => RecordsSource;
-
-export type CreateFoundTreeRecordsSource = (
-  request: RecordsFolderRequest,
-) => FoundTreeRecordsSource;
-
-export type FoundTreeRecordsSourceOf = (request: {
-  readonly recordsSourceOf: RecordsSourceOf;
-  readonly exceptionsOf: (request: { readonly repoRoot: AbsolutePath }) => FoundTreeExceptions;
-  readonly foundTree: FoundTreeTextPort;
-}) => CreateFoundTreeRecordsSource;

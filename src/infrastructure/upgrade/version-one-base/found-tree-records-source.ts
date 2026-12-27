@@ -1,13 +1,11 @@
 import type { BaseFileText } from "../../../application/ports/git-port.ts";
+import type { RecordsFolderRequest } from "../../../application/ports/records/records-source-of.ts";
+import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
+import type { FoundTreeExceptions } from "../../../application/ports/upgrade/exception-repository.ts";
 import type {
   FoundTreeRecordsSourceOf,
-  RecordsFolderRequest,
-} from "../../../application/ports/records/records-source-of.ts";
-import type {
   FoundTreeRecordsSource,
-  RecordsSource,
-} from "../../../application/ports/records/records-source.ts";
-import type { FoundTreeExceptions } from "../../../application/ports/upgrade/exception-repository.ts";
+} from "../../../application/ports/upgrade/found-tree-records-source.ts";
 import type {
   FoundTreeFileText,
   FoundTreeTextPort,

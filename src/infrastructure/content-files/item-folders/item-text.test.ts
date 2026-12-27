@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  createItemFileTexts,
   mapFactsPageToItemTexts,
   mapLinesToBody,
   mapTextToItemPage,
@@ -112,19 +111,6 @@ describe("mapTextToItemPage", () => {
     const page = mapTextToItemPage({ text });
 
     expect(page).toEqual({ outcome: "failed", error: refusal });
-  });
-});
-
-describe("createItemFileTexts", () => {
-  it("writes the title as the page's heading and the facts as the JSON file beside it", () => {
-    const request = { title: "Debt", facts: { phrase: "debt" } };
-
-    const texts = createItemFileTexts(request);
-
-    expect(texts).toEqual([
-      { extension: ".md", text: "# Debt\n" },
-      { extension: ".json", text: '{\n  "phrase": "debt"\n}\n' },
-    ]);
   });
 });
 

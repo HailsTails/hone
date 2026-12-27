@@ -9,16 +9,14 @@ import type { GitTreePort } from "../application/ports/git-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
-import type {
-  FoundTreeRecordsSourceOf,
-  RecordsSourceOf,
-} from "../application/ports/records/records-source-of.ts";
+import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type {
   CheckPieceSourceOf,
   SettingsSourcesOf,
 } from "../application/ports/settings-sources.ts";
 import type { SettingsFileFormat } from "../application/ports/settings/settings-file-format.ts";
 import type { BoundCatalogueOf } from "../application/ports/symptom-catalogue-repository.ts";
+import type { FoundTreeRecordsSourceOf } from "../application/ports/upgrade/found-tree-records-source.ts";
 import type { VersionOneCommandPorts } from "../application/ports/upgrade/version-one-command-request.ts";
 import type { VersionOneProjectionPortOf } from "../application/ports/upgrade/version-one-projection-port.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";

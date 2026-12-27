@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleExtension } from "../../../application/ports/host/module-extension.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type { Held, LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
+import type { Held, LocatedPieceFile } from "../../../application/ports/upgrade/rule-set-files.ts";
 import type { AddressedCheck } from "../../../domain/language-layer/check-address-text.ts";
 import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
@@ -11,10 +11,10 @@ import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { runnerModuleSegmentsOf } from "../../node/modules/install-layout.ts";
-import { readHeldDiscipline } from "../../upgrade/version-one-rule-sets/held-discipline.ts";
-import { readLocatedPieceFile } from "../../upgrade/version-one-rule-sets/located-piece-file.ts";
-import { pieceFilePath } from "../../upgrade/version-one-rule-sets/version-one-rule-set-reader.ts";
+import { readHeldDiscipline } from "./held-discipline.ts";
 import { readInstallChecks } from "./install-checks.ts";
+import { readLocatedPieceFile } from "./located-piece-file.ts";
+import { pieceFilePath } from "./version-one-rule-set-reader.ts";
 
 export type HeldResult<File> = Result<Held<File>, UpgradeReadFailure>;
 

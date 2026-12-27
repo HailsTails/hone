@@ -1,14 +1,14 @@
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../ports/git-port.ts";
-import type {
-  CreateFoundTreeRecordsSource,
-  FoundTreeRecordsSourceOf,
-  RecordsSourceOf,
-} from "../../ports/records/records-source-of.ts";
+import type { RecordsSourceOf } from "../../ports/records/records-source-of.ts";
 import type {
   ExceptionRepository,
   FoundTreeExceptions,
 } from "../../ports/upgrade/exception-repository.ts";
+import type {
+  CreateFoundTreeRecordsSource,
+  FoundTreeRecordsSourceOf,
+} from "../../ports/upgrade/found-tree-records-source.ts";
 import type { FoundTreeTextPort } from "../../ports/upgrade/found-tree-text.ts";
 import type { VersionOneCommandRequest } from "../../ports/upgrade/version-one-command-request.ts";
 import type { VersionOneCheckInput } from "../record-answers/version-one-check-input.ts";

@@ -7,8 +7,8 @@ import type { ToolUpgradeCatalogue } from "../../../domain/records/upgrade/versi
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
-import { readVersionOneClauses } from "../../upgrade/version-one-clauses/read-version-one-clauses.ts";
-import { readBoundCatalogue } from "./bound-catalogue.ts";
+import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound-catalogue.ts";
+import { readVersionOneClauses } from "./read-version-one-clauses.ts";
 
 export const readShippedCatalogue = (request: {
   readonly fileText: FileTextPort;

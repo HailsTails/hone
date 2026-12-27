@@ -11,7 +11,6 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ClauseBinding } from "../../../domain/settings/upgrade/selection/selection.ts";
-import { createRuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
 import { createWalkerRunner } from "../../engines/walker/runner/create-walker-runner.ts";
 import {
   defaultTypeScriptPeers,
@@ -23,6 +22,7 @@ import { createDefaultPathPort } from "../../node/path-port.ts";
 import { selectionFrom } from "../version-one-settings/consumer-selection.ts";
 import { createSelectionFile } from "../version-one-settings/selection-file.ts";
 import * as noTmpFiles from "./probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts";
+import { createRuleSetFiles } from "./rule-set-files.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 

@@ -6,7 +6,7 @@ import type { FoundTreeFailure } from "../../../domain/repository/found-tree-fai
 import type { Result } from "../../../domain/result.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
-import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
+import type { FoundTreeRecordsSource } from "../../ports/upgrade/found-tree-records-source.ts";
 import { readHoneRecords } from "../../records/read-hone-records.ts";
 import { mapSourceOutcomeToRunOutcome } from "../../run/run-load-outcome.ts";
 import type { VersionTwoStages } from "../../run/version-two-run.ts";

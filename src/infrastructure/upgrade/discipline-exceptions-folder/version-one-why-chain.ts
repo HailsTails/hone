@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-import { createLegacyWhyChain, createWhyChain } from "../../../domain/records/create-why-chain.ts";
+import { createWhyChain } from "../../../domain/records/create-why-chain.ts";
 import type { RecordFault } from "../../../domain/records/hone-records/hone-record.ts";
+import { createLegacyWhyChain } from "../../../domain/records/upgrade/discipline-exceptions/create-legacy-why-chain.ts";
 import type {
   LegacyWhyChain,
   VersionOneWhyChain,

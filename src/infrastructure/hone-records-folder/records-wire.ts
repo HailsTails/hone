@@ -3,11 +3,9 @@ import { z } from "zod";
 import { isPackageName } from "../../domain/records/hone-records/package-name.ts";
 import { mapTextToRecordedReach } from "../../domain/records/hone-records/recorded-reach.ts";
 import { RECORDS_VERSION } from "../../domain/records/hone-records/records-layout.ts";
-import type { WrittenRecord } from "../../domain/records/upgrade/records-mapping.ts";
 import type { TextForm } from "../../domain/report/field-refused.ts";
 import { catalogueNameSchema } from "../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createReadTextSchema } from "../content-files/text-form-schema.ts";
-import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "./repo-path.ts";
 import { whyChainDraftSchema } from "./why-chain.ts";
 
@@ -83,18 +81,6 @@ export const carriedAuthorisedLocationWireSchema = z.strictObject({
   outsideParty: outsidePartySchema.exactOptional(),
   carried: carriedEntrySchema,
 });
-
-type Assert<Condition extends true> = Condition;
-
-export type WrittenRecordMatchesWire = Assert<
-  Equal<
-    DeepReadonly<
-      | Omit<z.input<typeof debtWireSchema>, "findings" | "held">
-      | z.input<typeof carriedAuthorisedLocationWireSchema>
-    >,
-    WrittenRecord
-  >
->;
 
 export const deviationWireSchema = z.strictObject({
   recipe: catalogueNameSchema,

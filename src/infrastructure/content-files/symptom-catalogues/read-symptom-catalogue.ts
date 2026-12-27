@@ -12,10 +12,11 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { mapRecipeToSplit } from "../../upgrade/rule-set-items/split-recipe.ts";
+import { readPieceSights } from "../../upgrade/version-one-clauses/clause-pieces.ts";
 import { readRuleSetVersionOneNames } from "../../upgrade/version-one-names/version-one-names.ts";
 import { createItemRoot } from "../item-folders/item-root.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
-import { readCheckForms, readPieceSights } from "../rule-sets/installed-pieces.ts";
+import { readCheckForms } from "../rule-sets/installed-pieces.ts";
 
 type CatalogueSource = {
   readonly fileText: FileTextPort;

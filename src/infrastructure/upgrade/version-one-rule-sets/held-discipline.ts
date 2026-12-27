@@ -1,12 +1,12 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type { Held } from "../../../application/ports/rule-set/rule-set-files.ts";
+import type { Held } from "../../../application/ports/upgrade/rule-set-files.ts";
 import type { UpgradeReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type { DisciplineFile } from "../../../domain/records/upgrade/version-one-rule-set-types.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DisciplineId } from "../../../domain/rule-set/identifier-types.ts";
-import { readInstallDiscipline } from "../../content-files/rule-sets/install-discipline.ts";
+import { readInstallDiscipline } from "./install-discipline.ts";
 import { disciplineFilePath, readDisciplineFile } from "./version-one-rule-set-reader.ts";
 
 type DisciplineRequest = {

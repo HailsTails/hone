@@ -10,12 +10,13 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import type { GitPort, GitTreePort } from "../../ports/git-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
+import type { RecordsSourceOf } from "../../ports/records/records-source-of.ts";
+import type { RecordsSource } from "../../ports/records/records-source.ts";
+import type { ExceptionRepository } from "../../ports/upgrade/exception-repository.ts";
 import type {
   FoundTreeRecordsSourceOf,
-  RecordsSourceOf,
-} from "../../ports/records/records-source-of.ts";
-import type { FoundTreeRecordsSource, RecordsSource } from "../../ports/records/records-source.ts";
-import type { ExceptionRepository } from "../../ports/upgrade/exception-repository.ts";
+  FoundTreeRecordsSource,
+} from "../../ports/upgrade/found-tree-records-source.ts";
 import type { VersionOneCheckInput } from "../record-answers/version-one-check-input.ts";
 import { createFoundTreeCheckReach, createFoundTreeRunReach } from "./found-tree-reach.ts";
 
