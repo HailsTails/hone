@@ -1,9 +1,9 @@
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { CodeLine } from "../../runner/pieces/code-text.ts";
+import { createPreparedConfinement } from "../../runner/pieces/confinement.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const WHOLE_CLOCK_EDITION: WrittenEdition = "2";
 
@@ -29,44 +29,22 @@ const mapBindingToClockReads = (request: { readonly binding: CheckBinding }): re
     ? WHOLE_CLOCK_READS
     : FIRST_EDITION_CLOCK_READS;
 
-type ClockReader = { readonly check: CheckBinding["address"]; readonly reads: readonly RegExp[] };
-
-const mapLineToHits = (request: {
-  readonly readers: readonly ClockReader[];
-  readonly line: CodeLine;
-  readonly index: number;
-}): readonly PieceHit[] =>
-  request.readers
-    .filter(({ reads }) => reads.some((clockRead) => clockRead.test(request.line.code)))
-    .map(({ check }) => ({
-      check,
-      anchor: { line: request.index + 1, column: 0 },
-      snippet: request.line.source.trim(),
-    }));
-
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings }) => {
-    const readers = bindings.map((binding): ClockReader => ({
-      check: binding.address,
+    const readers = bindings.map((binding) => ({
+      binding,
       reads: mapBindingToClockReads({ binding }),
     }));
     return {
       outcome: "ok",
-      value: {
-        createFileCheck: ({ file }) => {
-          if (sourceEligibility({ file }) === "excluded")
-            return { outcome: "ok", value: { kind: "skipped" } };
-          return {
-            outcome: "ok",
-            value: {
-              kind: "code-lines",
-              mapCodeLinesToHits: ({ codeLines }) =>
-                codeLines.flatMap((line, index) => mapLineToHits({ readers, line, index })),
-            },
-          };
-        },
-        readHits: () => ({ outcome: "ok", value: [] }),
-      },
+      value: createPreparedConfinement({
+        kind: "code-lines",
+        mapFileToParties: (file) => (sourceEligibility({ file }) === "excluded" ? [] : readers),
+        mapLineToBindings: ({ active, code }) =>
+          active
+            .filter(({ reads }) => reads.some((read) => read.test(code)))
+            .map(({ binding }) => binding),
+      }),
     };
   },
 };

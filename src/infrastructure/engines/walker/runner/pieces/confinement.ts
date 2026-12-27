@@ -218,17 +218,55 @@ export const readConfiguredParties = (request: {
     }),
   });
 
-export const createPreparedConfinement = <Active>(request: {
-  readonly mapFileToParties: (file: string) => readonly Active[];
-  readonly createReader: (source: {
-    readonly active: readonly Active[];
-    readonly sourceFile: SyntaxTree;
-    readonly report: ReportConfinedUse;
-  }) => (request: { readonly node: SyntaxNode }) => void;
-}): PreparedWalkerCheck => ({
+const mapUseToHits = (use: {
+  readonly bindings: readonly CheckBinding[];
+  readonly anchor: PieceHit["anchor"];
+  readonly evidence: Pick<PieceHit, "snippet" | "specifics">;
+}): readonly PieceHit[] =>
+  use.bindings.map(({ address }) => ({ check: address, anchor: use.anchor, ...use.evidence }));
+
+type ConfinementReader<Active> =
+  | {
+      readonly kind: "syntax";
+      readonly createReader: (source: {
+        readonly active: readonly Active[];
+        readonly sourceFile: SyntaxTree;
+        readonly report: ReportConfinedUse;
+      }) => (request: { readonly node: SyntaxNode }) => void;
+    }
+  | {
+      readonly kind: "code-lines";
+      readonly mapLineToBindings: (request: {
+        readonly active: readonly Active[];
+        readonly code: string;
+      }) => readonly CheckBinding[];
+    };
+
+export const createPreparedConfinement = <Active>(
+  request: {
+    readonly mapFileToParties: (file: string) => readonly Active[];
+  } & ConfinementReader<Active>,
+): PreparedWalkerCheck => ({
   createFileCheck: ({ file }) => {
     const active = request.mapFileToParties(file);
     if (active.length === 0) return { outcome: "ok", value: { kind: "skipped" } };
+    if (request.kind === "code-lines")
+      return {
+        outcome: "ok",
+        value: {
+          kind: "code-lines",
+          mapCodeLinesToHits: ({ codeLines }) =>
+            codeLines.flatMap(({ code, source }, index) => {
+              const bindings = request.mapLineToBindings({ active, code });
+              if (bindings.length === 0) return [];
+              return mapUseToHits({
+                bindings,
+                anchor: { line: index + 1, column: 0 },
+                evidence: { snippet: source.trim() },
+              });
+            }),
+        },
+      };
     return {
       outcome: "ok",
       value: {
@@ -241,9 +279,7 @@ export const createPreparedConfinement = <Active>(request: {
               sourceFile,
               report: ({ bindings, position, evidence }) => {
                 const anchor = createAnchor({ position });
-                bindings.forEach(({ address }) =>
-                  hits.push({ check: address, anchor, ...evidence }),
-                );
+                hits.push(...mapUseToHits({ bindings, anchor, evidence }));
               },
             }),
             readHits: () => hits,
@@ -260,6 +296,7 @@ const createGlobalConfinement = (request: {
   readonly syntaxApi: SyntaxApi;
 }): PreparedWalkerCheck =>
   createPreparedConfinement({
+    kind: "syntax",
     mapFileToParties: (file) =>
       typeScriptSourceEligibility({ file }) === "skipped" ? [] : request.active,
     createReader: ({ active, sourceFile, report }) => {
