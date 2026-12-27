@@ -37,6 +37,7 @@ import {
 } from "./check-wire.ts";
 import type { ChecksRunProjection } from "./checks-runner-types.ts";
 import { notIncludedCauseSchema, unconfiguredCauseSchema } from "./projection-cause-schema.ts";
+import { programStopSchema, tsconfigRefusalSchema } from "./types-not-read-schema.ts";
 
 const unprojectedFolderSchema = z
   .object({
@@ -117,14 +118,14 @@ const createFilesWithoutTypesSchema = <Shape extends z.ZodRawShape>(identity: Sh
       .strictObject({
         reason: z.literal("tsconfig-invalid"),
         tsconfig: repoPathSchema,
-        detail: z.string().min(1),
+        refusal: tsconfigRefusalSchema,
         files: z.number().int().min(1),
       })
       .readonly(),
     z
       .strictObject({
         reason: z.literal("program-failed"),
-        detail: z.string().min(1),
+        stop: programStopSchema,
         files: z.number().int().min(1),
       })
       .readonly(),

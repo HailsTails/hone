@@ -22,6 +22,18 @@ export const eslintTextSchema = z.strictObject({
   text: z.string(),
 });
 
+export const typescriptTextSchema = z.strictObject({
+  kind: z.literal("parser-text"),
+  parser: z.literal("typescript"),
+  text: z.string(),
+});
+
+export const oxlintTextSchema = z.strictObject({
+  kind: z.literal("parser-text"),
+  parser: z.literal("oxlint"),
+  text: z.string(),
+});
+
 export const linterTextSchema = z.strictObject({
   kind: z.literal("parser-text"),
   parser: z.enum(["eslint", "oxlint"]),
@@ -46,6 +58,16 @@ export const isNodeTextSchemaEqual: Equal<
 export const isEslintTextSchemaEqual: Equal<
   DeepReadonly<z.output<typeof eslintTextSchema>>,
   ParserText<"eslint">
+> = true;
+
+export const isTypescriptTextSchemaEqual: Equal<
+  DeepReadonly<z.output<typeof typescriptTextSchema>>,
+  ParserText<"typescript">
+> = true;
+
+export const isOxlintTextSchemaEqual: Equal<
+  DeepReadonly<z.output<typeof oxlintTextSchema>>,
+  ParserText<"oxlint">
 > = true;
 
 export const isLinterTextSchemaEqual: Equal<

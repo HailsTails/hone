@@ -8,6 +8,7 @@ import {
   type Remedy,
 } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
+import { typescriptTextSchema } from "../child-measurement/passed-on-text-schema.ts";
 import { checkAddressSchema } from "./check-address-schema.ts";
 import { runnerFailureSchema, runnerFailuresSchema } from "./runner-failure-schema.ts";
 import type { DeepReadonly, Equal } from "./type-equality.ts";
@@ -28,13 +29,7 @@ const repoPathsSchema = z.tuple([repoPathSchema], repoPathSchema).readonly();
 const configDiagnosticSchema = z
   .strictObject({
     code: z.int(),
-    message: z
-      .strictObject({
-        kind: z.literal("parser-text"),
-        parser: z.literal("typescript"),
-        text: z.string(),
-      })
-      .readonly(),
+    message: typescriptTextSchema.readonly(),
   })
   .readonly();
 

@@ -163,7 +163,83 @@ describe("createReadRepositoryCoverage", () => {
 
     expect(typeProgram).toEqual({
       outcome: "failed",
-      error: { reason: "program-failed", detail: "tsconfig.json: Debug Failure", files: 1 },
+      error: {
+        reason: "program-failed",
+        stop: {
+          kind: "typescript-threw",
+          tsconfig: "tsconfig.json",
+          thrown: { kind: "parser-text", parser: "typescript", text: "Debug Failure" },
+        },
+        files: 1,
+      },
+    });
+  });
+
+  it("names what TypeScript said when it refused a tsconfig", () => {
+    const file = repoPathSchema.parse("a.ts");
+    const readTypeCoverage = createReadRepositoryCoverage({
+      repoRoot: absolutePathSchema.parse("/repository"),
+      syntaxApi: {
+        ...SYNTAX_API,
+        getParsedCommandLineOfConfigFile: () => ({
+          fileNames: ["/repository/a.ts"],
+          options: {},
+          errors: [
+            {
+              category: SYNTAX_API.DiagnosticCategory.Error,
+              code: 5023,
+              file: undefined,
+              start: undefined,
+              length: undefined,
+              messageText: "Unknown compiler option 'strickt'.",
+            },
+          ],
+        }),
+      },
+    });
+
+    const { covered } = readTypeCoverage({ files: [file] });
+
+    const typeProgram = covered[0].createTypeProgram();
+
+    expect(typeProgram).toEqual({
+      outcome: "failed",
+      error: {
+        reason: "tsconfig-invalid",
+        tsconfig: "tsconfig.json",
+        refusal: {
+          kind: "parser-text",
+          parser: "typescript",
+          text: "Unknown compiler option 'strickt'.",
+        },
+        files: 1,
+      },
+    });
+  });
+
+  it("names a tsconfig TypeScript could no longer read when it built the program", () => {
+    const file = repoPathSchema.parse("a.ts");
+    const parse = vi
+      .fn<typeof SYNTAX_API.getParsedCommandLineOfConfigFile>()
+      .mockReturnValueOnce({ fileNames: ["/repository/a.ts"], options: {}, errors: [] })
+      .mockReturnValue(undefined);
+    const readTypeCoverage = createReadRepositoryCoverage({
+      repoRoot: absolutePathSchema.parse("/repository"),
+      syntaxApi: { ...SYNTAX_API, getParsedCommandLineOfConfigFile: parse },
+    });
+
+    const { covered } = readTypeCoverage({ files: [file] });
+
+    const typeProgram = covered[0].createTypeProgram();
+
+    expect(typeProgram).toEqual({
+      outcome: "failed",
+      error: {
+        reason: "tsconfig-invalid",
+        tsconfig: "tsconfig.json",
+        refusal: { kind: "tsconfig-unparsed" },
+        files: 1,
+      },
     });
   });
 });

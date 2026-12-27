@@ -140,7 +140,11 @@ describe("createReadRepositoryCoverage, under real TypeScript", () => {
       error: {
         reason: "tsconfig-invalid",
         tsconfig: "tsconfig.json",
-        detail: expect.stringContaining("missing.json"),
+        refusal: {
+          kind: "parser-text",
+          parser: "typescript",
+          text: expect.stringContaining("missing.json"),
+        },
         files: 1,
       },
     });

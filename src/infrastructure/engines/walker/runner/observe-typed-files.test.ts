@@ -136,7 +136,11 @@ describe("observeTypedFiles", () => {
     const refusal = {
       reason: "tsconfig-invalid",
       tsconfig: repoPathSchema.parse("tsconfig.json"),
-      detail: "Unknown compiler option 'strickt'.",
+      refusal: {
+        kind: "parser-text",
+        parser: "typescript",
+        text: "Unknown compiler option 'strickt'.",
+      },
       files: 1,
     } as const;
 

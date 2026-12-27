@@ -349,8 +349,17 @@ describe("namedChecksRunResultSchema", () => {
           options: ["strictNullChecks", "noUncheckedIndexedAccess"],
           files: 3,
         },
-        { reason: "tsconfig-invalid", tsconfig: "tsconfig.json", detail: "TS5102", files: 3 },
-        { reason: "program-failed", detail: "out of memory", files: 2 },
+        {
+          reason: "tsconfig-invalid",
+          tsconfig: "tsconfig.json",
+          refusal: { kind: "parser-text", parser: "typescript", text: "TS5102" },
+          files: 3,
+        },
+        {
+          reason: "program-failed",
+          stop: { kind: "oxlint-silent-exit", status: 1 },
+          files: 2,
+        },
       ],
     };
 
@@ -379,7 +388,12 @@ describe("namedChecksRunResultSchema", () => {
   });
 
   it.each([
-    { reason: "tsconfig-invalid", tsconfig: "tsconfig.json", detail: "TS5102", files: 0 },
+    {
+      reason: "tsconfig-invalid",
+      tsconfig: "tsconfig.json",
+      refusal: { kind: "tsconfig-unparsed" },
+      files: 0,
+    },
     {
       reason: "options-off",
       check: "condition-already-decided#always-one-way",

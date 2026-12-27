@@ -5,6 +5,8 @@ import {
   jsonTextSchema,
   linterTextSchema,
   nodeTextSchema,
+  oxlintTextSchema,
+  typescriptTextSchema,
   unconvertedTextSchema,
 } from "./passed-on-text-schema.ts";
 
@@ -57,6 +59,42 @@ describe("nodeTextSchema", () => {
     const jsonText = { kind: "parser-text", parser: "json", text: "Unexpected token }" };
 
     const parsed = nodeTextSchema.safeParse(jsonText);
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("typescriptTextSchema", () => {
+  it("reads TypeScript's own words back as TypeScript's", () => {
+    const typescriptText = { kind: "parser-text", parser: "typescript", text: "Debug Failure" };
+
+    const parsed = typescriptTextSchema.safeParse(typescriptText);
+
+    expect(parsed).toEqual({ success: true, data: typescriptText });
+  });
+
+  it("refuses another parser's words", () => {
+    const oxlintText = { kind: "parser-text", parser: "oxlint", text: "Invalid tsconfig" };
+
+    const parsed = typescriptTextSchema.safeParse(oxlintText);
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("oxlintTextSchema", () => {
+  it("reads Oxlint's own words back as Oxlint's", () => {
+    const oxlintText = { kind: "parser-text", parser: "oxlint", text: "Invalid tsconfig" };
+
+    const parsed = oxlintTextSchema.safeParse(oxlintText);
+
+    expect(parsed).toEqual({ success: true, data: oxlintText });
+  });
+
+  it("refuses another parser's words", () => {
+    const typescriptText = { kind: "parser-text", parser: "typescript", text: "Debug Failure" };
+
+    const parsed = oxlintTextSchema.safeParse(typescriptText);
 
     expect(parsed.success).toBe(false);
   });

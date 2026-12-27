@@ -4,17 +4,28 @@ import type { OxlintFault } from "../../../../domain/runner/oxlint-fault.ts";
 import { OXLINT_OUTPUTS } from "../../../../domain/runner/runner-result-types.ts";
 import { executionFailureSchema } from "../child-measurement/execution-failure-schema.ts";
 import { fieldRefusedSchema } from "../child-measurement/field-refused-schema.ts";
+import { oxlintTextSchema } from "../child-measurement/passed-on-text-schema.ts";
 import { temporaryDirectoryFailureSchema } from "../child-measurement/temporary-directory-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 
 const outputSchema = z.enum(OXLINT_OUTPUTS);
 
+export const oxlintRunFailedSchema = z.strictObject({
+  kind: z.literal("oxlint-run-failed"),
+  failure: executionFailureSchema,
+});
+
+export const oxlintSilentExitSchema = z.strictObject({
+  kind: z.literal("oxlint-silent-exit"),
+  status: z.number(),
+});
+
 export const oxlintFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("oxlint-config-not-tracked"), file: z.string() }),
   z.strictObject({ kind: z.literal("oxlint-configs-share-folder"), folder: z.string() }),
   z.strictObject({ kind: z.literal("oxlint-scope-outside-repository"), path: z.string() }),
-  z.strictObject({ kind: z.literal("oxlint-run-failed"), failure: executionFailureSchema }),
-  z.strictObject({ kind: z.literal("oxlint-silent-exit"), status: z.number() }),
+  oxlintRunFailedSchema,
+  oxlintSilentExitSchema,
   z.strictObject({ kind: z.literal("oxlint-output-empty"), output: outputSchema }),
   z.strictObject({
     kind: z.literal("oxlint-output-refused"),
@@ -24,11 +35,7 @@ export const oxlintFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("oxlint-message-unplaced"),
     file: z.string(),
-    message: z.strictObject({
-      kind: z.literal("parser-text"),
-      parser: z.literal("oxlint"),
-      text: z.string(),
-    }),
+    message: oxlintTextSchema,
   }),
   z.strictObject({ kind: z.literal("oxlint-directive-unknown"), file: z.string() }),
   z.strictObject({
