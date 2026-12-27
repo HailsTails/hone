@@ -6,10 +6,7 @@ import { baseRefusalSchema } from "../engines/protocol/child-measurement/base-re
 import { anchorSchema } from "../engines/protocol/runner-module/anchor-schema.ts";
 import { checkSettingsWireSchema } from "../hone-config-file/check-settings-wire.ts";
 import { readDocumentFields } from "./document-fields.ts";
-import {
-  allowCaseSchema,
-  clauseSettingDeclarationsSchema,
-} from "./rule-sets/rule-set-documents.ts";
+import { allowCaseSchema, checkSettingDeclarationsSchema } from "./rule-sets/rule-set-documents.ts";
 import {
   caseWireSchema,
   recipeExampleWireSchema,
@@ -117,7 +114,7 @@ describe("readDocumentFields", () => {
 
   it("refuses a key that the record holding it does not take", () => {
     const fields = readDocumentFields({
-      schema: clauseSettingDeclarationsSchema,
+      schema: checkSettingDeclarationsSchema,
       document: { "": { default: "src" } },
     });
 

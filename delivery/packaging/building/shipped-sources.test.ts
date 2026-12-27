@@ -118,7 +118,7 @@ describe("readPackagePlan", () => {
       outcome: "failed",
       error: {
         kind: "unreadable",
-        path: "/pkg/src/infrastructure/engines/walker/CD-15/piece.json",
+        path: "/pkg/src/infrastructure/engines/walker/loop-keyword/loop-statement/piece.json",
         detail: "EACCES",
       },
     });
@@ -132,7 +132,7 @@ describe("readPackagePlan", () => {
             outcome: "ok",
             value: [
               {
-                path: "infrastructure/engines/walker/CD-15/piece.json",
+                path: "infrastructure/engines/walker/loop-keyword/loop-statement/piece.json",
                 name: "piece.json",
                 entryKind: "file",
               },
@@ -151,11 +151,13 @@ describe("readPackagePlan", () => {
         error: {
           kind: "file-step-failed",
           step: "read",
-          path: "/pkg/src/infrastructure/engines/walker/CD-15/piece.json",
+          path: "/pkg/src/infrastructure/engines/walker/loop-keyword/loop-statement/piece.json",
           detail: "EACCES",
         },
       },
-      read: [[{ path: "/pkg/src/infrastructure/engines/walker/CD-15/piece.json" }]],
+      read: [
+        [{ path: "/pkg/src/infrastructure/engines/walker/loop-keyword/loop-statement/piece.json" }],
+      ],
     });
   });
 });

@@ -40,9 +40,9 @@ export type GivenSettingRefusal =
       readonly choices: readonly ReadonlyJsonValue[];
     };
 
-export type ClauseSettingRefusal = EditionUndeclared | GivenSettingRefusal;
+export type DeclaredSettingRefusal = EditionUndeclared | GivenSettingRefusal;
 
-export type CheckSettingRefusal = CheckSettingValueRefusal | ClauseSettingRefusal;
+export type CheckSettingRefusal = CheckSettingValueRefusal | DeclaredSettingRefusal;
 
 export type CheckSettingDeclarationRefusal =
   | {

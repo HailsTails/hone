@@ -30,7 +30,7 @@ describe("fieldRefusedSchema", () => {
     { kind: "clause-undeclared", discipline: "naming" },
     { kind: "case-edition-undeclared", edition: "3", sourceCase: "flags-a-cast" },
   ])("reads a field refused as $kind back with its data", (refusal) => {
-    const field: FieldRefused = { kind: "field-refused", path: ["clauses", 0], refusal };
+    const field: FieldRefused = { kind: "field-refused", path: ["checks", 0], refusal };
 
     const parsed = fieldRefusedSchema.safeParse(field);
 
@@ -40,7 +40,7 @@ describe("fieldRefusedSchema", () => {
   it.each(FIELD_TYPES)("reads back a field that must be of type %s", (type) => {
     const field: FieldRefused = {
       kind: "field-refused",
-      path: ["clauses", 0],
+      path: ["checks", 0],
       refusal: { kind: "wrong-type", type },
     };
 
@@ -64,7 +64,7 @@ describe("fieldRefusedSchema", () => {
   it.each(TEXT_FORMS)("reads back a field whose text must be of the form %s", (form) => {
     const field: FieldRefused = {
       kind: "field-refused",
-      path: ["clauses", 0],
+      path: ["checks", 0],
       refusal: { kind: "text-misformed", form },
     };
 
@@ -79,7 +79,7 @@ describe("fieldRefusedSchema", () => {
   ])("refuses a field that must be $name", ({ refusal }) => {
     const parsed = fieldRefusedSchema.safeParse({
       kind: "field-refused",
-      path: ["clauses", 0],
+      path: ["checks", 0],
       refusal,
     });
 

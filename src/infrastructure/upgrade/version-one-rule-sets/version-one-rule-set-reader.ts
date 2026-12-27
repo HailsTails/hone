@@ -19,10 +19,10 @@ import {
 } from "../../../domain/rule-set/identifier-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
-import { clauseEditionsSchema, mapEditionsToRefusedFields } from "../../content-files/edition.ts";
+import { declaredEditionsSchema, mapEditionsToRefusedFields } from "../../content-files/edition.ts";
 import {
   anchorKindSchema,
-  clauseSettingDeclarationsSchema,
+  checkSettingDeclarationsSchema,
   mapSettingDeclarationsToRefusedFields,
   readClauseCases,
   readVersionOneJson,
@@ -87,8 +87,8 @@ export const pieceFileSchema = z.object({
     z.object({
       clause: clauseIdSchema,
       settings: z.unknown(),
-      clauseSettings: clauseSettingDeclarationsSchema,
-      editions: clauseEditionsSchema,
+      clauseSettings: checkSettingDeclarationsSchema,
+      editions: declaredEditionsSchema,
     }),
   ),
 });

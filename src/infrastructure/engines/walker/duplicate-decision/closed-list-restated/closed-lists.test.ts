@@ -23,7 +23,7 @@ const parsed = await loadParsePort({
 
 const ADDRESS: CheckAddressText = "duplicate-decision#closed-list-restated";
 
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -50,7 +50,7 @@ describe("closed lists restating a union", () => {
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -127,7 +127,7 @@ describe("closed lists restating a union", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi,
     });
@@ -167,7 +167,7 @@ describe("closed lists restating a union", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi,
     });
@@ -221,7 +221,7 @@ describe("closed lists restating a union", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi,
     });
@@ -279,7 +279,7 @@ describe("closed lists restating a union", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi,
     });
@@ -324,7 +324,7 @@ describe("closed lists restating a union", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi,
     });
@@ -387,7 +387,7 @@ describe("closed lists restating a union", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: { ...REPOSITORY, files: [unionFile, listFile] },
       syntaxApi,
     });

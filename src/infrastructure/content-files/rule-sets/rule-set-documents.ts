@@ -7,7 +7,7 @@ import type { Result } from "../../../domain/result.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { AlongsideFile, SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
-import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/edition-pin.ts";
+import { RESERVED_EDITION_SETTING } from "../../../domain/settings/check-settings/edition-pin.ts";
 import { jsonKindOf, sameJsonValue } from "../../../domain/settings/json-values/json-kind.ts";
 import type {
   DeepReadonlyKeepingTuples,
@@ -148,21 +148,21 @@ export const isSourceCaseSchemaEqual: Equal<
   SourceCase
 > = true;
 
-const clauseSettingDeclarationSchema = z.strictObject({
+const checkSettingDeclarationSchema = z.strictObject({
   kind: z.enum(CHECK_SETTING_KINDS).exactOptional(),
   default: z.json(),
   choices: z.array(z.json()).min(1).exactOptional(),
 });
 
-export const clauseSettingDeclarationsSchema = z
-  .record(z.string().min(1), clauseSettingDeclarationSchema)
+export const checkSettingDeclarationsSchema = z
+  .record(z.string().min(1), checkSettingDeclarationSchema)
   .default({});
 
-type ClauseSettingDeclarationWire = z.output<typeof clauseSettingDeclarationSchema>;
+type CheckSettingDeclarationWire = z.output<typeof checkSettingDeclarationSchema>;
 
 const mapDeclarationToRefusedFields = (request: {
   readonly path: FieldPath;
-  readonly declaration: ClauseSettingDeclarationWire;
+  readonly declaration: CheckSettingDeclarationWire;
 }): readonly FieldRefused[] => {
   const { choices, default: declared } = request.declaration;
   if (choices === undefined) {
@@ -194,7 +194,7 @@ const mapDeclarationToRefusedFields = (request: {
 
 export const mapSettingDeclarationsToRefusedFields = (request: {
   readonly path: FieldPath;
-  readonly declarations: z.output<typeof clauseSettingDeclarationsSchema>;
+  readonly declarations: z.output<typeof checkSettingDeclarationsSchema>;
 }): readonly FieldRefused[] => {
   const reserved: readonly FieldRefused[] = Object.hasOwn(
     request.declarations,

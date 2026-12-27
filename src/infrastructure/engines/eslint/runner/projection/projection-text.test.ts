@@ -241,7 +241,7 @@ export default [
     const cd14piece = createCd14piece();
     const offBlocks: readonly OffBlock[] = [
       {
-        category: "clause-wide-carve-out",
+        category: "repository-records",
         label: "CD-14#class-syntax",
         ruleIds: ["hone/no-class-authoring"],
         scope: { kind: "every-file" },
@@ -265,7 +265,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/clause-wide-carve-out/CD-14#class-syntax",
+    name: "hone-core/repository-records/CD-14#class-syntax",
     rules: { "hone/no-class-authoring": "off" },
   },
 ];
@@ -357,7 +357,7 @@ export default [
     const cd14piece = createCd14piece();
     const offBlocks: readonly OffBlock[] = [
       {
-        category: "clause-wide-carve-out",
+        category: "repository-records",
         label: "CD-14#class-syntax",
         ruleIds: [],
         scope: { kind: "every-file" },
@@ -381,7 +381,7 @@ export default [
     rules: { "hone/no-class-authoring": "error" },
   },
   {
-    name: "hone-core/clause-wide-carve-out/CD-14#class-syntax",
+    name: "hone-core/repository-records/CD-14#class-syntax",
     rules: {  },
   },
 ];

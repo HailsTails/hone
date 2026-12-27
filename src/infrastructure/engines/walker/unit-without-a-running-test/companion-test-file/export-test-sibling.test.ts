@@ -24,7 +24,7 @@ const parsed = await loadParsePort({
 
 const FILE = "src/view.tsx";
 const ADDRESS: CheckAddressText = "unit-without-a-running-test#companion-test-file";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -49,7 +49,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const source = "export const value = 1;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("absent"),
@@ -98,7 +98,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const source = "export const value = 1;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value, sibling.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -138,7 +138,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const source = "export default value;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("absent"),
@@ -184,7 +184,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const source = "const value = 1;\nexport { value };\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("absent"),
@@ -231,7 +231,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const source =
       "export type { First } from './first.ts';\nexport { type Second } from './second.ts';\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("absent"),
@@ -273,7 +273,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(sibling.outcome === "ok");
     const source = "export const value = 1;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file.value, sibling.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -319,7 +319,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const source =
       "export type Value = { readonly name: string };\nexport declare const value: Value;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("absent"),
@@ -359,7 +359,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     const syntaxApi = parsed.value.syntaxApi;
     const source = "export * from './module.ts';\nconst hidden = 1;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("absent"),
@@ -404,7 +404,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("absent"),
@@ -435,7 +435,7 @@ describe("CD-23 existing exported-source sibling obligation", () => {
       assert(parsed.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [file],
           readPresence: vi.fn().mockReturnValue("absent"),
@@ -475,7 +475,7 @@ describe("the repository's declared test files", () => {
       assert(parsed.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [file],
           readPresence: vi.fn().mockReturnValue("present"),
@@ -504,7 +504,7 @@ describe("the repository's declared test files", () => {
       assert(parsed.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [file],
           readPresence: vi.fn().mockReturnValue("present"),
@@ -553,7 +553,7 @@ describe("the repository's declared test files", () => {
       assert(file.outcome === "ok");
       const source = "export const value = 1;\n";
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: tracked.value,
           readPresence: vi.fn().mockReturnValue("present"),
@@ -603,7 +603,7 @@ describe("the repository's declared test files", () => {
       const syntaxApi = parsed.value.syntaxApi;
       const source = "export const value = 1;\n";
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [filePath.value, siblingPath.value],
           readPresence: vi.fn().mockReturnValue("present"),
@@ -651,7 +651,7 @@ describe("the repository's declared test files", () => {
     assert(file.outcome === "ok");
     const source = "export const order = 1;\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file.value, orderSpec.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -696,7 +696,7 @@ describe("the repository's declared test files", () => {
     const file = createRepoPath("src/order.spec.ts");
     assert(file.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),

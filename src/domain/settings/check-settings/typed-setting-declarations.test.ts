@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  createCheckSettingDeclarations,
+  createTypedSettingDeclarations,
   createDefaultCheckSettings,
-  mapCheckSettingDeclarationsToAuthored,
-} from "./check-setting-declarations.ts";
+  mapTypedSettingDeclarationsToDeclared,
+} from "./typed-setting-declarations.ts";
 
-describe("createCheckSettingDeclarations", () => {
+describe("createTypedSettingDeclarations", () => {
   it("parses each default as the kind its declaration states", () => {
     const request = {
       declared: {
@@ -16,7 +16,7 @@ describe("createCheckSettingDeclarations", () => {
       implementation: {},
     } as const;
 
-    const created = createCheckSettingDeclarations(request);
+    const created = createTypedSettingDeclarations(request);
 
     expect(created).toEqual({
       outcome: "ok",
@@ -39,7 +39,7 @@ describe("createCheckSettingDeclarations", () => {
       implementation: { trackerPatterns: { kind: "pattern-list", default: [] } },
     } as const;
 
-    const created = createCheckSettingDeclarations(request);
+    const created = createTypedSettingDeclarations(request);
 
     expect(created).toEqual({
       outcome: "ok",
@@ -58,7 +58,7 @@ describe("createCheckSettingDeclarations", () => {
       implementation: {},
     } as const;
 
-    const created = createCheckSettingDeclarations(request);
+    const created = createTypedSettingDeclarations(request);
 
     expect(created).toEqual({
       outcome: "ok",
@@ -77,7 +77,7 @@ describe("createCheckSettingDeclarations", () => {
       implementation: { trackerPatterns: { kind: "pattern-list", default: [] } },
     } as const;
 
-    const created = createCheckSettingDeclarations(request);
+    const created = createTypedSettingDeclarations(request);
 
     expect(created).toEqual({
       outcome: "failed",
@@ -96,7 +96,7 @@ describe("createCheckSettingDeclarations", () => {
       implementation: {},
     } as const;
 
-    const created = createCheckSettingDeclarations(request);
+    const created = createTypedSettingDeclarations(request);
 
     expect(created).toEqual({
       outcome: "failed",
@@ -110,7 +110,7 @@ describe("createCheckSettingDeclarations", () => {
       implementation: {},
     } as const;
 
-    const created = createCheckSettingDeclarations(request);
+    const created = createTypedSettingDeclarations(request);
 
     expect(created).toEqual({
       outcome: "failed",
@@ -146,7 +146,7 @@ describe("createDefaultCheckSettings", () => {
   });
 });
 
-describe("mapCheckSettingDeclarationsToAuthored", () => {
+describe("mapTypedSettingDeclarationsToDeclared", () => {
   it("gives back each declaration as its piece wrote it", () => {
     const declarations = {
       trackerPatterns: {
@@ -155,7 +155,7 @@ describe("mapCheckSettingDeclarationsToAuthored", () => {
       },
     } as const;
 
-    const authored = mapCheckSettingDeclarationsToAuthored({ declarations });
+    const authored = mapTypedSettingDeclarationsToDeclared({ declarations });
 
     expect(authored).toEqual({
       trackerPatterns: { kind: "pattern-list", default: ["https?://\\S+"] },

@@ -1,34 +1,24 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/upgrade/clause-address-types.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/upgrade/create-clause-address.ts";
 import { createNamedMessageReading } from "./lint-hits.ts";
 
 const FILE = "src/a.ts";
 
-const createClassSyntax = (request: {
-  readonly classSyntaxAddress: ClauseAddress;
-}): { readonly ruleId: string; readonly clause: { readonly address: ClauseAddress } } => ({
-  ruleId: "hone/no-class-authoring",
-  clause: { address: request.classSyntaxAddress },
-});
+const CLASS_RULE = "hone/no-class-authoring";
 
 describe("createNamedMessageReading", () => {
   it("keeps each selected rule’s named identity and leaves an unrelated rule out", () => {
-    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntaxAddress.outcome === "ok");
-    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
     const reading = createNamedMessageReading({
       file: filePath.value,
       messages: [
-        { ruleId: classSyntax.ruleId, line: 2, column: 5, message: "class found" },
+        { ruleId: CLASS_RULE, line: 2, column: 5, message: "class found" },
         { ruleId: "no-console", line: 3, column: 1, message: "console found" },
       ],
-      selected: [{ ruleId: classSyntax.ruleId, check: "authored-class-or-this#class-keyword" }],
+      selected: [{ ruleId: CLASS_RULE, check: "authored-class-or-this#class-keyword" }],
     });
 
     expect(reading).toEqual({
@@ -213,16 +203,13 @@ describe("createNamedMessageReading, how far an inline disable reaches", () => {
       extent: "to-end-of-file",
     },
   ])("reads $form as reaching $extent", ({ messages, text, reach, extent }) => {
-    const classSyntaxAddress = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntaxAddress.outcome === "ok");
-    const classSyntax = createClassSyntax({ classSyntaxAddress: classSyntaxAddress.value });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
     const reading = createNamedMessageReading({
       file: filePath.value,
       messages,
-      selected: [{ ruleId: classSyntax.ruleId, check: "authored-class-or-this#class-keyword" }],
+      selected: [{ ruleId: CLASS_RULE, check: "authored-class-or-this#class-keyword" }],
     });
 
     expect(reading).toEqual({

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { ClauseSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
+import type { CheckSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { clauseSettingsSchema, mapGivenToClauseSettings } from "./clause-settings.ts";
 
-const DECLARATIONS: ClauseSettingDeclarations = {
+const DECLARATIONS: CheckSettingDeclarations = {
   confinedPackages: { default: [] },
   convention: { default: "camelCase", choices: ["camelCase", "snake_case"] },
 };

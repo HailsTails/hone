@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type { CheckPiece, PieceClause } from "../../application/ports/settings-sources.ts";
+import type { CheckPiece, DeclaredPiece } from "../../application/ports/settings-sources.ts";
 import type { ContentFileFailure } from "../../domain/content-files/content-file-failure.ts";
 import { isCatalogueName, type CatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import {
@@ -17,26 +17,26 @@ import type { Result } from "../../domain/result.ts";
 import type {
   AuthoredPieceDeclaration,
   CheckScope,
-  ClauseSettingDeclarations,
+  CheckSettingDeclarations,
 } from "../../domain/rule-set/authored-rule-set-types.ts";
 import {
   CHECK_SCOPES,
-  CLAUSE_EXCEPTIONS,
+  CHECK_EXCEPTIONS,
   PIECE_MODULE_SCOPES,
   type PieceSettings,
 } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import type { PieceDeclarationFault } from "../../domain/rule-set/piece-declaration-fault.ts";
 import type { EngineFailure } from "../../domain/runner/engine-failure.ts";
+import type { SettingDeclarationRefused } from "../../domain/settings/check-settings/check-setting-refusal.ts";
 import {
-  createCheckSettingDeclarations,
-  type CheckSettingDeclarations,
-} from "../../domain/settings/clause-settings/check-setting-declarations.ts";
-import type { SettingDeclarationRefused } from "../../domain/settings/clause-settings/check-setting-refusal.ts";
+  createTypedSettingDeclarations,
+  type TypedSettingDeclarations,
+} from "../../domain/settings/check-settings/typed-setting-declarations.ts";
 import { CONVENTION_KEYS, type ConventionReading } from "../../domain/settings/conventions.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import {
-  clauseEditionsSchema,
+  declaredEditionsSchema,
   editionSchema,
   mapEditionsToRefusedFields,
 } from "../content-files/edition.ts";
@@ -44,7 +44,7 @@ import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { createNamedPieceFolderSegments } from "../content-files/rule-sets/piece-folder.ts";
 import {
   anchorKindSchema,
-  clauseSettingDeclarationsSchema,
+  checkSettingDeclarationsSchema,
   mapSettingDeclarationsToRefusedFields,
 } from "../content-files/rule-sets/rule-set-documents.ts";
 import {
@@ -66,7 +66,7 @@ export const namedPieceImplementationSchema = z.strictObject({
   check: catalogueNameSchema,
 });
 
-export type NamedPiece = PieceClause & {
+export type NamedPiece = DeclaredPiece & {
   readonly settings: PieceSettings;
   readonly forms: Readonly<Record<string, CheckNames>>;
   readonly conventions: readonly ConventionReading[];
@@ -80,8 +80,8 @@ export type NamedPiece = PieceClause & {
 
 const checkDeclaration = {
   version: z.literal(2),
-  exceptions: z.enum(CLAUSE_EXCEPTIONS).default("allowed"),
-  checkSettings: clauseSettingDeclarationsSchema,
+  exceptions: z.enum(CHECK_EXCEPTIONS).default("allowed"),
+  checkSettings: checkSettingDeclarationsSchema,
 };
 
 const implementationSchema = z.strictObject({
@@ -99,7 +99,7 @@ const implementationSchema = z.strictObject({
   scope: checkScopeSchema.optional(),
   settings: z.record(z.string(), z.json()),
   forms: z.record(z.string(), namedPieceImplementationSchema).default({}),
-  editions: clauseEditionsSchema,
+  editions: declaredEditionsSchema,
   findingSpecificsFrom: z.partialRecord(z.enum(SPECIFICS), editionSchema).optional(),
 });
 
@@ -115,7 +115,7 @@ const pointerSchema = z.strictObject({
   anchor: anchorKindSchema.optional(),
   settings: z.record(z.string(), z.json()).default({}),
   implementation: namedPieceImplementationSchema,
-  editions: z.union([z.undefined(), clauseEditionsSchema]),
+  editions: z.union([z.undefined(), declaredEditionsSchema]),
   examples: z.literal("with-implementation").optional(),
 });
 
@@ -303,13 +303,13 @@ const resolveExamplesPath = (
 };
 
 const createPieceSettingDeclarations = (request: {
-  readonly declared: ClauseSettingDeclarations;
+  readonly declared: CheckSettingDeclarations;
   readonly owner: PieceImplementation;
   readonly declarationPath: string;
   readonly symptom: NamedPieceRequest["symptom"];
   readonly check: NamedPieceRequest["check"];
-}): Result<CheckSettingDeclarations, NamedPieceFailure> => {
-  const declarations = createCheckSettingDeclarations({
+}): Result<TypedSettingDeclarations, NamedPieceFailure> => {
+  const declarations = createTypedSettingDeclarations({
     declared: request.declared,
     implementation: request.owner.checkSettings,
   });

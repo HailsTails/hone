@@ -27,7 +27,7 @@ const FILE = "src/logic.test.ts";
 const INSTALL_ROOT = `${import.meta.dirname}/../../../../../..`;
 
 const ADDRESS: CheckAddressText = "test-body-forms#all";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -115,7 +115,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const { syntaxApi } = loaded.value;
     const file = repoPathSchema.parse(fileName);
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi,
     });
@@ -158,7 +158,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -226,7 +226,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -272,7 +272,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -329,7 +329,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -378,7 +378,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
@@ -399,7 +399,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             'it("totals", () => {\n  let lines = [2];\n  const sum = total(lines);\n\n  expect(sum).toBe(2);\n});\n',
         }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -439,7 +439,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
@@ -460,7 +460,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             'it("joins", () => {\n  const joined = join(createPath("a"), createPath("a"));\n\n  expect(joined).toBe("aa");\n});\n',
         }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -491,7 +491,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
@@ -511,7 +511,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
           value: "expect(order).toMatchObject({ total: 5 });\n",
         }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -542,7 +542,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
@@ -562,7 +562,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
           value: 'const LINES = [2, 3];\nit("totals", () => {\n  const sum = total(LINES);\n});\n',
         }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -594,7 +594,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = {
-      ...CLAUSE,
+      ...BINDING,
       forms: { "branching-with-if": ADDRESS },
       edition: firstEdition.value,
     };
@@ -618,7 +618,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
           value: 'const LINES = [2, 3];\nit("totals", () => {\n  const sum = total(LINES);\n});\n',
         }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -636,7 +636,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [file.value] },
       syntaxApi: loaded.value.syntaxApi,
     });
@@ -659,7 +659,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -714,7 +714,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -763,7 +763,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -809,7 +809,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -856,7 +856,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -1010,7 +1010,7 @@ describe("CD-27 second-edition logic observations", () => {
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+        bindings: [{ ...BINDING, edition: secondEdition.value }],
         repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi,
       });
@@ -1059,7 +1059,7 @@ describe("CD-27 second-edition logic observations", () => {
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi,
       });
@@ -1098,7 +1098,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...BINDING, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -1145,7 +1145,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -1183,7 +1183,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...BINDING, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -1225,10 +1225,10 @@ describe("CD-27 second-edition logic observations", () => {
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const secondEditionClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const secondEditionBinding: CheckBinding = { ...BINDING, edition: secondEdition.value };
     const teamAddress: CheckAddressText = "branch-in-a-test#test-body";
-    const teamSecondEditionClause: CheckBinding = {
-      ...secondEditionClause,
+    const teamSecondEditionBinding: CheckBinding = {
+      ...secondEditionBinding,
       address: teamAddress,
       forms: { "a-short-circuit": teamAddress },
     };
@@ -1238,7 +1238,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }, teamSecondEditionClause],
+      bindings: [{ ...BINDING, edition: firstEdition.value }, teamSecondEditionBinding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -1297,7 +1297,7 @@ describe("CD-27 second-edition logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...BINDING, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
     });
@@ -1342,7 +1342,7 @@ describe("own API imported through a package of the repository", () => {
     const { syntaxApi } = loaded.value;
     const source = 'import { paths } from "@app/paths";\npaths.join({ segments: ["a"] });';
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [packageManifest.value, pathsPackageManifest.value, filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -1398,7 +1398,7 @@ describe("own API imported through a package of the repository", () => {
     const { syntaxApi } = loaded.value;
     const source = 'import { paths } from "#src/paths";\npaths.join({ segments: ["a"] });';
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [packageManifest.value, filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -1439,7 +1439,7 @@ describe("own API imported through a package of the repository", () => {
     assert(areRepoPaths(files));
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
@@ -1458,7 +1458,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
       },
     });
     const prepared = check.createPreparedCheck({
-      bindings: [clause],
+      bindings: [binding],
       repository: { ...REPOSITORY, files: [files.config, files.module, files.test], disk },
       syntaxApi: {
         ...loaded.value.syntaxApi,
@@ -1472,7 +1472,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
         file: files.test,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
-      pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],
+      pieces: [{ modulePath: binding.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -1505,7 +1505,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
     assert(pathsPackageManifest.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
@@ -1523,7 +1523,7 @@ it("package receiver", () => {
   paths.join({ segments: ["package"] });
 });`;
     const prepared = check.createPreparedCheck({
-      bindings: [clause],
+      bindings: [binding],
       repository: {
         files: [packageManifest.value, pathsPackageManifest.value, filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -1546,7 +1546,7 @@ it("package receiver", () => {
         file: filePath.value,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
-      pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],
+      pieces: [{ modulePath: binding.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -1748,7 +1748,7 @@ describe("an expected value built from a template", () => {
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = {
-      ...CLAUSE,
+      ...BINDING,
       address: TEMPLATE_ADDRESS,
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: pinned.value,
@@ -1767,7 +1767,7 @@ describe("an expected value built from a template", () => {
       },
       pieces: [
         {
-          modulePath: CLAUSE.pieceRoot,
+          modulePath: BINDING.pieceRoot,
           bindings: [binding],
           check: prepared.value,
         },
@@ -1836,7 +1836,7 @@ describe("an expected value built from a template", () => {
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = {
-      ...CLAUSE,
+      ...BINDING,
       address: TEMPLATE_ADDRESS,
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: thirdEdition.value,
@@ -1855,7 +1855,7 @@ describe("an expected value built from a template", () => {
       },
       pieces: [
         {
-          modulePath: CLAUSE.pieceRoot,
+          modulePath: BINDING.pieceRoot,
           bindings: [binding],
           check: prepared.value,
         },
@@ -1880,7 +1880,7 @@ describe("an expected value built from a template", () => {
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = {
-      ...CLAUSE,
+      ...BINDING,
       address: TEMPLATE_ADDRESS,
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: secondEdition.value,
@@ -1901,7 +1901,7 @@ describe("an expected value built from a template", () => {
       },
       pieces: [
         {
-          modulePath: CLAUSE.pieceRoot,
+          modulePath: BINDING.pieceRoot,
           bindings: [binding],
           check: prepared.value,
         },
@@ -1930,7 +1930,7 @@ describe("an expected value built from a template", () => {
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = {
-      ...CLAUSE,
+      ...BINDING,
       address: TEMPLATE_ADDRESS,
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: thirdEdition.value,
@@ -1951,7 +1951,7 @@ describe("an expected value built from a template", () => {
       },
       pieces: [
         {
-          modulePath: CLAUSE.pieceRoot,
+          modulePath: BINDING.pieceRoot,
           bindings: [binding],
           check: prepared.value,
         },
@@ -1977,7 +1977,7 @@ describe("a receiver read through satisfies", () => {
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
-    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
@@ -1993,7 +1993,7 @@ describe("a receiver read through satisfies", () => {
           value: '(["a"] satisfies string[]).join({ separator: "," });',
         }),
       },
-      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loaded.value,
       escapes: [],
     });
@@ -2032,7 +2032,7 @@ describe("a receiver read through satisfies", () => {
         }),
       });
       assert(loaded.outcome === "ok");
-      const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+      const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
       const prepared = check.createPreparedCheck({
         bindings: [binding],
         repository: { ...REPOSITORY, files: [filePath.value] },
@@ -2048,7 +2048,7 @@ describe("a receiver read through satisfies", () => {
             value: '(rows ?? other).join({ separator: "," });',
           }),
         },
-        pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+        pieces: [{ modulePath: BINDING.pieceRoot, bindings: [binding], check: prepared.value }],
         parse: loaded.value,
         escapes: [],
       });

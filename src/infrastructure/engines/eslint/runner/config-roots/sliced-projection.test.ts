@@ -151,14 +151,14 @@ describe("sliceTextOf", () => {
     expect(sliceText).toEqual({ outcome: "ok", value: packageASlice });
   });
 
-  it("imports each module a namespace draws on once, in the order its clauses name them, with the namespace plugin from the install", () => {
+  it("imports each module a namespace draws on once, in the order its rules name them, with the namespace plugin from the install", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const projectionFile = createRepoPath(REPOSITORY_PROJECTION);
     assert(projectionFile.outcome === "ok");
-    const loopsClause: ProjectionRule = {
+    const loopsRule: ProjectionRule = {
       ...CLASS_RULE,
       ruleId: "hone/no-for-of",
       rule: "no-for-of",
@@ -168,7 +168,7 @@ describe("sliceTextOf", () => {
         pluginModule: "cd15.eslint-plugin.ts",
       },
     };
-    const thisClause: ProjectionRule = {
+    const thisRule: ProjectionRule = {
       ...CLASS_RULE,
       ruleId: "hone/no-this",
       rule: "no-this",
@@ -176,7 +176,7 @@ describe("sliceTextOf", () => {
 
     const slice = sliceTextOf({
       projectionFile: projectionFile.value,
-      rules: [CLASS_RULE, loopsClause, thisClause],
+      rules: [CLASS_RULE, loopsRule, thisRule],
       offBlocks: [],
       origin: { ...ORIGIN, repoRoot: repoRoot.value, installRoot: installRoot.value },
       root: REPOSITORY,

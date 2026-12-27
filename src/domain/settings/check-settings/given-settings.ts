@@ -1,6 +1,6 @@
 import { gatheredOutcomes } from "../../gathered-outcomes.ts";
 import type { Result } from "../../result.ts";
-import type { ClauseSettingDeclaration } from "../../rule-set/authored-rule-set-types.ts";
+import type { CheckSettingDeclaration } from "../../rule-set/authored-rule-set-types.ts";
 import { jsonKindOf, sameJsonValue } from "../json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import type { GivenSettingRefusal } from "./check-setting-refusal.ts";
@@ -13,7 +13,7 @@ export type GivenSetting<Declaration> = {
 };
 
 export const createDeclaredValue = (
-  request: GivenSetting<Pick<ClauseSettingDeclaration, "default" | "choices">>,
+  request: GivenSetting<Pick<CheckSettingDeclaration, "default" | "choices">>,
 ): Result<ReadonlyJsonValue, GivenSettingRefusal> => {
   const { setting, given, declaration } = request;
   const expected = jsonKindOf({ value: declaration.default });

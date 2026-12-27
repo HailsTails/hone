@@ -1,5 +1,4 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/upgrade/clause-address-types.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
 
 export type CheckedFile = {
@@ -12,12 +11,6 @@ export type ProjectionEffect = "in-effect" | "not-in-effect";
 export type RuleSetting = "off" | "on" | "unconfigured";
 
 export type Holding = "holds" | "does-not-hold";
-
-export type RuleTarget = {
-  readonly ruleId: string;
-  readonly clause: ClauseAddress;
-  readonly check: string | undefined;
-};
 
 const ruleStateIn = (request: {
   readonly checked: CheckedFile;

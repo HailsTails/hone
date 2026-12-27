@@ -4,15 +4,15 @@ import type { AbsolutePath } from "../../../repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../repository/repo-path-types.ts";
 import type { Edition } from "../../../rule-set/edition-types.ts";
 import type { EngineId } from "../../../rule-set/identifier-types.ts";
-import type { ClauseExceptions } from "../../../rule-set/rule-set-types.ts";
+import type { CheckExceptions } from "../../../rule-set/rule-set-types.ts";
 import type { ClauseAddress } from "../../../rule-set/upgrade/clause-address-types.ts";
-import type { JsonSettingValues } from "../../clause-settings/json-setting-values.ts";
+import type { JsonSettingValues } from "../../check-settings/json-setting-values.ts";
 import type { FileExceptionWhyChains } from "./file-exception-why-chains.ts";
 
 export type SelectedClause = {
   readonly address: ClauseAddress;
   readonly mechanism: EngineId;
-  readonly exceptions: ClauseExceptions;
+  readonly exceptions: CheckExceptions;
 };
 
 export type ClauseEditionReading = {

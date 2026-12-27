@@ -25,7 +25,6 @@ import {
   mapDocumentToVersionOneNames,
 } from "../../../src/infrastructure/upgrade/version-one-names/version-one-names.ts";
 import { casesPageOf } from "./cases-page.ts";
-import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
 import type { CataloguePageFailure } from "./catalogue-page-failure.ts";
 import type { CataloguePage, ItemPathPort, Rendered } from "./catalogue-page.ts";
 import { addressedCheckOf, checksPageOf } from "./checks-page.ts";
@@ -33,6 +32,7 @@ import { principlesPageOf } from "./principles-page.ts";
 import { recipesPageOf } from "./recipes-page.ts";
 import { rulesPageOf } from "./rules-page.ts";
 import { createSymptomsPage } from "./symptoms-page.ts";
+import type { VersionOneSightsPort } from "./version-one-sights-port.ts";
 
 type SourceFile = { readonly path: string; readonly text: string };
 
@@ -157,7 +157,7 @@ const readCheckBindings = (request: {
 export const createCataloguePages = (request: {
   readonly files: readonly SourceFile[];
   readonly engineBindings: EngineBindingsRepository;
-  readonly clauses: CatalogueClausesPort;
+  readonly versionOneSights: VersionOneSightsPort;
   readonly path: ItemPathPort;
 }): Rendered<readonly CataloguePage[]> => {
   const names = readVersionOneNames(request);
@@ -168,14 +168,14 @@ export const createCataloguePages = (request: {
   if (items.outcome === "failed") {
     return items;
   }
-  const sights = request.clauses.read({ names: names.value });
+  const sights = request.versionOneSights.read({ names: names.value });
   if (sights.outcome === "failed") {
     return { outcome: "failed", error: { kind: "catalogue-unloaded", failure: sights.error } };
   }
   const placed = items.value.map((each) => each.placed);
   const checkForms = readFormsOfCheckItems({
     items: placed,
-    readCheckForms: request.clauses.readCheckForms,
+    readCheckForms: request.versionOneSights.readCheckForms,
   });
   if (checkForms.outcome === "failed") {
     return { outcome: "failed", error: { kind: "catalogue-unloaded", failure: checkForms.error } };

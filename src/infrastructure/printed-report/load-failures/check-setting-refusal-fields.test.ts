@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import type {
   CheckSettingRefused,
   SettingDeclarationRefused,
-} from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
+} from "../../../domain/settings/check-settings/check-setting-refusal.ts";
 import {
-  CLAUSE_SETTING_FIELDS,
+  DECLARED_SETTING_FIELDS,
   mapCheckSettingRefusedToFields,
   mapSettingDeclarationRefusedToFields,
 } from "./check-setting-refusal-fields.ts";
@@ -75,7 +75,7 @@ describe("mapCheckSettingRefusedToFields", () => {
   });
 });
 
-describe("CLAUSE_SETTING_FIELDS", () => {
+describe("DECLARED_SETTING_FIELDS", () => {
   it.each([
     {
       refusal: { kind: "edition-undeclared", declared: ["4", "7"] },
@@ -96,7 +96,7 @@ describe("CLAUSE_SETTING_FIELDS", () => {
     },
   ] as const)("gives a $refusal.kind refusal with the data it carries", ({ refusal, carried }) => {
     const text = mapFailureToText({
-      table: CLAUSE_SETTING_FIELDS,
+      table: DECLARED_SETTING_FIELDS,
       wording: { failure: refusal },
     });
 

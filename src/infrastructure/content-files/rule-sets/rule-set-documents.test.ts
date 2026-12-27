@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import {
   anchorKindSchema,
-  clauseSettingDeclarationsSchema,
+  checkSettingDeclarationsSchema,
   mapDocumentToLayersFaults,
   mapSettingDeclarationsToRefusedFields,
   readClauseCases,
@@ -411,11 +411,11 @@ describe("mapDocumentToLayersFaults", () => {
   });
 });
 
-describe("clauseSettingDeclarationsSchema", () => {
+describe("checkSettingDeclarationsSchema", () => {
   it("reads each declared setting with its default and choices", () => {
     const declared = { severity: { default: "error", choices: ["error", "warn"] } };
 
-    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+    const parsed = checkSettingDeclarationsSchema.safeParse(declared);
 
     expect(parsed).toEqual({ success: true, data: declared });
   });
@@ -423,7 +423,7 @@ describe("clauseSettingDeclarationsSchema", () => {
   it.each(CHECK_SETTING_KINDS)("reads a setting declared as a %s", (kind) => {
     const declared = { owners: { kind, default: [] } };
 
-    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+    const parsed = checkSettingDeclarationsSchema.safeParse(declared);
 
     expect(parsed).toEqual({ success: true, data: declared });
   });
@@ -431,7 +431,7 @@ describe("clauseSettingDeclarationsSchema", () => {
   it("refuses a setting declared as a kind Hone does not name", () => {
     const declared = { owners: { kind: "number-list", default: [] } };
 
-    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+    const parsed = checkSettingDeclarationsSchema.safeParse(declared);
 
     assert(!parsed.success);
     expect(parsed.error.issues).toEqual([
@@ -447,7 +447,7 @@ describe("clauseSettingDeclarationsSchema", () => {
   it.each(["kind", "choices"])("refuses an explicit undefined for %s", (field) => {
     const declared = { owners: { default: [], [field]: undefined } };
 
-    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+    const parsed = checkSettingDeclarationsSchema.safeParse(declared);
 
     expect(parsed.success).toBe(false);
   });
@@ -455,7 +455,7 @@ describe("clauseSettingDeclarationsSchema", () => {
   it("reads no settings as none declared", () => {
     const declared = undefined;
 
-    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+    const parsed = checkSettingDeclarationsSchema.safeParse(declared);
 
     expect(parsed).toEqual({ success: true, data: {} });
   });
@@ -463,7 +463,7 @@ describe("clauseSettingDeclarationsSchema", () => {
 
 describe("mapSettingDeclarationsToRefusedFields", () => {
   it("refuses nothing in declarations whose defaults are among their choices", () => {
-    const declarations = clauseSettingDeclarationsSchema.parse({
+    const declarations = checkSettingDeclarationsSchema.parse({
       severity: { default: "error", choices: ["error", "warn"] },
       owners: { kind: "text-list", default: [] },
     });
@@ -476,8 +476,8 @@ describe("mapSettingDeclarationsToRefusedFields", () => {
     expect(refused).toEqual([]);
   });
 
-  it("refuses a setting named for the clause's editions", () => {
-    const declarations = clauseSettingDeclarationsSchema.parse({ edition: { default: "1" } });
+  it("refuses a setting named for the check's editions", () => {
+    const declarations = checkSettingDeclarationsSchema.parse({ edition: { default: "1" } });
 
     const refused = mapSettingDeclarationsToRefusedFields({
       path: ["checkSettings"],
@@ -494,31 +494,31 @@ describe("mapSettingDeclarationsToRefusedFields", () => {
   });
 
   it("refuses each choice unlike its default's kind, at its own place", () => {
-    const declarations = clauseSettingDeclarationsSchema.parse({
+    const declarations = checkSettingDeclarationsSchema.parse({
       severity: { default: "error", choices: ["error", 2, true] },
     });
 
     const refused = mapSettingDeclarationsToRefusedFields({
-      path: ["clauses", 1, "clauseSettings"],
+      path: ["checks", 1, "checkSettings"],
       declarations,
     });
 
     expect(refused).toEqual([
       {
         kind: "field-refused",
-        path: ["clauses", 1, "clauseSettings", "severity", "choices", 1],
+        path: ["checks", 1, "checkSettings", "severity", "choices", 1],
         refusal: { kind: "kind-unlike-default", expected: "string" },
       },
       {
         kind: "field-refused",
-        path: ["clauses", 1, "clauseSettings", "severity", "choices", 2],
+        path: ["checks", 1, "checkSettings", "severity", "choices", 2],
         refusal: { kind: "kind-unlike-default", expected: "string" },
       },
     ]);
   });
 
   it("refuses a default that is none of its choices", () => {
-    const declarations = clauseSettingDeclarationsSchema.parse({
+    const declarations = checkSettingDeclarationsSchema.parse({
       severity: { default: "error", choices: ["warn"] },
     });
 
@@ -537,7 +537,7 @@ describe("mapSettingDeclarationsToRefusedFields", () => {
   });
 
   it("refuses the reserved name, an unlike choice and an unchosen default together", () => {
-    const declarations = clauseSettingDeclarationsSchema.parse({
+    const declarations = checkSettingDeclarationsSchema.parse({
       edition: { default: "1" },
       severity: { default: "error", choices: [2] },
     });

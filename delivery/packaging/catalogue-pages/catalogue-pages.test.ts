@@ -4,8 +4,8 @@ import type { EngineBindingsRepository } from "../../../src/application/ports/en
 import { createMemberClauseIndex } from "../../../src/domain/rule-set/upgrade/clause-address.ts";
 import { createClauseAddress } from "../../../src/domain/rule-set/upgrade/create-clause-address.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
-import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
 import { createCataloguePages } from "./catalogue-pages.ts";
+import type { VersionOneSightsPort } from "./version-one-sights-port.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install/rules" });
 
@@ -26,7 +26,7 @@ const PRINCIPLE_FACTS = {
 
 const NO_ENGINES: EngineBindingsRepository = { read: () => ({ outcome: "ok", value: new Map() }) };
 
-const NO_CLAUSES: CatalogueClausesPort = {
+const NO_SIGHTS: VersionOneSightsPort = {
   read: () => ({ outcome: "ok", value: [] }),
   readCheckForms: () => ({ outcome: "ok", value: [] }),
 };
@@ -103,7 +103,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [NAMES, readme, PRINCIPLE_PAGE, PRINCIPLE_FACTS, outsideRules],
     });
 
@@ -128,7 +128,7 @@ describe("createCataloguePages", () => {
   it("lists on the checks page the engines the bindings give each check read from the items", () => {
     const pages = createCataloguePages({
       path: PATH,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       engineBindings: {
         read: () => ({
           outcome: "ok",
@@ -153,7 +153,7 @@ describe("createCataloguePages", () => {
   it("fails naming the piece when the engine bindings cannot be read", () => {
     const pages = createCataloguePages({
       path: PATH,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       engineBindings: {
         read: () => ({
           outcome: "failed",
@@ -183,7 +183,7 @@ describe("createCataloguePages", () => {
   it("lists on the checks page the forms the pieces give each check, reading the pieces with the version 1 names", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
-    const read = vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({
+    const read = vi.fn<VersionOneSightsPort["read"]>().mockReturnValue({
       outcome: "ok",
       value: [
         {
@@ -196,7 +196,7 @@ describe("createCataloguePages", () => {
       ],
     });
     const readCheckForms = vi
-      .fn<CatalogueClausesPort["readCheckForms"]>()
+      .fn<VersionOneSightsPort["readCheckForms"]>()
       .mockReturnValue({ outcome: "ok", value: ["a-math-call"] });
     const names = {
       path: NAMES.path,
@@ -216,7 +216,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: { read, readCheckForms },
+      versionOneSights: { read, readCheckForms },
       files: [names, ...ITEM_FILES],
     });
 
@@ -247,13 +247,13 @@ describe("createCataloguePages", () => {
 
   it("lists on the checks page the forms a piece gives a check that no version 1 clause holds", () => {
     const readCheckForms = vi
-      .fn<CatalogueClausesPort["readCheckForms"]>()
+      .fn<VersionOneSightsPort["readCheckForms"]>()
       .mockReturnValue({ outcome: "ok", value: ["a-math-call"] });
 
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: { read: () => ({ outcome: "ok", value: [] }), readCheckForms },
+      versionOneSights: { read: () => ({ outcome: "ok", value: [] }), readCheckForms },
       files: [NAMES, ...ITEM_FILES],
     });
 
@@ -277,7 +277,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: {
+      versionOneSights: {
         read: () => ({ outcome: "ok", value: [] }),
         readCheckForms: () => ({
           outcome: "failed",
@@ -304,11 +304,11 @@ describe("createCataloguePages", () => {
     });
   });
 
-  it("fails naming the piece when the clauses cannot be read", () => {
+  it("fails naming the piece when the version 1 sights cannot be read", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: {
+      versionOneSights: {
         read: () => ({
           outcome: "failed",
           error: {
@@ -339,7 +339,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [
         {
           path: "src/infrastructure/upgrade/version-one-names/version-one-names.json",
@@ -375,7 +375,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [
         { path: "src/infrastructure/upgrade/version-one-names/version-one-names.json", text: "{" },
         PRINCIPLE_PAGE,
@@ -404,7 +404,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [PRINCIPLE_PAGE, PRINCIPLE_FACTS],
     });
 
@@ -426,7 +426,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [names, PRINCIPLE_PAGE, PRINCIPLE_FACTS],
     });
 
@@ -447,7 +447,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [NAMES, PRINCIPLE_PAGE],
     });
 
@@ -471,7 +471,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [NAMES, alphaFacts, zetaFacts],
     });
 
@@ -494,7 +494,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [NAMES, page],
     });
 
@@ -508,7 +508,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [NAMES, PRINCIPLE_FACTS],
     });
 
@@ -526,7 +526,7 @@ describe("createCataloguePages", () => {
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
-      clauses: NO_CLAUSES,
+      versionOneSights: NO_SIGHTS,
       files: [
         NAMES,
         { path: "rules/typescript/recipes/gone/a-let.md", text: "# A let\n" },

@@ -25,7 +25,7 @@ const ADDRESS: CheckAddressText = "outside-import-past-a-boundary#import-or-requ
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const CONFIGURED_PACKAGES: readonly string[] = ["eslint", "hono", "winston", "@acme/payments"];
 
-const CLAUSE_WITH_NO_SETTINGS = {
+const BINDING_WITH_NO_SETTINGS = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -34,8 +34,8 @@ const CLAUSE_WITH_NO_SETTINGS = {
   settingValues: {},
   settings: { module: "import-boundaries.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const CLAUSE = {
-  ...CLAUSE_WITH_NO_SETTINGS,
+const BINDING = {
+  ...BINDING_WITH_NO_SETTINGS,
   settingValues: { confinedOutsideDependencies: { kind: "text-list", value: CONFIGURED_PACKAGES } },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -128,7 +128,7 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -180,7 +180,7 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -217,7 +217,7 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -254,7 +254,7 @@ describe("the node: imports it finds beside confined packages", () => {
     assert(firstEdition.outcome === "ok");
     const source = `import fs from "node:fs";\r\nimport logger from "winston";\r\nexport * from "node:path";\r\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -310,7 +310,7 @@ describe("the node: imports it finds beside confined packages", () => {
     assert(firstEdition.outcome === "ok");
     const source = `type Stats = import("node:fs").Stats;\nimport path = require("node:path");\nimport("node:url");\nrequire("node:crypto");\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -364,7 +364,7 @@ describe("the node: imports it finds beside confined packages", () => {
     assert(firstEdition.outcome === "ok");
     const source = `const require = loader;\nrequire("node:fs", "ignored");\nloader.require("node:path");\nrequire(name);\nrequire("fs");\nimport(\`node:\${name}\`);\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -431,7 +431,7 @@ describe("the node: imports it finds beside confined packages", () => {
       });
 
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: edition.value }],
+        bindings: [{ ...BINDING, edition: edition.value }],
         repository: {
           files: [file],
           readPresence: vi.fn().mockReturnValue("present"),
@@ -463,8 +463,8 @@ describe("edition 3 beside an earlier edition", () => {
     const later: CheckAddressText = "acme-imports#import-or-require";
     const prepared = check.createPreparedCheck({
       bindings: [
-        { ...CLAUSE, edition: secondEdition.value },
-        { ...CLAUSE, address: later, edition: thirdEdition.value },
+        { ...BINDING, edition: secondEdition.value },
+        { ...BINDING, address: later, edition: thirdEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -510,7 +510,7 @@ describe("with no package confined", () => {
       bindings: [
         {
           ...{
-            ...CLAUSE_WITH_NO_SETTINGS,
+            ...BINDING_WITH_NO_SETTINGS,
             settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
           },
           edition: firstEdition.value,
@@ -552,22 +552,22 @@ describe("with no package confined", () => {
 
 describe("the confined package setting", () => {
   it.each([
-    { name: "no confined list", clause: CLAUSE_WITH_NO_SETTINGS },
+    { name: "no confined list", binding: BINDING_WITH_NO_SETTINGS },
     {
       name: "a package list of another kind",
-      clause: {
-        ...CLAUSE_WITH_NO_SETTINGS,
+      binding: {
+        ...BINDING_WITH_NO_SETTINGS,
         settingValues: { confinedOutsideDependencies: { kind: "pattern-list", value: [] } },
       } satisfies Omit<CheckBinding, "edition">,
     },
-  ])("refuses to prepare with $name, naming the clause", ({ clause }) => {
+  ])("refuses to prepare with $name, naming the check", ({ binding }) => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...clause, edition: firstEdition.value }],
+      bindings: [{ ...binding, edition: firstEdition.value }],
       repository: {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -599,7 +599,7 @@ describe("edition 2 reads every form of import", () => {
     assert(secondEdition.outcome === "ok");
     const source = `" from 'hono' ";\n// from "uuid"\n\`from "eslint"\`;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...BINDING, edition: secondEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -640,7 +640,7 @@ describe("edition 2 reads every form of import", () => {
       bindings: [
         {
           ...{
-            ...CLAUSE_WITH_NO_SETTINGS,
+            ...BINDING_WITH_NO_SETTINGS,
             settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
           },
           edition: secondEdition.value,
@@ -701,7 +701,7 @@ describe("edition 2 reads every form of import", () => {
       bindings: [
         {
           ...{
-            ...CLAUSE_WITH_NO_SETTINGS,
+            ...BINDING_WITH_NO_SETTINGS,
             settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
           },
           edition: secondEdition.value,
@@ -760,7 +760,7 @@ describe("edition 2 reads every form of import", () => {
     const edition = createEdition("2");
     assert(edition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -802,7 +802,7 @@ describe("edition 2 reads every form of import", () => {
     const edition = createEdition("2");
     assert(edition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: edition.value }],
+      bindings: [{ ...BINDING, edition: edition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -867,7 +867,7 @@ it.each([
     const source =
       'import { expect as check } from "tester";\nimport { z } from "zod/v4";\nimport { order } from "#orders/model";\nimport { price } from "@team/prices";\nimport { readFile } from "node:fs";\nimport { Order } from "./model";';
     const binding = {
-      ...CLAUSE_WITH_NO_SETTINGS,
+      ...BINDING_WITH_NO_SETTINGS,
       edition: edition.value,
       settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
     } satisfies CheckBinding;

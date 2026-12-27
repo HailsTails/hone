@@ -31,7 +31,7 @@ const createFilesBlock = (request: {
 });
 
 const createEveryFileBlock = (request: { readonly label: string }): OffBlock => ({
-  category: "clause-wide-carve-out",
+  category: "repository-records",
   label: request.label,
   ruleIds: ["hone/no-class-authoring"],
   scope: { kind: "every-file" },

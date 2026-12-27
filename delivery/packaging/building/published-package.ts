@@ -2,8 +2,8 @@ import type { EngineBindingsRepository } from "../../../src/application/ports/en
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { AbsolutePath } from "../../../src/domain/repository/absolute-path-types.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../../src/domain/rule-set/tool-identity.ts";
-import type { CatalogueClausesPort } from "../catalogue-pages/catalogue-clauses-port.ts";
 import { createCataloguePages } from "../catalogue-pages/catalogue-pages.ts";
+import type { VersionOneSightsPort } from "../catalogue-pages/version-one-sights-port.ts";
 import { readLockedDependencies } from "../published-manifest/pnpm-lock.ts";
 import {
   type DependencyPins,
@@ -39,7 +39,7 @@ import { createStagedBundle, type StagedBundlePorts } from "./staged-bundle.ts";
 
 type CatalogueSources = {
   readonly engineBindings: EngineBindingsRepository;
-  readonly clauses: CatalogueClausesPort;
+  readonly versionOneSights: VersionOneSightsPort;
 };
 
 export type PublishedPackagePorts = ShippedSourcesPorts &
@@ -144,7 +144,7 @@ const createContentFiles = (request: {
   const pages = createCataloguePages({
     files: copied.value,
     engineBindings: sources.engineBindings,
-    clauses: sources.clauses,
+    versionOneSights: sources.versionOneSights,
     path: request.context.path,
   });
   if (pages.outcome === "failed") {

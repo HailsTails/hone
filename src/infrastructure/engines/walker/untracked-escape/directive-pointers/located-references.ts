@@ -4,7 +4,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
-import type { LocatedPattern } from "../../../../../domain/settings/clause-settings/check-setting-values.ts";
+import type { LocatedPattern } from "../../../../../domain/settings/check-settings/check-setting-values.ts";
 import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
 import { NUMBERED_REFERENCE } from "../../runner/pieces/tracker-patterns.ts";
 import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";

@@ -3,11 +3,11 @@ import type { Specific } from "../language-layer/specifics.ts";
 import type { ConventionReading, DeclaredLayer, GeneratedFiles } from "../settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
 
-type ClauseExceptionChoices = readonly ["allowed", "refused"];
+type CheckExceptionChoices = readonly ["allowed", "refused"];
 
-export type ClauseExceptions = ClauseExceptionChoices[number];
+export type CheckExceptions = CheckExceptionChoices[number];
 
-export const CLAUSE_EXCEPTIONS: ClauseExceptionChoices = ["allowed", "refused"];
+export const CHECK_EXCEPTIONS: CheckExceptionChoices = ["allowed", "refused"];
 
 type AuthoredAlongsideFile = {
   readonly fileName: string;
@@ -51,13 +51,13 @@ export const CHECK_SETTING_KINDS: CheckSettingKinds = [
   "value",
 ];
 
-export type ClauseSettingDeclaration = {
+export type CheckSettingDeclaration = {
   readonly kind?: CheckSettingKind;
   readonly default: ReadonlyJsonValue;
   readonly choices?: readonly ReadonlyJsonValue[];
 };
 
-export type ClauseSettingDeclarations = { readonly [key: string]: ClauseSettingDeclaration };
+export type CheckSettingDeclarations = { readonly [key: string]: CheckSettingDeclaration };
 
 export type PieceSettings = { readonly [key: string]: ReadonlyJsonValue };
 
@@ -77,8 +77,8 @@ export const CHECK_SCOPES: CheckScopes = ["production", "tests", "unit-tests"];
 export type AuthoredPieceDeclaration =
   | {
       readonly version: 2;
-      readonly exceptions?: ClauseExceptions | undefined;
-      readonly checkSettings?: ClauseSettingDeclarations | undefined;
+      readonly exceptions?: CheckExceptions | undefined;
+      readonly checkSettings?: CheckSettingDeclarations | undefined;
       readonly anchor: AnchorKind;
       readonly settings: PieceSettings;
       readonly moduleScope?: PieceModuleScope | undefined;
@@ -90,8 +90,8 @@ export type AuthoredPieceDeclaration =
     }
   | {
       readonly version: 2;
-      readonly exceptions?: ClauseExceptions | undefined;
-      readonly checkSettings?: ClauseSettingDeclarations | undefined;
+      readonly exceptions?: CheckExceptions | undefined;
+      readonly checkSettings?: CheckSettingDeclarations | undefined;
       readonly anchor?: AnchorKind | undefined;
       readonly settings?: PieceSettings | undefined;
       readonly implementation: ImplementingCheck;

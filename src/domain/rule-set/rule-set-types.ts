@@ -3,9 +3,9 @@ import type { GeneratedFiles, Layer } from "../settings/conventions.ts";
 import type { Edition } from "./edition-types.ts";
 
 export type {
-  ClauseExceptions,
-  ClauseSettingDeclaration,
-  ClauseSettingDeclarations,
+  CheckExceptions,
+  CheckSettingDeclaration,
+  CheckSettingDeclarations,
 } from "./authored-rule-set-types.ts";
 
 export type AlongsideFile = {

@@ -4,7 +4,7 @@ import type { ReadCheckForms } from "../../../src/infrastructure/content-files/i
 import type { SightedClause } from "../../../src/infrastructure/upgrade/version-one-names/clause-sight-wire.ts";
 import type { VersionOneNames } from "../../../src/infrastructure/upgrade/version-one-names/version-one-names.ts";
 
-export type CatalogueClausesPort = {
+export type VersionOneSightsPort = {
   readonly read: (request: {
     readonly names: VersionOneNames;
   }) => Result<readonly SightedClause[], CatalogueReadFailure>;

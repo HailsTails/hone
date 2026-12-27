@@ -1,15 +1,15 @@
 import { z } from "zod";
 
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
-import type { GivenSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
-import { defaultClauseSettings } from "../../../domain/settings/clause-settings/default-clause-settings.ts";
+import type { CheckSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
+import type { GivenSettingRefusal } from "../../../domain/settings/check-settings/check-setting-refusal.ts";
 import {
   createDeclaredSettings,
   createDeclaredValue,
-} from "../../../domain/settings/clause-settings/given-settings.ts";
-import type { JsonSettingValues } from "../../../domain/settings/clause-settings/json-setting-values.ts";
+} from "../../../domain/settings/check-settings/given-settings.ts";
+import type { JsonSettingValues } from "../../../domain/settings/check-settings/json-setting-values.ts";
 import type { ClauseSettings } from "../../../domain/settings/upgrade/clause-settings.ts";
+import { createDefaultClauseSettings } from "../../../domain/settings/upgrade/default-clause-settings.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,
@@ -31,11 +31,11 @@ export const isClauseSettingsEqual: Equal<
 > = true;
 
 export const mapGivenToClauseSettings = (request: {
-  readonly declarations: ClauseSettingDeclarations;
+  readonly declarations: CheckSettingDeclarations;
   readonly given: JsonSettingValues | undefined;
 }): Result<JsonSettingValues, GivenSettingRefusal> => {
   const { declarations, given } = request;
-  const defaults = defaultClauseSettings({ declarations });
+  const defaults = createDefaultClauseSettings({ declarations });
   if (given === undefined) return { outcome: "ok", value: defaults };
   const settled = createDeclaredSettings({
     given,

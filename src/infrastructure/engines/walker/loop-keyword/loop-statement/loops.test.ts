@@ -20,7 +20,7 @@ const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = "src/items.ts";
 const ADDRESS: CheckAddressText = "loop-keyword#loop-statement";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -50,7 +50,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -99,7 +99,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       { source: "do consume(); while (ready);", code: "do consume(); while (ready);" },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -163,7 +163,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -240,7 +240,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -276,7 +276,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -312,7 +312,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -350,7 +350,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -394,7 +394,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -535,7 +535,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     const selectedEdition = createEdition(edition);
     assert(selectedEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: selectedEdition.value }],
+      bindings: [{ ...BINDING, edition: selectedEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -564,8 +564,8 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     assert(secondEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
       bindings: [
-        { ...CLAUSE, edition: firstEdition.value },
-        { ...CLAUSE, address: "loop-keyword#key-loops", edition: secondEdition.value },
+        { ...BINDING, edition: firstEdition.value },
+        { ...BINDING, address: "loop-keyword#key-loops", edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -616,7 +616,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -699,7 +699,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),

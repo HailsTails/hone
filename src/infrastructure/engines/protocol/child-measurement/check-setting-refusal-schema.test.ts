@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { JSON_KINDS } from "../../../../domain/settings/json-values/json-kind.ts";
 import {
   checkSettingRefusedSchema,
-  clauseSettingRefusalSchema,
+  declaredSettingRefusalSchema,
   settingDeclarationRefusedSchema,
 } from "./check-setting-refusal-schema.ts";
 
@@ -38,11 +38,11 @@ describe("checkSettingRefusedSchema", () => {
   });
 });
 
-describe("clauseSettingRefusalSchema", () => {
+describe("declaredSettingRefusalSchema", () => {
   it.each(JSON_KINDS)("reads back a setting that must be of the kind %s", (expected) => {
     const refusal = { kind: "setting-of-another-kind", setting: "style", expected };
 
-    const parsed = clauseSettingRefusalSchema.safeParse(refusal);
+    const parsed = declaredSettingRefusalSchema.safeParse(refusal);
 
     expect(parsed).toEqual({ success: true, data: refusal });
   });

@@ -33,7 +33,7 @@ const loadedParsePort = await loadParsePort({
 
 const FILE = "src/profile.ts";
 const ADDRESS: CheckAddressText = "type-derived-from-code#factory-return-types";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -64,7 +64,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -113,7 +113,7 @@ describe("CD-7a factory-type query check on code text", () => {
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -186,7 +186,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -233,7 +233,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -275,7 +275,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -311,7 +311,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -353,7 +353,7 @@ describe("CD-7a factory-type query check on code text", () => {
     ];
     assert(loadedParsePort.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -453,7 +453,7 @@ describe("CD-7a factory-type query check on code text", () => {
       const readText = vi.fn<WalkerFile["readText"]>();
       assert(loadedParsePort.outcome === "ok");
       const prepared = check.createPreparedCheck({
-        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        bindings: [{ ...BINDING, edition: firstEdition.value }],
         repository: {
           files: [file],
           readPresence: vi.fn().mockReturnValue("present"),

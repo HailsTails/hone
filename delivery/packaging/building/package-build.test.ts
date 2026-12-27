@@ -61,7 +61,7 @@ describe("createPublishedPackagePorts", () => {
     });
   });
 
-  it("reads the engine bindings and the claimed clauses' pieces under the root it is given", () => {
+  it("reads the engine bindings and the version 1 names' pieces under the root it is given", () => {
     const packageRoot = createAbsoluteRoot("/p");
     assert(packageRoot.outcome === "ok");
     const testBody = createClauseAddress("CD-27#test-body-logic");
@@ -106,7 +106,7 @@ describe("createPublishedPackagePorts", () => {
     };
 
     sources.engineBindings.read({ checks: [randomCall] });
-    sources.clauses.read({ names });
+    sources.versionOneSights.read({ names });
     const asked = vi.mocked(fileText.exists).mock.calls;
 
     expect(asked).toEqual([
@@ -148,7 +148,7 @@ describe("createPublishedPackagePorts", () => {
     });
     const sources = ports.createCatalogueSources({ root: packageRoot.value });
 
-    const forms = sources.clauses.readCheckForms(assertionCheck);
+    const forms = sources.versionOneSights.readCheckForms(assertionCheck);
 
     expect(forms).toEqual({ outcome: "ok", value: [] });
     expect(fileText.exists).toHaveBeenCalledExactlyOnceWith({

@@ -7,7 +7,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { Result } from "../../../domain/result.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
-import { mapCheckSettingDeclarationsToAuthored } from "../../../domain/settings/clause-settings/check-setting-declarations.ts";
+import { mapTypedSettingDeclarationsToDeclared } from "../../../domain/settings/check-settings/typed-setting-declarations.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { readClausePiece, readInstalledNames } from "../version-one-clauses/clause-pieces.ts";
 import { createPieceFolderSegments } from "./version-one-piece-folder.ts";
@@ -58,7 +58,7 @@ const readInstalledPieceFile = (
           clause: id,
           pieceRoot,
           settings: legacySettings,
-          clauseSettings: mapCheckSettingDeclarationsToAuthored({ declarations }),
+          clauseSettings: mapTypedSettingDeclarationsToDeclared({ declarations }),
           editions,
         },
       };

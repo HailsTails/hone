@@ -2,8 +2,8 @@ import { gatheredOutcomes } from "../../gathered-outcomes.ts";
 import type { Result } from "../../result.ts";
 import type {
   CheckSettingKind,
-  ClauseSettingDeclaration,
-  ClauseSettingDeclarations,
+  CheckSettingDeclaration,
+  CheckSettingDeclarations,
 } from "../../rule-set/authored-rule-set-types.ts";
 import type { CheckSettingDeclarationRefusal } from "./check-setting-refusal.ts";
 import {
@@ -12,19 +12,19 @@ import {
   createCheckSettingValue,
 } from "./check-setting-values.ts";
 
-export type CheckSettingDeclaration = {
-  readonly declared: ClauseSettingDeclaration;
+export type TypedSettingDeclaration = {
+  readonly declared: CheckSettingDeclaration;
   readonly default: CheckSettingValue;
 };
 
-export type CheckSettingDeclarations = { readonly [key: string]: CheckSettingDeclaration };
+export type TypedSettingDeclarations = { readonly [key: string]: TypedSettingDeclaration };
 
-const createCheckSettingDeclaration = (request: {
+const createTypedSettingDeclaration = (request: {
   readonly name: string;
-  readonly declared: ClauseSettingDeclaration;
+  readonly declared: CheckSettingDeclaration;
   readonly implementationKind: CheckSettingKind | undefined;
 }): Result<
-  readonly (readonly [string, CheckSettingDeclaration])[],
+  readonly (readonly [string, TypedSettingDeclaration])[],
   CheckSettingDeclarationRefusal
 > => {
   const { name, declared, implementationKind } = request;
@@ -63,13 +63,13 @@ const createCheckSettingDeclaration = (request: {
   };
 };
 
-export const createCheckSettingDeclarations = (request: {
-  readonly declared: ClauseSettingDeclarations;
-  readonly implementation: ClauseSettingDeclarations;
-}): Result<CheckSettingDeclarations, CheckSettingDeclarationRefusal> => {
+export const createTypedSettingDeclarations = (request: {
+  readonly declared: CheckSettingDeclarations;
+  readonly implementation: CheckSettingDeclarations;
+}): Result<TypedSettingDeclarations, CheckSettingDeclarationRefusal> => {
   const entries = gatheredOutcomes({
     outcomes: Object.entries(request.declared).map(([name, declared]) =>
-      createCheckSettingDeclaration({
+      createTypedSettingDeclaration({
         name,
         declared,
         implementationKind: Object.hasOwn(request.implementation, name)
@@ -83,15 +83,15 @@ export const createCheckSettingDeclarations = (request: {
     : { outcome: "ok", value: Object.fromEntries(entries.value) };
 };
 
-export const mapCheckSettingDeclarationsToAuthored = (request: {
-  readonly declarations: CheckSettingDeclarations;
-}): ClauseSettingDeclarations =>
+export const mapTypedSettingDeclarationsToDeclared = (request: {
+  readonly declarations: TypedSettingDeclarations;
+}): CheckSettingDeclarations =>
   Object.fromEntries(
     Object.entries(request.declarations).map(([name, declaration]) => [name, declaration.declared]),
   );
 
 export const createDefaultCheckSettings = (request: {
-  readonly declarations: CheckSettingDeclarations;
+  readonly declarations: TypedSettingDeclarations;
 }): CheckSettingValues =>
   Object.fromEntries(
     Object.entries(request.declarations).map(([name, declaration]) => [name, declaration.default]),

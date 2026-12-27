@@ -26,7 +26,7 @@ const parsed = await loadParsePort({
 
 const FILE = "src/isolation.test.ts";
 const ADDRESS: CheckAddressText = "double-with-a-body#stub-implementation";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -54,7 +54,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -89,7 +89,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -145,7 +145,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -175,7 +175,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -230,7 +230,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -346,7 +346,7 @@ jest.fn().mockImplementation(() => 3);
 jest.spyOn(clock, 'now').mockImplementation(() => 4);
 jest.fn().mockReturnValue(5);`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: selectedEdition.value }],
+      bindings: [{ ...BINDING, edition: selectedEdition.value }],
       repository: {
         files: [file.value],
         readPresence: () => "present",

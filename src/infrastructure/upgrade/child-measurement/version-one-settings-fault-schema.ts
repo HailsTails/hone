@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CHECK_SETTINGS_LISTINGS } from "../../../domain/settings/check-choices.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/upgrade/selection/version-one-settings-fault.ts";
-import { clauseSettingRefusalSchema } from "../../engines/protocol/child-measurement/check-setting-refusal-schema.ts";
+import { declaredSettingRefusalSchema } from "../../engines/protocol/child-measurement/check-setting-refusal-schema.ts";
 import { fieldRefusedSchema } from "../../engines/protocol/child-measurement/field-refused-schema.ts";
 import type {
   DeepReadonlyKeepingTuples,
@@ -15,7 +15,7 @@ export const versionOneSettingsFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("clause-setting-refused"),
     clause: clauseAddressObjectSchema,
-    refusal: clauseSettingRefusalSchema,
+    refusal: declaredSettingRefusalSchema,
   }),
   z.strictObject({ kind: z.literal("waived-clauses-removed") }),
   z.strictObject({

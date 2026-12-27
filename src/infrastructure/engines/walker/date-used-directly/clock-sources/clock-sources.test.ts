@@ -20,7 +20,7 @@ const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = "src/clock-source.ts";
 const ADDRESS: CheckAddressText = "date-used-directly#clock-sources";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -55,7 +55,7 @@ describe("CD-17 clock observations on code text", () => {
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -104,7 +104,7 @@ describe("CD-17 clock observations on code text", () => {
       { source: "/* Date.now() */", code: "                " },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -140,7 +140,7 @@ describe("CD-17 clock observations on code text", () => {
       { source: "const quoted = 'new Date()';", code: "const quoted = '          ';" },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -173,7 +173,7 @@ describe("CD-17 clock observations on code text", () => {
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -205,7 +205,7 @@ describe("CD-17 clock observations on code text", () => {
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -244,7 +244,7 @@ describe("CD-17 clock observations on code text", () => {
       { source: "clock.now();", code: "clock.now();" },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -269,7 +269,7 @@ describe("CD-17 clock observations on code text", () => {
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const editionTwoBinding: CheckBinding = { ...BINDING, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       {
         source: "const startedAt = performance.now();",
@@ -289,7 +289,7 @@ describe("CD-17 clock observations on code text", () => {
       { source: "const bare = new Date;", code: "const bare = new Date;" },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [editionTwoClause],
+      bindings: [editionTwoBinding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -338,7 +338,7 @@ describe("CD-17 clock observations on code text", () => {
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const editionTwoBinding: CheckBinding = { ...BINDING, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       {
         source: "const parsed = new Date(request.text);",
@@ -352,7 +352,7 @@ describe("CD-17 clock observations on code text", () => {
       { source: "socket.setTimeout(1000);", code: "socket.setTimeout(1000);" },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [editionTwoClause],
+      bindings: [editionTwoBinding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -377,7 +377,7 @@ describe("CD-17 clock observations on code text", () => {
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const editionTwoBinding: CheckBinding = { ...BINDING, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       {
         source: "  readonly setTimeout: (run: () => void, wait: number) => void;",
@@ -393,7 +393,7 @@ describe("CD-17 clock observations on code text", () => {
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [editionTwoClause],
+      bindings: [editionTwoBinding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -418,7 +418,7 @@ describe("CD-17 clock observations on code text", () => {
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const editionTwoBinding: CheckBinding = { ...BINDING, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       { source: "const later = setTimeout;", code: "const later = setTimeout;" },
       { source: "const ports = { setInterval };", code: "const ports = { setInterval };" },
@@ -436,7 +436,7 @@ describe("CD-17 clock observations on code text", () => {
       },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [editionTwoClause],
+      bindings: [editionTwoBinding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -483,14 +483,14 @@ describe("CD-17 clock observations on code text", () => {
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const editionTwoBinding: CheckBinding = { ...BINDING, edition: secondEdition.value };
     const codeLines: readonly CodeLine[] = [
       { source: "const parsed = new Date(", code: "const parsed = new Date(" },
       { source: "  request.text,", code: "  request.text," },
       { source: ");", code: ");" },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [editionTwoClause],
+      bindings: [editionTwoBinding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -526,8 +526,8 @@ describe("CD-17 clock observations on code text", () => {
     ];
     const prepared = check.createPreparedCheck({
       bindings: [
-        { ...CLAUSE, edition: firstEdition.value },
-        { ...CLAUSE, address: teamAddress, edition: secondEdition.value },
+        { ...BINDING, edition: firstEdition.value },
+        { ...BINDING, address: teamAddress, edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -572,7 +572,7 @@ describe("CD-17 clock observations on code text", () => {
       { source: "setTimeout(done, 10);", code: "setTimeout(done, 10);" },
     ];
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -604,7 +604,7 @@ describe("CD-17 clock observations on code text", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -687,7 +687,7 @@ describe("CD-17 clock observations on code text", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),

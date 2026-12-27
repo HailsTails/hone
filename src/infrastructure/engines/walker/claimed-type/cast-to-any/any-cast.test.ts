@@ -25,7 +25,7 @@ const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
 const FILE = "src/casts.ts";
 const ADDRESS: CheckAddressText = "claimed-type#cast-to-any";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -58,7 +58,7 @@ describe("CD-1 existing any-cast capability", () => {
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -97,7 +97,7 @@ describe("CD-1 existing any-cast capability", () => {
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -137,7 +137,7 @@ describe("CD-1 existing any-cast capability", () => {
     const { syntaxApi } = parsed.value;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -195,7 +195,7 @@ describe("CD-1 existing any-cast capability", () => {
     const { syntaxApi } = parsed.value;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -248,7 +248,7 @@ describe("CD-1 existing any-cast capability", () => {
     const { syntaxApi } = parsed.value;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -303,7 +303,7 @@ describe("CD-1 existing any-cast capability", () => {
     const { syntaxApi } = parsed.value;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -356,7 +356,7 @@ describe("CD-1 existing any-cast capability", () => {
     const { syntaxApi } = parsed.value;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -424,7 +424,7 @@ describe("CD-1 existing any-cast capability", () => {
     const { syntaxApi } = parsed.value;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),

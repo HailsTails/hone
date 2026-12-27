@@ -25,7 +25,7 @@ const parsed = await loadParsePort({
 
 const FILE = "src/signatures.ts";
 const ADDRESS: CheckAddressText = "boolean-in-a-signature#boolean-annotation";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -66,7 +66,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -103,7 +103,7 @@ describe("CD43 existing authored boolean signatures", () => {
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
@@ -140,7 +140,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const syntaxApi = parsed.value.syntaxApi;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
     });
@@ -197,7 +197,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const syntaxApi = parsed.value.syntaxApi;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
     });
@@ -247,7 +247,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const syntaxApi = parsed.value.syntaxApi;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
     });
@@ -309,7 +309,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const syntaxApi = parsed.value.syntaxApi;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
     });
@@ -361,7 +361,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const syntaxApi = parsed.value.syntaxApi;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
     });
@@ -404,7 +404,7 @@ describe("CD43 existing authored boolean signatures", () => {
     const syntaxApi = parsed.value.syntaxApi;
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
     });

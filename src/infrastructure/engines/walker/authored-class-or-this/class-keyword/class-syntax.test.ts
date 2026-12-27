@@ -27,7 +27,7 @@ const parsing = loadParsePort({
 const CLASS_ON_LINE_THREE = "const a = 1;\n\n  class Alpha {}\n";
 const ADDRESS: CheckAddressText = "authored-class-or-this#class-keyword";
 
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -68,7 +68,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
     assert(loaded.outcome === "ok", "TypeScript loads from the development install");
 
     const conformed = await createFixtureRunner(loaded.value).conform({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       cases: [
         {
           name,
@@ -81,7 +81,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
 
     expect(conformed).toEqual({
       outcome: "ok",
-      value: [{ check: CLAUSE.address, caseName: name, flaggedLines: [] }],
+      value: [{ check: BINDING.address, caseName: name, flaggedLines: [] }],
     });
   });
 
@@ -107,7 +107,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
       files: [srcAlpha.value],
       trackedPaths: [srcAlpha.value],
       uncheckedPaths: [],
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,

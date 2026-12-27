@@ -33,12 +33,7 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/default-clause-settings.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/clause-settings/edition-pin.test.ts",
+      "file": "src/domain/settings/check-settings/edition-pin.test.ts",
       "findings": 4
     },
     {

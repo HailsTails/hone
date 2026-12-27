@@ -4,11 +4,11 @@ import type { CheckNames } from "../../../domain/language-layer/check-address-te
 import type { RecordKind } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
+import type { DeclaredEditions } from "../../../domain/rule-set/edition-types.ts";
 import type { EngineId, RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import type {
-  ClauseExceptions,
-  ClauseSettingDeclarations,
+  CheckExceptions,
+  CheckSettingDeclarations,
   SourceCase,
 } from "../../../domain/rule-set/rule-set-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
@@ -22,8 +22,8 @@ export type PieceFolderFile = { readonly file: RepoPath; readonly text: string }
 export type VersionOnePiece = {
   readonly mechanism: EngineId;
   readonly settings: unknown;
-  readonly checkSettings: ClauseSettingDeclarations;
-  readonly editions: ClauseEditions;
+  readonly checkSettings: CheckSettingDeclarations;
+  readonly editions: DeclaredEditions;
   readonly folder: RepoPath;
   readonly module: RepoPath;
   readonly files: readonly PieceFolderFile[];
@@ -55,7 +55,7 @@ export type VersionOneTeamClause = {
   readonly naming: ClauseNaming;
   readonly summary: string;
   readonly anchor: AnchorKind;
-  readonly exceptions: ClauseExceptions;
+  readonly exceptions: CheckExceptions;
   readonly cases: { readonly flag: readonly SourceCase[]; readonly allow: readonly SourceCase[] };
   readonly pieces: readonly VersionOnePiece[];
 };

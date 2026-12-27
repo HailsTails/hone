@@ -3,10 +3,10 @@ import type {
   CheckSettingRefusal,
   CheckSettingRefused,
   CheckSettingValueRefusal,
-  ClauseSettingRefusal,
+  DeclaredSettingRefusal,
   SettingDeclarationRefused,
-} from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
-import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/edition-pin.ts";
+} from "../../../domain/settings/check-settings/check-setting-refusal.ts";
+import { RESERVED_EDITION_SETTING } from "../../../domain/settings/check-settings/edition-pin.ts";
 import { JSON_KIND_NAMES } from "../../../domain/settings/json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
@@ -30,7 +30,7 @@ const SETTING_VALUE_FIELDS: FailureFieldsTable<CheckSettingValueRefusal> = {
   ],
 };
 
-export const CLAUSE_SETTING_FIELDS: FailureFieldsTable<ClauseSettingRefusal> = {
+export const DECLARED_SETTING_FIELDS: FailureFieldsTable<DeclaredSettingRefusal> = {
   "edition-undeclared": ({ failure }) => [
     RESERVED_EDITION_SETTING,
     "must be one of",
@@ -57,7 +57,7 @@ export const CLAUSE_SETTING_FIELDS: FailureFieldsTable<ClauseSettingRefusal> = {
 
 const CHECK_SETTING_FIELDS: FailureFieldsTable<CheckSettingRefusal> = {
   ...SETTING_VALUE_FIELDS,
-  ...CLAUSE_SETTING_FIELDS,
+  ...DECLARED_SETTING_FIELDS,
 };
 
 const SETTING_DECLARATION_FIELDS: FailureFieldsTable<CheckSettingDeclarationRefusal> = {

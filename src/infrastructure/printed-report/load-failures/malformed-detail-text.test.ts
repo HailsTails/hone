@@ -136,14 +136,14 @@ describe("mapMalformedDetailToText", () => {
         faults: [
           {
             kind: "field-refused",
-            path: ["clauses"],
+            path: ["checks"],
             refusal: { kind: "wrong-type", type: "array" },
           },
         ],
       },
     });
 
-    expect(text).toMatch(/^✖ clauses\b.* array$/u);
+    expect(text).toMatch(/^✖ checks\b.* array$/u);
   });
 
   it.each(["text-too-short", "list-too-short"] as const)(
@@ -152,11 +152,11 @@ describe("mapMalformedDetailToText", () => {
       const text = mapMalformedDetailToText({
         detail: {
           kind: "version-two-names",
-          faults: [{ kind: "field-refused", path: ["clauses"], refusal: { kind, minimum: 7 } }],
+          faults: [{ kind: "field-refused", path: ["checks"], refusal: { kind, minimum: 7 } }],
         },
       });
 
-      expect(text).toMatch(/^✖ clauses\b.*\b7\b/u);
+      expect(text).toMatch(/^✖ checks\b.*\b7\b/u);
     },
   );
 

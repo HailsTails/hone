@@ -7,7 +7,7 @@ import type { PieceDeclarationFault } from "../rule-set/piece-declaration-fault.
 import type {
   CheckSettingRefused,
   SettingDeclarationRefused,
-} from "../settings/clause-settings/check-setting-refusal.ts";
+} from "../settings/check-settings/check-setting-refusal.ts";
 import type { SettingsFault } from "../settings/settings-fault.ts";
 import type { FieldRefused } from "./field-refused.ts";
 import type { ParserText } from "./parser-text.ts";

@@ -6,8 +6,8 @@ import {
   findRuleSetNameCollision,
 } from "../rule-set/team-rule-set-names.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "./assessment.ts";
-import type { JsonSettingValues } from "./clause-settings/json-setting-values.ts";
-import type { CheckEditions } from "./clause-settings/settled-edition.ts";
+import type { JsonSettingValues } from "./check-settings/json-setting-values.ts";
+import type { CheckEditions } from "./check-settings/settled-edition.ts";
 import type { ConventionsReading } from "./conventions.ts";
 import type { EslintConfigLookup } from "./eslint-config-lookup.ts";
 import type { ListedAddress } from "./listed-address.ts";

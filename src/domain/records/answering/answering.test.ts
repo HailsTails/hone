@@ -2720,7 +2720,7 @@ describe("answerFindings, natives held", () => {
     });
   });
 
-  it("lists an inline disable from an engine that runs no check of its clause, though a record on that check's symptom names its file", () => {
+  it("lists an inline disable from an engine that runs no check it names, though a record on that check's symptom names its file", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
@@ -2981,7 +2981,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
     });
   });
 
-  it("lists an inline disable naming a check when only a record naming the other check of its clause exists", () => {
+  it("lists an inline disable naming a check when only a record naming another check exists", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const authorisedFile = createRepoPath(AUTHORISED_FILE);
@@ -3012,7 +3012,7 @@ describe("answerFindings, a finding or exception that names its check", () => {
     });
   });
 
-  it("covers an inline disable naming no check by a record naming either check of its clause", () => {
+  it("covers an inline disable naming no check by a record naming either check it could answer", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
     const authorisedFile = createRepoPath(AUTHORISED_FILE);

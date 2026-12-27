@@ -35,7 +35,7 @@ const TEST_FILE = "src/basket.test.ts";
 const GENERATED_FILE = "dist/basket.ts";
 const SETTINGS = walkerPieceSettingsSchema.parse(piece.settings);
 
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -150,7 +150,7 @@ describe("CD-2 audit piece.json", () => {
       const report = await runCastFreeRepository({
         source: source,
         parse: loadedParsePort.value,
-        binding: { ...CLAUSE, edition: firstEdition.value },
+        binding: { ...BINDING, edition: firstEdition.value },
         testFile: testFile.value,
         generatedFile: generatedFile.value,
         repoRoot: repoRoot.value,
@@ -192,7 +192,7 @@ describe("CD-2 audit piece.json", () => {
     const report = await runCastFreeRepository({
       source: `// ${NOCHECK}\nexport const total = (lines: readonly number[]): number => {\n  // ${EXPECTATION} until lines is typed (#42)\n  return lines.sum();\n};\n// ${IGNORE}\nexport const first: string = 1;\n`,
       parse: loadedParsePort.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+      binding: { ...BINDING, edition: firstEdition.value },
       testFile: testFile.value,
       generatedFile: generatedFile.value,
       repoRoot: repoRoot.value,

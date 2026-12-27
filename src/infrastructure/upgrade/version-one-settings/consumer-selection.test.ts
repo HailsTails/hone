@@ -12,13 +12,13 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import type { ClauseSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
+import type { CheckSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
 import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
-import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
+import type { DeclaredSettingRefusal } from "../../../domain/settings/check-settings/check-setting-refusal.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
-import { clauseEditionsSchema } from "../../content-files/edition.ts";
+import { declaredEditionsSchema } from "../../content-files/edition.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import type { HeldResult, RuleSetFiles } from "../version-one-rule-sets/rule-set-files.ts";
@@ -45,9 +45,9 @@ const SELECTION_DEFAULTS: ConsumerSelectionFile = {
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const AUDIT = "walker";
-const ONE_EDITION = clauseEditionsSchema.parse(undefined);
-const EDITIONS_ONE_AND_TWO = clauseEditionsSchema.parse(["1", "2"]);
-const NO_DECLARATIONS: ClauseSettingDeclarations = {};
+const ONE_EDITION = declaredEditionsSchema.parse(undefined);
+const EDITIONS_ONE_AND_TWO = declaredEditionsSchema.parse(["1", "2"]);
+const NO_DECLARATIONS: CheckSettingDeclarations = {};
 
 const mechanical = (request: {
   readonly id: string;
@@ -91,11 +91,11 @@ const pieceFile = (request: {
   clauses: request.clauses,
 });
 
-const pieceClause = (request: {
+const createPieceClause = (request: {
   readonly clause: string;
   readonly pieceRoot: string;
   readonly settings: unknown;
-  readonly clauseSettings: ClauseSettingDeclarations;
+  readonly clauseSettings: CheckSettingDeclarations;
   readonly editions: LocatedPieceFile["clauses"][number]["editions"];
 }): LocatedPieceFile["clauses"][number] => ({
   clause: clauseIdSchema.parse(request.clause),
@@ -105,12 +105,12 @@ const pieceClause = (request: {
   editions: request.editions,
 });
 
-const moduleClause = (request: {
+const createModuleClause = (request: {
   readonly clause: string;
   readonly module: string;
   readonly pieceRoot: string;
 }): LocatedPieceFile["clauses"][number] =>
-  pieceClause({
+  createPieceClause({
     clause: request.clause,
     pieceRoot: request.pieceRoot,
     settings: { module: request.module },
@@ -141,12 +141,12 @@ const CD_14_PIECE = pieceFile({
   discipline: "CD-14",
   mechanism: AUDIT,
   clauses: [
-    moduleClause({
+    createModuleClause({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "class-syntax",
       module: "class-syntax.ts",
     }),
-    moduleClause({
+    createModuleClause({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "abstract-syntax",
       module: "abstract-syntax.ts",
@@ -160,7 +160,7 @@ const TM_1_PIECE = pieceFile({
   discipline: "TM-1",
   mechanism: AUDIT,
   clauses: [
-    moduleClause({
+    createModuleClause({
       pieceRoot: "/repo/team-rules/mechanisms/audit/TM-1",
       clause: "no-tmp-files",
       module: "no-tmp-files.ts",
@@ -172,7 +172,7 @@ const CD_14_SETTABLE_PIECE = pieceFile({
   discipline: "CD-14",
   mechanism: AUDIT,
   clauses: [
-    pieceClause({
+    createPieceClause({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "class-syntax",
       settings: { module: "class-syntax.ts" },
@@ -182,7 +182,7 @@ const CD_14_SETTABLE_PIECE = pieceFile({
       },
       editions: ONE_EDITION,
     }),
-    moduleClause({
+    createModuleClause({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "abstract-syntax",
       module: "abstract-syntax.ts",
@@ -194,14 +194,14 @@ const CD_14_EDITIONED_PIECE = pieceFile({
   discipline: "CD-14",
   mechanism: AUDIT,
   clauses: [
-    pieceClause({
+    createPieceClause({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "class-syntax",
       settings: { module: "class-syntax.ts" },
       clauseSettings: { style: { default: "plain", choices: ["plain", "strict"] } },
       editions: EDITIONS_ONE_AND_TWO,
     }),
-    moduleClause({
+    createModuleClause({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "abstract-syntax",
       module: "abstract-syntax.ts",
@@ -503,7 +503,7 @@ describe("selectionFrom selecting clauses", () => {
       discipline: "TM-1",
       mechanism: "walker",
       clauses: [
-        moduleClause({
+        createModuleClause({
           pieceRoot: "/repo/mechanisms/audit/TM-1",
           clause: "no-tmp-files",
           module: "no-tmp-files.ts",
@@ -1017,7 +1017,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       discipline: "CD-14",
       mechanism: AUDIT,
       clauses: [
-        moduleClause({
+        createModuleClause({
           pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
           clause: "abstract-syntax",
           module: "abstract-syntax.ts",
@@ -1248,7 +1248,7 @@ describe("selectionFrom with clauseSettings", () => {
       discipline: "TD-1",
       mechanism: AUDIT,
       clauses: [
-        pieceClause({
+        createPieceClause({
           pieceRoot: "/install/src/infrastructure/engines/walker/TD-1",
           clause: "x",
           settings: { module: "x.ts" },
@@ -1400,7 +1400,7 @@ describe("selectionFrom with clauseSettings", () => {
       discipline: "CD-6",
       mechanism: "eslint",
       clauses: [
-        pieceClause({
+        createPieceClause({
           pieceRoot: "/install/src/infrastructure/engines/eslint/CD-6",
           clause: "naming-convention",
           settings: {},
@@ -1416,7 +1416,7 @@ describe("selectionFrom with clauseSettings", () => {
     const listed = createClauseAddress("CD-6#naming-convention");
     assert(listed.outcome === "ok");
     const clause = listed.value;
-    const refusal: ClauseSettingRefusal = { kind: "settings-not-taken" };
+    const refusal: DeclaredSettingRefusal = { kind: "settings-not-taken" };
     const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
     assert(areAbsolutePaths(roots));
     const rules = rulesReturning({

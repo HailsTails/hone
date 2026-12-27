@@ -27,7 +27,7 @@ const parsed = await loadParsePort({
 
 const FILE = "src/mutation.ts";
 const ADDRESS: CheckAddressText = "write-into-a-parameter#parameter-mutation";
-const CLAUSE = {
+const BINDING = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -58,7 +58,7 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -91,7 +91,7 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -113,12 +113,12 @@ describe("CD44 existing parameter mutation capability", () => {
   it("activates later destructured names before an earlier parameter initializer", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: FIRST_EDITION };
+    const binding: CheckBinding = { ...BINDING, edition: FIRST_EDITION };
     const source = "function f(first = (later.x = 1), { later }) { later.y = 2; }";
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [clause],
+      bindings: [binding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -138,7 +138,7 @@ describe("CD44 existing parameter mutation capability", () => {
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
-          bindings: [clause],
+          bindings: [binding],
           check: prepared.value,
         },
       ],
@@ -173,13 +173,13 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const source =
       "function f(outer) { const inner = (local) => { outer.x = 1; local.y = 2; }; outer.z = 3; local.z = 4; }";
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [clause],
+      bindings: [binding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -199,7 +199,7 @@ describe("CD44 existing parameter mutation capability", () => {
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
-          bindings: [clause],
+          bindings: [binding],
           check: prepared.value,
         },
       ],
@@ -236,13 +236,13 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const source =
       "function f({ key: { input } }, [, item, ...rest]) { input.x = 1; item.push(1); rest.sort(); key.x = 2; }";
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [clause],
+      bindings: [binding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -262,7 +262,7 @@ describe("CD44 existing parameter mutation capability", () => {
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
-          bindings: [clause],
+          bindings: [binding],
           check: prepared.value,
         },
       ],
@@ -299,12 +299,12 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const source = "function f(input) { input.deep[0].x = 1; delete input.deep[0].x; }";
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [clause],
+      bindings: [binding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -324,7 +324,7 @@ describe("CD44 existing parameter mutation capability", () => {
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
-          bindings: [clause],
+          bindings: [binding],
           check: prepared.value,
         },
       ],
@@ -355,13 +355,13 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const source =
       "function f(input) { input = other; input.x += 1; input.x++; delete input; input['push'](1); input.set('k', 1); const copy = input; copy.x = 2; (input).x = 3; }";
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [clause],
+      bindings: [binding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -381,7 +381,7 @@ describe("CD44 existing parameter mutation capability", () => {
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
-          bindings: [clause],
+          bindings: [binding],
           check: prepared.value,
         },
       ],
@@ -399,13 +399,13 @@ describe("CD44 existing parameter mutation capability", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
     const source =
       "function f(input) { input.a = 1; }\n01234567890123456789012345678901234567890123456789012345678901234567890123456789";
     assert(parsed.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [clause],
+      bindings: [binding],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -425,7 +425,7 @@ describe("CD44 existing parameter mutation capability", () => {
       pieces: [
         {
           modulePath: "/install/mechanisms/audit/CD-44/parameter-mutation.ts",
-          bindings: [clause],
+          bindings: [binding],
           check: prepared.value,
         },
       ],

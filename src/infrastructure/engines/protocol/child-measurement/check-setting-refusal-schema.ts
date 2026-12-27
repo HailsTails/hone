@@ -4,7 +4,7 @@ import { CHECK_SETTING_KINDS } from "../../../../domain/rule-set/authored-rule-s
 import type {
   CheckSettingRefused,
   SettingDeclarationRefused,
-} from "../../../../domain/settings/clause-settings/check-setting-refusal.ts";
+} from "../../../../domain/settings/check-settings/check-setting-refusal.ts";
 import { JSON_KINDS } from "../../../../domain/settings/json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import type {
@@ -15,7 +15,7 @@ import type {
 
 const readonlyJsonSchema: z.ZodType<ReadonlyJsonValue, ReadonlyJsonValue> = z.json();
 
-export const clauseSettingRefusalSchema = z.discriminatedUnion("kind", [
+export const declaredSettingRefusalSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("edition-undeclared"),
     declared: z.array(z.string()).readonly(),
@@ -77,7 +77,7 @@ export const checkSettingRefusedSchema = z.strictObject({
   check: z.string(),
   refusal: z.discriminatedUnion("kind", [
     checkSettingValueRefusalSchema,
-    clauseSettingRefusalSchema,
+    declaredSettingRefusalSchema,
   ]),
 });
 

@@ -42,7 +42,7 @@ const OVERRIDE: CheckAddressText = "strictness-weakened#no-implicit-override";
 const FALLTHROUGH: CheckAddressText = "strictness-weakened#no-fallthrough-cases-in-switch";
 const PROPERTY: CheckAddressText = "strictness-weakened#no-property-access-from-index-signature";
 const CATCH: CheckAddressText = "strictness-weakened#use-unknown-in-catch-variables";
-const STRICT_CLAUSE = {
+const STRICT_BINDING = {
   address: STRICT,
   ruleSet: "hone",
   engine: "walker",
@@ -51,7 +51,7 @@ const STRICT_CLAUSE = {
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const UNCHECKED_CLAUSE = {
+const UNCHECKED_BINDING = {
   address: UNCHECKED,
   ruleSet: "hone",
   engine: "walker",
@@ -60,7 +60,7 @@ const UNCHECKED_CLAUSE = {
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const EXACT_CLAUSE = {
+const EXACT_BINDING = {
   address: EXACT,
   ruleSet: "hone",
   engine: "walker",
@@ -69,7 +69,7 @@ const EXACT_CLAUSE = {
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const OVERRIDE_CLAUSE = {
+const OVERRIDE_BINDING = {
   address: OVERRIDE,
   ruleSet: "hone",
   engine: "walker",
@@ -78,7 +78,7 @@ const OVERRIDE_CLAUSE = {
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const FALLTHROUGH_CLAUSE = {
+const FALLTHROUGH_BINDING = {
   address: FALLTHROUGH,
   ruleSet: "hone",
   engine: "walker",
@@ -87,7 +87,7 @@ const FALLTHROUGH_CLAUSE = {
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const PROPERTY_CLAUSE = {
+const PROPERTY_BINDING = {
   address: PROPERTY,
   ruleSet: "hone",
   engine: "walker",
@@ -96,7 +96,7 @@ const PROPERTY_CLAUSE = {
   settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const CATCH_CLAUSE = {
+const CATCH_BINDING = {
   address: CATCH,
   ruleSet: "hone",
   engine: "walker",
@@ -144,9 +144,9 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -203,13 +203,13 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...EXACT_CLAUSE, edition: firstEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...EXACT_BINDING, edition: firstEdition.value },
+        { ...OVERRIDE_BINDING, edition: firstEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+        { ...PROPERTY_BINDING, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -256,8 +256,8 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -336,13 +336,13 @@ describe("CD3 existing explicit compiler overrides", () => {
         }),
       }).createPreparedCheck({
         bindings: [
-          { ...STRICT_CLAUSE, edition: firstEdition.value },
-          { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-          { ...EXACT_CLAUSE, edition: firstEdition.value },
-          { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-          { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-          { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-          { ...CATCH_CLAUSE, edition: firstEdition.value },
+          { ...STRICT_BINDING, edition: firstEdition.value },
+          { ...UNCHECKED_BINDING, edition: firstEdition.value },
+          { ...EXACT_BINDING, edition: firstEdition.value },
+          { ...OVERRIDE_BINDING, edition: firstEdition.value },
+          { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+          { ...PROPERTY_BINDING, edition: firstEdition.value },
+          { ...CATCH_BINDING, edition: firstEdition.value },
         ],
         repository: {
           files: [filePath.value],
@@ -392,13 +392,13 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...EXACT_CLAUSE, edition: firstEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...EXACT_BINDING, edition: firstEdition.value },
+        { ...OVERRIDE_BINDING, edition: firstEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+        { ...PROPERTY_BINDING, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -444,13 +444,13 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...EXACT_CLAUSE, edition: firstEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...EXACT_BINDING, edition: firstEdition.value },
+        { ...OVERRIDE_BINDING, edition: firstEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+        { ...PROPERTY_BINDING, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -491,13 +491,13 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...EXACT_CLAUSE, edition: firstEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...EXACT_BINDING, edition: firstEdition.value },
+        { ...OVERRIDE_BINDING, edition: firstEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+        { ...PROPERTY_BINDING, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -550,13 +550,13 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...EXACT_CLAUSE, edition: firstEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...EXACT_BINDING, edition: firstEdition.value },
+        { ...OVERRIDE_BINDING, edition: firstEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+        { ...PROPERTY_BINDING, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -606,13 +606,13 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...EXACT_CLAUSE, edition: firstEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...EXACT_BINDING, edition: firstEdition.value },
+        { ...OVERRIDE_BINDING, edition: firstEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+        { ...PROPERTY_BINDING, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [file],
@@ -656,13 +656,13 @@ describe("CD3 existing explicit compiler overrides", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...EXACT_CLAUSE, edition: firstEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...EXACT_BINDING, edition: firstEdition.value },
+        { ...OVERRIDE_BINDING, edition: firstEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+        { ...PROPERTY_BINDING, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [file],
@@ -825,13 +825,13 @@ describe("CD3 in either edition", () => {
         resolutionOf,
       }).createPreparedCheck({
         bindings: [
-          { ...STRICT_CLAUSE, edition: rowEdition.value },
-          { ...UNCHECKED_CLAUSE, edition: rowEdition.value },
-          { ...EXACT_CLAUSE, edition: rowEdition.value },
-          { ...OVERRIDE_CLAUSE, edition: rowEdition.value },
-          { ...FALLTHROUGH_CLAUSE, edition: rowEdition.value },
-          { ...PROPERTY_CLAUSE, edition: rowEdition.value },
-          { ...CATCH_CLAUSE, edition: rowEdition.value },
+          { ...STRICT_BINDING, edition: rowEdition.value },
+          { ...UNCHECKED_BINDING, edition: rowEdition.value },
+          { ...EXACT_BINDING, edition: rowEdition.value },
+          { ...OVERRIDE_BINDING, edition: rowEdition.value },
+          { ...FALLTHROUGH_BINDING, edition: rowEdition.value },
+          { ...PROPERTY_BINDING, edition: rowEdition.value },
+          { ...CATCH_BINDING, edition: rowEdition.value },
         ],
         repository: {
           files: [filePath.value],
@@ -873,13 +873,13 @@ describe("CD3 in either edition", () => {
         resolutionOf,
       }).createPreparedCheck({
         bindings: [
-          { ...STRICT_CLAUSE, edition: rowEdition.value },
-          { ...UNCHECKED_CLAUSE, edition: rowEdition.value },
-          { ...EXACT_CLAUSE, edition: rowEdition.value },
-          { ...OVERRIDE_CLAUSE, edition: rowEdition.value },
-          { ...FALLTHROUGH_CLAUSE, edition: rowEdition.value },
-          { ...PROPERTY_CLAUSE, edition: rowEdition.value },
-          { ...CATCH_CLAUSE, edition: rowEdition.value },
+          { ...STRICT_BINDING, edition: rowEdition.value },
+          { ...UNCHECKED_BINDING, edition: rowEdition.value },
+          { ...EXACT_BINDING, edition: rowEdition.value },
+          { ...OVERRIDE_BINDING, edition: rowEdition.value },
+          { ...FALLTHROUGH_BINDING, edition: rowEdition.value },
+          { ...PROPERTY_BINDING, edition: rowEdition.value },
+          { ...CATCH_BINDING, edition: rowEdition.value },
         ],
         repository: {
           files: [file.value],
@@ -924,13 +924,13 @@ describe("CD3 edition 1", () => {
       resolutionOf,
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: firstEdition.value },
-        { ...EXACT_CLAUSE, edition: firstEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: firstEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: firstEdition.value },
-        { ...PROPERTY_CLAUSE, edition: firstEdition.value },
-        { ...CATCH_CLAUSE, edition: firstEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: firstEdition.value },
+        { ...EXACT_BINDING, edition: firstEdition.value },
+        { ...OVERRIDE_BINDING, edition: firstEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: firstEdition.value },
+        { ...PROPERTY_BINDING, edition: firstEdition.value },
+        { ...CATCH_BINDING, edition: firstEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -976,13 +976,13 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
       resolutionOf,
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: secondEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
-        { ...EXACT_CLAUSE, edition: secondEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: secondEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: secondEdition.value },
-        { ...PROPERTY_CLAUSE, edition: secondEdition.value },
-        { ...CATCH_CLAUSE, edition: secondEdition.value },
+        { ...STRICT_BINDING, edition: secondEdition.value },
+        { ...UNCHECKED_BINDING, edition: secondEdition.value },
+        { ...EXACT_BINDING, edition: secondEdition.value },
+        { ...OVERRIDE_BINDING, edition: secondEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: secondEdition.value },
+        { ...PROPERTY_BINDING, edition: secondEdition.value },
+        { ...CATCH_BINDING, edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -1023,13 +1023,13 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
       resolutionOf,
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: secondEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
-        { ...EXACT_CLAUSE, edition: secondEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: secondEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: secondEdition.value },
-        { ...PROPERTY_CLAUSE, edition: secondEdition.value },
-        { ...CATCH_CLAUSE, edition: secondEdition.value },
+        { ...STRICT_BINDING, edition: secondEdition.value },
+        { ...UNCHECKED_BINDING, edition: secondEdition.value },
+        { ...EXACT_BINDING, edition: secondEdition.value },
+        { ...OVERRIDE_BINDING, edition: secondEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: secondEdition.value },
+        { ...PROPERTY_BINDING, edition: secondEdition.value },
+        { ...CATCH_BINDING, edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -1075,7 +1075,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
       jsonc: JSONC,
       resolutionOf,
     }).createPreparedCheck({
-      bindings: [{ ...UNCHECKED_CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...UNCHECKED_BINDING, edition: secondEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1129,7 +1129,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
       jsonc: JSONC,
       resolutionOf,
     }).createPreparedCheck({
-      bindings: [{ ...EXACT_CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...EXACT_BINDING, edition: secondEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1182,7 +1182,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       jsonc: JSONC,
       resolutionOf,
     }).createPreparedCheck({
-      bindings: [{ ...OVERRIDE_CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...OVERRIDE_BINDING, edition: secondEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1235,7 +1235,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       jsonc: JSONC,
       resolutionOf,
     }).createPreparedCheck({
-      bindings: [{ ...CATCH_CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...CATCH_BINDING, edition: secondEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1287,8 +1287,8 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       resolutionOf,
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: secondEdition.value },
-        { ...CATCH_CLAUSE, edition: secondEdition.value },
+        { ...STRICT_BINDING, edition: secondEdition.value },
+        { ...CATCH_BINDING, edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -1345,7 +1345,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       jsonc: JSONC,
       resolutionOf,
     }).createPreparedCheck({
-      bindings: [{ ...UNCHECKED_CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...UNCHECKED_BINDING, edition: secondEdition.value }],
       repository: {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1402,8 +1402,8 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       resolutionOf,
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: firstEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
+        { ...STRICT_BINDING, edition: firstEdition.value },
+        { ...UNCHECKED_BINDING, edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -1456,13 +1456,13 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
       resolutionOf,
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: secondEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
-        { ...EXACT_CLAUSE, edition: secondEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: secondEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: secondEdition.value },
-        { ...PROPERTY_CLAUSE, edition: secondEdition.value },
-        { ...CATCH_CLAUSE, edition: secondEdition.value },
+        { ...STRICT_BINDING, edition: secondEdition.value },
+        { ...UNCHECKED_BINDING, edition: secondEdition.value },
+        { ...EXACT_BINDING, edition: secondEdition.value },
+        { ...OVERRIDE_BINDING, edition: secondEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: secondEdition.value },
+        { ...PROPERTY_BINDING, edition: secondEdition.value },
+        { ...CATCH_BINDING, edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -1506,13 +1506,13 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
       resolutionOf,
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: secondEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
-        { ...EXACT_CLAUSE, edition: secondEdition.value },
-        { ...OVERRIDE_CLAUSE, edition: secondEdition.value },
-        { ...FALLTHROUGH_CLAUSE, edition: secondEdition.value },
-        { ...PROPERTY_CLAUSE, edition: secondEdition.value },
-        { ...CATCH_CLAUSE, edition: secondEdition.value },
+        { ...STRICT_BINDING, edition: secondEdition.value },
+        { ...UNCHECKED_BINDING, edition: secondEdition.value },
+        { ...EXACT_BINDING, edition: secondEdition.value },
+        { ...OVERRIDE_BINDING, edition: secondEdition.value },
+        { ...FALLTHROUGH_BINDING, edition: secondEdition.value },
+        { ...PROPERTY_BINDING, edition: secondEdition.value },
+        { ...CATCH_BINDING, edition: secondEdition.value },
       ],
       repository: {
         files: [filePath.value],
@@ -1563,7 +1563,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         .fn<CompilerOptionsResolutionOf>()
         .mockReturnValue({ resolve, readReferences }),
     }).createPreparedCheck({
-      bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
+      bindings: [{ ...STRICT_BINDING, edition: thirdEdition.value }],
       repository: {
         files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1621,7 +1621,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValueOnce([]),
       }),
     }).createPreparedCheck({
-      bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
+      bindings: [{ ...STRICT_BINDING, edition: thirdEdition.value }],
       repository: {
         files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1659,8 +1659,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       }),
     }).createPreparedCheck({
       bindings: [
-        { ...STRICT_CLAUSE, edition: thirdEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: thirdEdition.value },
+        { ...STRICT_BINDING, edition: thirdEdition.value },
+        { ...UNCHECKED_BINDING, edition: thirdEdition.value },
       ],
       repository: {
         files: [tsconfigPath.value],
@@ -1718,7 +1718,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValueOnce([{ kind: "repository", file: tsconfigPath.value }]),
       }),
     }).createPreparedCheck({
-      bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
+      bindings: [{ ...STRICT_BINDING, edition: thirdEdition.value }],
       repository: {
         files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1777,7 +1777,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         readReferences,
       }),
     }).createPreparedCheck({
-      bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
+      bindings: [{ ...STRICT_BINDING, edition: thirdEdition.value }],
       repository: {
         files: [tsconfigPath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -1823,7 +1823,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         readReferences,
       }),
     }).createPreparedCheck({
-      bindings: [{ ...STRICT_CLAUSE, edition: secondEdition.value }],
+      bindings: [{ ...STRICT_BINDING, edition: secondEdition.value }],
       repository: {
         files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),

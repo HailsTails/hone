@@ -79,7 +79,7 @@ describe("runner", () => {
     });
   });
 
-  it("refuses a clause whose settings name a module outside the piece folder before loading anything", async () => {
+  it("refuses a check whose settings name a module outside the piece folder before loading anything", async () => {
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
     const firstEdition = createEdition("1");

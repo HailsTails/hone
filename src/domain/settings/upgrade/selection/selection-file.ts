@@ -3,8 +3,8 @@ import type { EngineId, RuleSetName } from "../../../rule-set/identifier-types.t
 import type { ClauseAddress } from "../../../rule-set/upgrade/clause-address-types.ts";
 import type { ClauseIndex } from "../../../rule-set/upgrade/clause-address.ts";
 import type { Assessment, UnpinnedForfeitureAssessment } from "../../assessment.ts";
-import type { JsonSettingValues } from "../../clause-settings/json-setting-values.ts";
-import type { CheckEditions } from "../../clause-settings/settled-edition.ts";
+import type { JsonSettingValues } from "../../check-settings/json-setting-values.ts";
+import type { CheckEditions } from "../../check-settings/settled-edition.ts";
 import type { EslintConfigLookup } from "../../eslint-config-lookup.ts";
 import type { ReportOutput } from "../../report-output.ts";
 import type { FileExceptionWhyChains } from "./file-exception-why-chains.ts";

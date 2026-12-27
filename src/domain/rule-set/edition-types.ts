@@ -8,7 +8,7 @@ export type Digit = "0" | NonZeroDigit;
 
 export type WrittenEdition = NonZeroDigit | `${NonZeroDigit}${Digit}`;
 
-export type ClauseEditions = {
+export type DeclaredEditions = {
   readonly declared: readonly Edition[];
   readonly default: Edition;
   readonly latest: Edition;

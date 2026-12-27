@@ -7,7 +7,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { CheckSettingValues } from "../../../../../domain/settings/clause-settings/check-setting-values.ts";
+import type { CheckSettingValues } from "../../../../../domain/settings/check-settings/check-setting-values.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -28,7 +28,7 @@ const REPOSITORY = {
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<WalkerRepository, "files">;
 
-const CLAUSE_WITH_NO_SETTINGS = {
+const BINDING_WITH_NO_SETTINGS = {
   address: ADDRESS,
   ruleSet: "hone",
   engine: "walker",
@@ -37,11 +37,11 @@ const CLAUSE_WITH_NO_SETTINGS = {
   settingValues: {},
   settings: { module: "comments-directives.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const createClause = (request: { readonly settingValues: CheckSettingValues }) => ({
-  ...CLAUSE_WITH_NO_SETTINGS,
+const createBinding = (request: { readonly settingValues: CheckSettingValues }) => ({
+  ...BINDING_WITH_NO_SETTINGS,
   settingValues: request.settingValues,
 });
-const CLAUSE = createClause({
+const BINDING = createBinding({
   settingValues: {
     trackerPatterns: {
       kind: "located-pattern-list",
@@ -49,7 +49,7 @@ const CLAUSE = createClause({
     },
   },
 });
-const SPEC_CLAUSE = createClause({
+const SPEC_BINDING = createBinding({
   settingValues: {
     trackerPatterns: {
       kind: "located-pattern-list",
@@ -57,7 +57,7 @@ const SPEC_CLAUSE = createClause({
     },
   },
 });
-const SPEC_OR_ABC_CLAUSE = createClause({
+const SPEC_OR_ABC_BINDING = createBinding({
   settingValues: {
     trackerPatterns: {
       kind: "located-pattern-list",
@@ -68,7 +68,7 @@ const SPEC_OR_ABC_CLAUSE = createClause({
     },
   },
 });
-const ANY_TEXT_CLAUSE = createClause({
+const ANY_TEXT_BINDING = createBinding({
   settingValues: {
     trackerPatterns: { kind: "located-pattern-list", value: [{ place: "outside", pattern: /.*/ }] },
   },
@@ -93,7 +93,7 @@ describe("CD-5 existing annotation capability", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi: typescript,
     });
@@ -118,7 +118,7 @@ describe("CD-5 existing annotation capability", () => {
     const source =
       "// @ts-expect-error missing\n// biome-ignore lint/example: rationale\n// TODO first\n// TODO second\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -176,7 +176,7 @@ describe("CD-5 existing annotation capability", () => {
     assert(firstEdition.outcome === "ok");
     const source = "/* eslint no-console: off\nreason */\nconst tracker = '(spec-099)';\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -220,8 +220,8 @@ describe("CD-5 existing annotation capability", () => {
     const source = "/* // TODO first */ // TODO second\n// TODO third\n";
     const prepared = check.createPreparedCheck({
       bindings: [
-        { ...CLAUSE, edition: firstEdition.value },
-        { ...CLAUSE, address: teamAddress, edition: firstEdition.value },
+        { ...BINDING, edition: firstEdition.value },
+        { ...BINDING, address: teamAddress, edition: firstEdition.value },
       ],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
@@ -273,7 +273,7 @@ describe("CD-5 existing annotation capability", () => {
     assert(firstEdition.outcome === "ok");
     const source = "const note = '// eslint-disable no-alert';\n// ordinary explanation\n";
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -320,7 +320,7 @@ describe("Walker comment discovery for TODO annotations", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const bindings = [{ ...CLAUSE, edition: firstEdition.value }];
+    const bindings = [{ ...BINDING, edition: firstEdition.value }];
     const prepared = check.createPreparedCheck({
       bindings,
       repository: { ...REPOSITORY, files: [filePath.value] },
@@ -360,7 +360,7 @@ describe("CD-5 type directives", () => {
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -395,7 +395,7 @@ describe("CD-5 type directives", () => {
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -449,7 +449,7 @@ describe("CD-5 type directives", () => {
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -486,7 +486,7 @@ describe("CD-5 type directives", () => {
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -563,7 +563,7 @@ describe("CD-5 tracked references with the default patterns", () => {
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -668,7 +668,7 @@ describe("CD-5 tracked references with the default patterns", () => {
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -708,7 +708,7 @@ describe("CD-5 task annotations", () => {
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -747,7 +747,7 @@ describe("CD-5 task annotations", () => {
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -778,21 +778,21 @@ describe("CD-5 configured tracker patterns", () => {
     {
       name: "a reference the configured pattern chooses",
       comment: "// biome-ignore lint/example: rationale (spec-7)",
-      clause: SPEC_CLAUSE,
+      binding: SPEC_BINDING,
     },
     {
       name: "a reference any one of several configured patterns chooses",
       comment: "// @ts-ignore reason (ABC-12)",
-      clause: SPEC_OR_ABC_CLAUSE,
+      binding: SPEC_OR_ABC_BINDING,
     },
-  ])("accepts $name", ({ comment, clause }) => {
+  ])("accepts $name", ({ comment, binding }) => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...clause, edition: firstEdition.value }],
+      bindings: [{ ...binding, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -821,36 +821,36 @@ describe("CD-5 configured tracker patterns", () => {
     {
       name: "a linter directive whose reference the configured pattern does not choose",
       comment: "// biome-ignore lint/example: rationale (#42)",
-      clause: SPEC_CLAUSE,
+      binding: SPEC_BINDING,
     },
     {
       name: "a task whose reference the configured pattern does not choose",
       comment: "// TODO(#42) later",
-      clause: SPEC_CLAUSE,
+      binding: SPEC_BINDING,
     },
     {
       name: "a word with no digit, which a loose pattern cannot accept",
       comment: "// biome-ignore lint/example: rationale (legacy)",
-      clause: ANY_TEXT_CLAUSE,
+      binding: ANY_TEXT_BINDING,
     },
     {
       name: "empty parentheses, which a loose pattern cannot accept",
       comment: "// biome-ignore lint/example: rationale ()",
-      clause: ANY_TEXT_CLAUSE,
+      binding: ANY_TEXT_BINDING,
     },
     {
       name: "a reference with a space, which a loose pattern cannot accept",
       comment: "// biome-ignore lint/example: rationale (issue 42)",
-      clause: ANY_TEXT_CLAUSE,
+      binding: ANY_TEXT_BINDING,
     },
-  ])("flags $name", ({ comment, clause }) => {
+  ])("flags $name", ({ comment, binding }) => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `${comment}\nexport const marker = 1;\n`;
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...clause, edition: firstEdition.value }],
+      bindings: [{ ...binding, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
@@ -936,11 +936,11 @@ describe("CD-5 configured tracker patterns", () => {
     const trackers = [
       { place: "repository", pattern: /^\(spec-(\d+)\)$/, path: "specs/$1.md" },
     ] as const;
-    const clause = createClause({
+    const binding = createBinding({
       settingValues: { trackerPatterns: { kind: "located-pattern-list", value: trackers } },
     });
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...clause, edition: edition.value }],
+      bindings: [{ ...binding, edition: edition.value }],
       repository: {
         ...REPOSITORY,
         files: [paths.file, paths.checked],
@@ -968,21 +968,21 @@ describe("CD-5 configured tracker patterns", () => {
   });
 
   it.each([
-    { name: "no tracker patterns", clause: CLAUSE_WITH_NO_SETTINGS },
+    { name: "no tracker patterns", binding: BINDING_WITH_NO_SETTINGS },
     {
       name: "tracker patterns of another kind",
-      clause: createClause({
+      binding: createBinding({
         settingValues: { trackerPatterns: { kind: "text-list", value: ["(spec-"] } },
       }),
     },
-  ])("refuses to prepare with $name, naming the clause", ({ clause }) => {
+  ])("refuses to prepare with $name, naming the check", ({ binding }) => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
     const prepared = check.createPreparedCheck({
-      bindings: [{ ...clause, edition: firstEdition.value }],
+      bindings: [{ ...binding, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: typescript,
     });
