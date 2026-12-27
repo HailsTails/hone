@@ -173,6 +173,7 @@ describe("observeProjection", () => {
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce(PROJECTION_READ)
       .mockReturnValueOnce({ outcome: "ok", value: "export const value = 1;" });
+
     const observation = observeProjection({
       ...REQUEST,
       scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] },
@@ -888,9 +889,12 @@ describe("observeProjection", () => {
 
     observeProjection({ ...request, scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] } });
     observeProjection({ ...request, scope: { ...ROOT_SCOPE, files: [VALUE] } });
+    const [packageCall, rootCall, ...otherCalls] = configured.mock.calls;
 
-    const folders = configured.mock.calls.map(([request]) => request.folder);
-
-    expect(folders).toEqual(["C:/repo/packages/app", "C:/repo"]);
+    assert.isDefined(packageCall);
+    assert.isDefined(rootCall);
+    expect(packageCall[0].folder).toBe("C:/repo/packages/app");
+    expect(rootCall[0].folder).toBe("C:/repo");
+    expect(otherCalls).toEqual([]);
   });
 });

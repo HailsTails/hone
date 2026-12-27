@@ -3609,15 +3609,11 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     });
   });
 
-  it("governs with each of Hone's own rules, and a misnamed-disable rule that knows every check's rule id", async () => {
+  const createClassGovernanceRunner = () => {
     const projectionFiles = createEslintProjectionFiles();
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.checks.mjs;
-    const built = createRepoPath("kept.ts");
-    assert(built.outcome === "ok");
-    const paths = { checksProjection, checksDeclaration, kept: built.value };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration };
     const createGovernanceInstance = vi
       .fn<EslintPort["createGovernanceInstance"]>()
       .mockReturnValue(lintingNothing());
@@ -3638,6 +3634,15 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       },
       modules: { load },
     });
+    return { runner, createGovernanceInstance };
+  };
+
+  it("governs with each of Hone's own rules, and a misnamed-disable rule that knows every check's rule id", async () => {
+    const kept = createRepoPath("kept.ts");
+    assert(kept.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runner, createGovernanceInstance } = createClassGovernanceRunner();
     const loc = { start: { line: 2, column: 0 }, end: { line: 2, column: 40 } };
     const getAllComments = vi.fn<SourceCode["getAllComments"]>().mockReturnValue([
       {
@@ -3650,7 +3655,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const report = vi.fn<Rule.RuleContext["report"]>();
 
     await runner.run({
-      ...createClassCheckRequest(paths),
+      ...createClassCheckRequest({ kept: kept.value }),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
     const [creation] = createGovernanceInstance.mock.calls;

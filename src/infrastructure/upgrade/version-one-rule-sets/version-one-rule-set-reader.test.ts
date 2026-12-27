@@ -950,10 +950,8 @@ describe("readPieceFile", () => {
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
     assert(classSyntax.outcome === "ok");
-    const root = createAbsoluteRoot(ROOT);
-    assert(root.outcome === "ok");
-    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-    assert(installRoot.outcome === "ok");
+    const roots = { ruleSetRoot: ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const secondEditionDiscipline: DisciplineFile = {
@@ -983,8 +981,7 @@ describe("readPieceFile", () => {
     const piece = readPieceFile({
       fileText: fileTextReading({ text: PIECE_TEXT }),
       path: pathJoiningTo({ joined: PIECE_PATH }),
-      ruleSetRoot: root.value,
-      installRoot: installRoot.value,
+      ...roots,
       mechanism: WALKER,
       discipline: secondEditionDiscipline,
     });

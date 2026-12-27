@@ -674,17 +674,14 @@ describe("createUpgradeBefore", () => {
   });
 
   it("asks the engine to map a version 1 projection's imports over the config roots version 1 declares", async () => {
-    const roots = UPGRADE_ROOTS;
-    assert(areAbsolutePaths(roots));
-    const { repoRoot, installRoot } = roots;
+    assert(areAbsolutePaths(UPGRADE_ROOTS));
     const paths = {
-      projection: "disciplines.eslint.mjs",
-      settingsFile: "hone.config.json",
+      ...UPGRADE_FILES,
       packageRoot: "packages/a",
       packageConfig: "packages/a/eslint.config.mjs",
     };
     assert(areRepoPaths(paths));
-    const { projection, settingsFile, packageRoot, packageConfig } = paths;
+    const { projectionFile, settingsFile, packageRoot, packageConfig } = paths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -692,9 +689,8 @@ describe("createUpgradeBefore", () => {
     const selected = createEslintSelection({ edition: firstEdition.value, loops: loops.value });
     const input = createBeforeInput({
       read: () => ({ outcome: "ok", value: { ...selected, eslintConfigRoots: [packageRoot] } }),
-      repoRoot,
-      installRoot,
-      projectionFile: projection,
+      ...UPGRADE_ROOTS,
+      projectionFile,
       settingsFile,
     });
     const mapImportsToVersionTwo = vi
@@ -713,15 +709,15 @@ describe("createUpgradeBefore", () => {
       },
       projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo },
     });
+    const projection = { records: [], file: projectionFile, text: VERSION_ONE_TEXT };
 
-    await before.mapProjectionImports({ records: [], file: projection, text: VERSION_ONE_TEXT });
+    await before.mapProjectionImports(projection);
     const [askedCall] = mapImportsToVersionTwo.mock.calls;
     assert.isDefined(askedCall);
     const [asked] = askedCall;
 
     expect(asked.projection).toEqual({
-      repoRoot,
-      installRoot,
+      ...UPGRADE_ROOTS,
       declaredConfigRoots: [packageRoot],
       trackedPaths: [packageConfig],
       clauses: [
@@ -908,14 +904,8 @@ describe("createUpgradeBefore", () => {
   });
 
   it("measures the exception baseline from the tree the upgrade found, asking git for no base", async () => {
-    const roots = UPGRADE_ROOTS;
-    assert(areAbsolutePaths(roots));
-    const { repoRoot, installRoot } = roots;
-    const files = {
-      projectionFile: "disciplines.eslint.mjs",
-      settingsFile: "hone.config.json",
-      pkgFile: "packages/a/disciplines.eslint.mjs",
-    };
+    assert(areAbsolutePaths(UPGRADE_ROOTS));
+    const files = { ...UPGRADE_FILES, ...PACKAGE_FILES };
     assert(areRepoPaths(files));
     const { projectionFile, settingsFile, pkgFile } = files;
     const firstEdition = createEdition("1");
@@ -927,7 +917,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
     });
-    const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
+    const input = createBeforeInput({ read, ...UPGRADE_ROOTS, projectionFile, settingsFile });
     const parseExceptionEntries = vi
       .fn<typeof input.check.exceptionEntryParser.parseExceptionEntries>()
       .mockReturnValue({ records: [], invalid: [] });

@@ -660,6 +660,25 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
 });
 
 describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
+  const createRecordKindsDirectory = (): DirectoryPort => ({
+    list: vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [{ name: "record-kinds", kind: "directory" }],
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "authorised-location.json", kind: "file" },
+          { name: "authorised-location.md", kind: "file" },
+          { name: "debt.json", kind: "file" },
+          { name: "debt.md", kind: "file" },
+        ],
+      }),
+    create: vi.fn<DirectoryPort["create"]>(),
+  });
+
   it.each([
     { subcommand: "check", given: ["--repo", "/repo"] },
     { subcommand: "project", given: ["--repo", "/repo"] },
@@ -703,24 +722,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
             }),
         },
       });
-      const directory: DirectoryPort = {
-        list: vi
-          .fn<DirectoryPort["list"]>()
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [{ name: "record-kinds", kind: "directory" }],
-          })
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [
-              { name: "authorised-location.json", kind: "file" },
-              { name: "authorised-location.md", kind: "file" },
-              { name: "debt.json", kind: "file" },
-              { name: "debt.md", kind: "file" },
-            ],
-          }),
-        create: vi.fn<DirectoryPort["create"]>(),
-      };
+      const directory = createRecordKindsDirectory();
 
       await runSubcommand({
         installed: { ...INSTALLED_PORTS, directory },

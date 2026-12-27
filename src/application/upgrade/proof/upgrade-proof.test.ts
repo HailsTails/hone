@@ -1179,6 +1179,10 @@ const createTeamRuleSetUpgrade = (request: {
   return { proofRequest, remove };
 };
 
+const LOOPS = createClauseAddress("CD-15#loops");
+const TEST_BODY = createClauseAddress("CD-27#test-body-logic");
+const LAYERING = createClauseAddress("CD-13#layering");
+
 const UPGRADE_FILES = {
   carveOutFile: "src/a.ts",
   record: "discipline-exceptions/cd-15.json",
@@ -1835,19 +1839,17 @@ describe("upgradeProof", () => {
     "refuses, writing nothing more and undoing what version 1's own project rewrote and created, $name",
     ({ createScenario, versionOneRuns }) => {
       it("reports the refusal and runs version 2 never", async () => {
-        const loops = createClauseAddress("CD-15#loops");
-        const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-        assert(loops.outcome === "ok");
-        assert(testBodyAddress.outcome === "ok");
-        const testBody = testBodyAddress.value;
-        const layeringAddress = createClauseAddress("CD-13#layering");
-        assert(layeringAddress.outcome === "ok");
-        const layering = layeringAddress.value;
+        assert(LOOPS.outcome === "ok");
+        assert(TEST_BODY.outcome === "ok");
+        assert(LAYERING.outcome === "ok");
+        const loops = LOOPS.value;
+        const testBody = TEST_BODY.value;
+        const layering = LAYERING.value;
         const files = UPGRADE_FILES;
         assert(areRepoPaths(files));
         const found = createFoundProjections(files);
-        const carveOut = createCarveOut({ loops: loops.value, file: files.carveOutFile });
-        const { answered, before, error } = createScenario({ loops: loops.value, carveOut });
+        const carveOut = createCarveOut({ loops, file: files.carveOutFile });
+        const { answered, before, error } = createScenario({ loops, carveOut });
         const paths = REFUSAL_PATHS;
         assert(areAbsolutePaths(paths));
         const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
@@ -2145,18 +2147,16 @@ describe("upgradeProof", () => {
   });
 
   it("undoes what it wrote, newest first, when the version 2 run fails, and removes nothing", async () => {
-    const loops = createClauseAddress("CD-15#loops");
-    const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok");
-    assert(testBodyAddress.outcome === "ok");
-    const testBody = testBodyAddress.value;
-    const layeringAddress = createClauseAddress("CD-13#layering");
-    assert(layeringAddress.outcome === "ok");
-    const layering = layeringAddress.value;
+    assert(LOOPS.outcome === "ok");
+    assert(TEST_BODY.outcome === "ok");
+    assert(LAYERING.outcome === "ok");
+    const loops = LOOPS.value;
+    const testBody = TEST_BODY.value;
+    const layering = LAYERING.value;
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
     const { carveOutFile, projection, versionTwoProjection, teamConfig } = files;
-    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });
+    const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
     assert(areAbsolutePaths(paths));
@@ -3279,21 +3279,19 @@ describe("upgradeProof", () => {
   });
 
   it("removes the declaration file beside a slice projection version 1's own project removed", async () => {
-    const loops = createClauseAddress("CD-15#loops");
-    const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
-    assert(loops.outcome === "ok");
-    assert(testBodyAddress.outcome === "ok");
-    const testBody = testBodyAddress.value;
-    const layeringAddress = createClauseAddress("CD-13#layering");
-    assert(layeringAddress.outcome === "ok");
-    const layering = layeringAddress.value;
+    assert(LOOPS.outcome === "ok");
+    assert(TEST_BODY.outcome === "ok");
+    assert(LAYERING.outcome === "ok");
+    const loops = LOOPS.value;
+    const testBody = TEST_BODY.value;
+    const layering = LAYERING.value;
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
     const { carveOutFile, projection, versionTwoProjection, teamConfig } = files;
     const found = createFoundProjections({ projection, teamConfig });
     const orphan = createRepoPath("old/disciplines.eslint.mjs");
     assert(orphan.outcome === "ok");
-    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });
+    const carveOut = createCarveOut({ loops, file: carveOutFile });
     const paths = REMOVAL_PATHS;
     assert(areAbsolutePaths(paths));
     const exists = vi

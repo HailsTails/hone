@@ -1425,10 +1425,8 @@ describe("selectionFrom with clauseSettings", () => {
     assert(listed.outcome === "ok");
     const clause = listed.value;
     const refusal: ClauseSettingRefusal = { kind: "settings-not-taken" };
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
-    assert(repoRoot.outcome === "ok");
-    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-    assert(installRoot.outcome === "ok");
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
     const rules = rulesReturning({
       disciplines: [present(cd6)],
       pieces: [present(cd6Piece)],
@@ -1448,8 +1446,7 @@ describe("selectionFrom with clauseSettings", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: repoRoot.value,
-      installRoot: installRoot.value,
+      ...roots,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,

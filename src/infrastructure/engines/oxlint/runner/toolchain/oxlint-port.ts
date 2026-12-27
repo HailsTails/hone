@@ -70,15 +70,18 @@ const mapTypeNeedToWrites = (request: {
 
 type OxlintRequest = Parameters<RunOxlint>[0];
 
-const runInWorkspace = (
-  request: OxlintRequest & { readonly folder: AbsolutePath },
-): Result<readonly OxlintSite[], RunnerFailure> => {
-  const sources = new Map(
-    request.sources.map(({ fileName, source }, index) => [
-      `sources/${index}/${fileName.split("/").at(-1)}`,
+const createWorkspaceSources = (sources: OxlintRequest["sources"]): ReadonlyMap<string, Buffer> =>
+  new Map(
+    sources.map(({ fileName, source }, index) => [
+      `sources/${index}/${fileName.slice(fileName.lastIndexOf("/") + 1)}`,
       Buffer.from(source),
     ]),
   );
+
+const runInWorkspace = (
+  request: OxlintRequest & { readonly folder: AbsolutePath },
+): Result<readonly OxlintSite[], RunnerFailure> => {
+  const sources = createWorkspaceSources(request.sources);
   const files = [...sources.keys()];
   const invocation = {
     cli: request.cli,

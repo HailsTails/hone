@@ -1740,7 +1740,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
       kind: "import-unverified",
       refusal: {
         kind: "source-not-listing",
-        source: `${otherDisciplineSource.value}#0`,
+        source: ".constitution-carve-outs/cd-15.json#0",
         file: IMPORTED_CARVE_OUT.file,
         listing: IMPORT_SOURCE,
       },
@@ -1795,7 +1795,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
       kind: "import-unverified",
       refusal: {
         kind: "source-not-listing",
-        source: `${authorisationSource.value}#0`,
+        source: ".constitution-authorised-locations/cd-14.json#0",
         file: IMPORTED_CARVE_OUT.file,
         listing: IMPORT_SOURCE,
       },

@@ -44,22 +44,25 @@ const createWritten = (paths: {
   { kind: "file-replaced", path: paths.config, original: ORIGINAL_CONFIG },
 ];
 
+const CONFIG_PATHS = {
+  recordsFolder: RECORDS_FOLDER,
+  debtFolder: DEBT_FOLDER,
+  debtFilePath: DEBT_FILE,
+  config: CONFIG,
+};
+
 describe("proofWriteEffectsOf", () => {
   it("creates the missing folders shallowest first, then the new files, then replaces each config with its original kept", () => {
     const roots = {
+      ...CONFIG_PATHS,
       repo: REPO,
-      recordsFolder: RECORDS_FOLDER,
-      debtFolder: DEBT_FOLDER,
-      debtFilePath: DEBT_FILE,
-      config: CONFIG,
+      packageConfig: "/repo/packages/a/eslint.config.mjs",
     };
     assert(areAbsolutePaths(roots));
-    const { repo, recordsFolder, debtFolder, debtFilePath, config } = roots;
-    const packageConfig = createAbsoluteRoot("/repo/packages/a/eslint.config.mjs");
-    assert(packageConfig.outcome === "ok");
+    const { repo, recordsFolder, debtFolder, debtFilePath, config, packageConfig } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const rewrittenConfig = { path: config, text: "rewritten config" };
-    const rewrittenPackageConfig = { path: packageConfig.value, text: "rewritten package config" };
+    const rewrittenPackageConfig = { path: packageConfig, text: "rewritten package config" };
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -95,7 +98,7 @@ describe("proofWriteEffectsOf", () => {
         },
         {
           kind: "replace-file",
-          path: packageConfig.value,
+          path: packageConfig,
           text: "rewritten package config",
           original: ORIGINAL_CONFIG,
         },
@@ -107,7 +110,7 @@ describe("proofWriteEffectsOf", () => {
       [{ path: recordsFolder }],
       [{ path: repo }],
     ]);
-    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig.value }]]);
+    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig }]]);
   });
 
   it("creates no folder that already exists", () => {
@@ -192,12 +195,7 @@ describe("proofWriteEffectsOf", () => {
 
 describe("mapAppliedToProofWrites", () => {
   it("records each applied effect as the write it made", () => {
-    const roots = {
-      recordsFolder: RECORDS_FOLDER,
-      debtFolder: DEBT_FOLDER,
-      debtFilePath: DEBT_FILE,
-      config: CONFIG,
-    };
+    const roots = CONFIG_PATHS;
     assert(areAbsolutePaths(roots));
     const { recordsFolder, debtFolder, debtFilePath, config } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
@@ -349,12 +347,7 @@ describe("mapAppliedToProofWrites on a removal", () => {
 
 describe("rolledBackWrites", () => {
   it("undoes the writes in reverse: the config's original bytes, the created file, then the created folders deepest first", () => {
-    const roots = {
-      recordsFolder: RECORDS_FOLDER,
-      debtFolder: DEBT_FOLDER,
-      debtFilePath: DEBT_FILE,
-      config: CONFIG,
-    };
+    const roots = CONFIG_PATHS;
     assert(areAbsolutePaths(roots));
     const { recordsFolder, debtFolder, debtFilePath, config } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };

@@ -15,7 +15,11 @@ import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
 import type { VersionOneCommandRequest } from "../../ports/version-one-command-request.ts";
-import { createPlannedProjection, planProjectionEntries } from "./planned-projection.ts";
+import {
+  type PlannedProjectionPorts,
+  createPlannedProjection,
+  planProjectionEntries,
+} from "./planned-projection.ts";
 
 const SETTINGS: VersionTwoSettingsFile = {
   exclude: [],
@@ -132,6 +136,21 @@ describe("planProjectionEntries", () => {
   });
 });
 
+const createProjectionPorts = (): Pick<
+  PlannedProjectionPorts,
+  "directory" | "settingsFormat" | "checkPieceSourceOf"
+> => ({
+  directory: { list: vi.fn(), create: vi.fn() },
+  settingsFormat: UNUSED_SETTINGS_FORMAT,
+  checkPieceSourceOf: vi.fn(),
+});
+
+const createEmptySettingsSources = (): SettingsSources => ({
+  settingsFile: vi.fn(),
+  ruleSetRoot: vi.fn(),
+  catalogue: vi.fn(),
+});
+
 describe("createPlannedProjection", () => {
   it("fails with the load failure itself when the tool's own symptom catalogue cannot be read", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
@@ -146,12 +165,10 @@ describe("createPlannedProjection", () => {
       command,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      directory: { list: vi.fn(), create: vi.fn() },
+      ...createProjectionPorts(),
       recordsReader: { recordsReadingOf: vi.fn() },
       boundCatalogueOf: () => ({ outcome: "ok", value: { held: "none" } }),
-      settingsFormat: UNUSED_SETTINGS_FORMAT,
       settingsSourcesOf: vi.fn(),
-      checkPieceSourceOf: vi.fn(),
       namedEngine: { load: vi.fn() },
     });
 
@@ -187,7 +204,7 @@ describe("createPlannedProjection", () => {
       command: EMPTY_REPOSITORY_COMMAND,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      directory: { list: vi.fn(), create: vi.fn() },
+      ...createProjectionPorts(),
       recordsReader: { recordsReadingOf: vi.fn() },
       boundCatalogueOf: () => ({
         outcome: "ok",
@@ -208,13 +225,7 @@ describe("createPlannedProjection", () => {
           },
         },
       }),
-      settingsFormat: UNUSED_SETTINGS_FORMAT,
-      settingsSourcesOf: vi.fn().mockReturnValue({
-        settingsFile: vi.fn(),
-        ruleSetRoot: vi.fn(),
-        catalogue: vi.fn(),
-      }),
-      checkPieceSourceOf: vi.fn(),
+      settingsSourcesOf: createEmptySettingsSources,
       namedEngine: { load },
     });
 
@@ -264,7 +275,7 @@ describe("createPlannedProjection", () => {
         },
       },
       ...located,
-      directory: { list: vi.fn(), create: vi.fn() },
+      ...createProjectionPorts(),
       recordsReader: {
         recordsReadingOf: () => ({
           outcome: "ok",
@@ -275,13 +286,7 @@ describe("createPlannedProjection", () => {
         outcome: "ok",
         value: { held: "catalogue", catalogue: NOTHING_CATALOGUED },
       }),
-      settingsFormat: UNUSED_SETTINGS_FORMAT,
-      settingsSourcesOf: vi.fn().mockReturnValue({
-        settingsFile: vi.fn(),
-        ruleSetRoot: vi.fn(),
-        catalogue: vi.fn(),
-      }),
-      checkPieceSourceOf: vi.fn(),
+      settingsSourcesOf: createEmptySettingsSources,
       namedEngine: { load: vi.fn() },
     });
 
@@ -335,10 +340,9 @@ describe("createPlannedProjection", () => {
       command: EMPTY_REPOSITORY_COMMAND,
       repoRoot: root.value,
       installRoot: root.value,
-      directory: { list: vi.fn(), create: vi.fn() },
+      ...createProjectionPorts(),
       recordsReader: { recordsReadingOf },
       boundCatalogueOf: () => ({ outcome: "ok", value: held(hone) }),
-      settingsFormat: UNUSED_SETTINGS_FORMAT,
       settingsSourcesOf: () => ({
         settingsFile: vi.fn(),
         ruleSetRoot: () => ({ outcome: "ok", value: root.value }),
@@ -346,7 +350,6 @@ describe("createPlannedProjection", () => {
           .fn<SettingsSources["catalogue"]>()
           .mockReturnValue({ outcome: "ok", value: held(team) }),
       }),
-      checkPieceSourceOf: vi.fn(),
       namedEngine: { load: vi.fn() },
     });
     const state = { state: "not-adopted" } as const;
@@ -357,7 +360,7 @@ describe("createPlannedProjection", () => {
 
     await plan({ settings, documents: [] });
 
-    const requestCall = recordsReadingOf.mock.calls[0];
+    const [requestCall] = recordsReadingOf.mock.calls;
     assert.isDefined(requestCall);
     const [request] = requestCall;
     expect(request.content.catalogue.symptoms).toEqual([hone, team]);
