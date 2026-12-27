@@ -16,7 +16,6 @@ import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import { type PiecePluginSources, readPiecePlugin } from "../pieces/piece-plugin.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { createSourcelessRulePort } from "../pieces/rule-without-source.ts";
-import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
   checkRuleIdOf,
   ESLINT_ENGINE,
@@ -37,7 +36,6 @@ export type HonePluginSources = Omit<PiecePluginSources, "reusedRules"> & {
   readonly editionFor: (check: PluginCheck) => Edition;
   readonly installRoot: AbsolutePath;
   readonly fileText: FileTextPort;
-  readonly boundary: EslintMajorBoundary;
 };
 
 type Built<Value> = Result<Value, HonePluginFault>;
@@ -157,7 +155,6 @@ export const buildHonePlugin = async (request: HonePluginSources): Promise<Built
     ? sources
     : createChecksPlugin({
         sources: sources.value.map(({ source }) => source),
-        boundary: request.boundary,
       });
 };
 
@@ -177,7 +174,6 @@ const createEditionRules = async (
   if (sources.outcome === "failed") return sources;
   const plugin = createChecksPlugin({
     sources: sources.value.map(({ source }) => source),
-    boundary: request.boundary,
   });
   return plugin.outcome === "failed"
     ? plugin
@@ -195,7 +191,6 @@ export const buildHonePluginWithEditions = async (
   if (sources.outcome === "failed") return sources;
   const plugin = createChecksPlugin({
     sources: sources.value.map(({ source }) => source),
-    boundary: request.boundary,
   });
   if (plugin.outcome === "failed") return plugin;
   const editions = [...new Set(sources.value.flatMap(({ sourceEditions }) => sourceEditions))];

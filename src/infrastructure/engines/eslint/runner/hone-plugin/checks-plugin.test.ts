@@ -6,18 +6,8 @@ import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
 } from "../pieces/eslint-plugin-schema.ts";
-import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
-import { createChecksPlugin, inSymptomWords, reportInSymptomWords } from "./checks-plugin.ts";
-
-const DECLARATION_TEXT =
-  "declare const projection: readonly unknown[];\nexport default projection;\n";
-
-const SILENT_BOUNDARY: EslintMajorBoundary = {
-  nearestLookup: { flags: [] },
-  reportDataOf: () => undefined,
-  declarationText: DECLARATION_TEXT,
-};
+import { createChecksPlugin } from "./checks-plugin.ts";
 
 const ESLINT: Engine = { name: "eslint" };
 
@@ -41,40 +31,39 @@ const PARAMETER_COUNT_CHECK: PluginCheck = {
 
 const createsNoVisitor = () => ({});
 
-const cd2Plugin: LoadedEslintPlugin = {
+const restrictedSyntaxPlugin: LoadedEslintPlugin = {
   rules: { "no-restricted-syntax": { meta: { type: "suggestion" }, create: createsNoVisitor } },
 };
 
-const cd27Plugin = eslintPluginModuleSchema.parse({ default: testModifiers }).default;
+const testModifiersPlugin = eslintPluginModuleSchema.parse({ default: testModifiers }).default;
 
-const cd40Plugin: LoadedEslintPlugin = {
+const maxParamsPlugin: LoadedEslintPlugin = {
   rules: { "max-params": { meta: { type: "suggestion" }, create: createsNoVisitor } },
 };
 
-const CD_2_SOURCE = {
-  pieceFile: "/install/mechanisms/eslint/CD-2/piece.json",
+const NON_NULL_ASSERTIONS_SOURCE = {
+  pieceFile: "/install/eslint/claimed-type/non-null-assertions/piece.json",
   check: NON_NULL_ASSERTIONS_CHECK,
   ruleName: "no-restricted-syntax",
-  plugin: cd2Plugin,
+  plugin: restrictedSyntaxPlugin,
 };
 
-const CD_27_SOURCE = {
-  pieceFile: "/install/mechanisms/eslint/CD-27/piece.json",
+const SKIPPED_TESTS_SOURCE = {
+  pieceFile: "/install/eslint/test-switched-off/skipped-tests/piece.json",
   check: SKIPPED_TESTS_CHECK,
   ruleName: "skipped-tests",
-  plugin: cd27Plugin,
+  plugin: testModifiersPlugin,
 };
 
-const CD_40_SOURCE = {
-  pieceFile: "/install/mechanisms/eslint/CD-40/piece.json",
+const PARAMETER_COUNT_SOURCE = {
+  pieceFile: "/install/eslint/positional-parameters/parameter-count/piece.json",
   check: PARAMETER_COUNT_CHECK,
   ruleName: "max-params",
-  plugin: cd40Plugin,
+  plugin: maxParamsPlugin,
 };
 
 const PLUGIN = createChecksPlugin({
-  sources: [CD_2_SOURCE, CD_27_SOURCE, CD_40_SOURCE],
-  boundary: SILENT_BOUNDARY,
+  sources: [NON_NULL_ASSERTIONS_SOURCE, SKIPPED_TESTS_SOURCE, PARAMETER_COUNT_SOURCE],
 });
 
 describe("createChecksPlugin", () => {
@@ -112,85 +101,16 @@ describe("createChecksPlugin", () => {
 
   it("fails naming the piece file and rule a piece's plugin module does not hold", () => {
     const checksPlugin = createChecksPlugin({
-      sources: [{ ...CD_27_SOURCE, plugin: cd40Plugin }],
-      boundary: SILENT_BOUNDARY,
+      sources: [{ ...SKIPPED_TESTS_SOURCE, plugin: maxParamsPlugin }],
     });
 
     expect(checksPlugin).toEqual({
       outcome: "failed",
       error: {
         kind: "piece-unbuilt",
-        pieceFile: "/install/mechanisms/eslint/CD-27/piece.json",
+        pieceFile: "/install/eslint/test-switched-off/skipped-tests/piece.json",
         fault: { kind: "piece-rule-missing", rule: "skipped-tests" },
       },
     });
-  });
-});
-
-describe("reportInSymptomWords", () => {
-  it("drops the numbered lead from each text the report passes its message", () => {
-    const worded = reportInSymptomWords({
-      descriptor: {
-        loc: { line: 1, column: 0 },
-        messageId: "restrictedSyntax",
-        data: {
-          message:
-            "CD-2: a non-null assertion claims a value the compiler cannot see; narrow it with a check instead.",
-        },
-      },
-      boundary: {
-        nearestLookup: { flags: [] },
-        reportDataOf: () => ({
-          message:
-            "CD-2: a non-null assertion claims a value the compiler cannot see; narrow it with a check instead.",
-        }),
-        declarationText: DECLARATION_TEXT,
-      },
-    });
-
-    expect(worded).toEqual({
-      loc: { line: 1, column: 0 },
-      messageId: "restrictedSyntax",
-      data: {
-        message:
-          "a non-null assertion claims a value the compiler cannot see; narrow it with a check instead.",
-      },
-    });
-  });
-
-  it("passes a report that carries no data on unchanged", () => {
-    const worded = reportInSymptomWords({
-      descriptor: { loc: { line: 1, column: 0 }, messageId: "modifiedTest" },
-      boundary: SILENT_BOUNDARY,
-    });
-
-    expect(worded).toEqual({
-      loc: { line: 1, column: 0 },
-      messageId: "modifiedTest",
-    });
-  });
-});
-
-describe("inSymptomWords", () => {
-  it.each([
-    {
-      name: "a numbered message",
-      message: "CD-27: remove the focus so every test runs.",
-      worded: "Test switched off: remove the focus so every test runs.",
-    },
-    {
-      name: "an unnumbered message",
-      message: "Unexpected focus.",
-      worded: "Test switched off: Unexpected focus.",
-    },
-    {
-      name: "a number later in the message",
-      message: "see CD-27: later",
-      worded: "Test switched off: see CD-27: later",
-    },
-  ] as const)("words $name under the symptom's title", ({ message, worded }) => {
-    const words = inSymptomWords({ message, title: "Test switched off" });
-
-    expect(words).toBe(worded);
   });
 });

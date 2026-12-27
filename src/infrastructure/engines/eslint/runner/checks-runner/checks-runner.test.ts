@@ -59,7 +59,6 @@ const DECLARATION_TEXT =
 
 const SILENT_BOUNDARY: EslintMajorBoundary = {
   nearestLookup: { flags: [] },
-  reportDataOf: () => undefined,
   declarationText: DECLARATION_TEXT,
 };
 

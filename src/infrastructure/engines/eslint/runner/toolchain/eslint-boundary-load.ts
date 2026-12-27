@@ -10,9 +10,6 @@ const boundaryModuleSchema = z.object({
   eslintBoundary: z.object({
     nearestLookup: z.object({ flags: z.array(z.string()) }),
     declarationText: z.string(),
-    reportDataOf: z.custom<EslintMajorBoundary["reportDataOf"]>(
-      (candidate) => typeof candidate === "function",
-    ),
   }),
 });
 
@@ -38,6 +35,7 @@ export const loadEslintBoundary = async (request: {
   return { outcome: "ok", value: boundaryModuleSchema.parse(loaded).eslintBoundary };
 };
 
-export const loadInstalledEslintBoundary = (): Promise<
-  Result<EslintMajorBoundary, EslintMajorUnsupported>
-> => loadEslintBoundary({ version: installedEslint.ESLint.version });
+export type LoadBoundary = () => Promise<Result<EslintMajorBoundary, EslintMajorUnsupported>>;
+
+export const loadInstalledEslintBoundary: LoadBoundary = () =>
+  loadEslintBoundary({ version: installedEslint.ESLint.version });

@@ -11,10 +11,9 @@ import { createEdition } from "../../../../../domain/rule-set/create-edition.ts"
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import cd27Plugin from "../../../protocol/plugin-rules/test-modifiers.ts";
+import testModifiersPlugin from "../../../protocol/plugin-rules/test-modifiers.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
-import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import {
   type HonePluginSources,
@@ -23,12 +22,6 @@ import {
   mapBindingsToEditionFor,
   mapSelectionToReusedRules,
 } from "./hone-plugin.ts";
-
-const SILENT_BOUNDARY: EslintMajorBoundary = {
-  nearestLookup: { flags: [] },
-  reportDataOf: () => undefined,
-  declarationText: "declare const projection: readonly unknown[];\nexport default projection;\n",
-};
 
 const SKIPPED_TESTS_CHECK: PluginCheck = {
   name: "skipped-tests",
@@ -54,7 +47,7 @@ const SHARED_PIECE_TEXT =
 
 const PIECE_READ: ReturnType<FileTextPort["read"]> = { outcome: "ok", value: PIECE_TEXT };
 
-const PLUGIN_LOADED: ModuleLoad = { outcome: "ok", value: { default: cd27Plugin } };
+const PLUGIN_LOADED: ModuleLoad = { outcome: "ok", value: { default: testModifiersPlugin } };
 
 const INSTALL_ROOT = "/install";
 
@@ -78,7 +71,6 @@ const createPlugin = (request: {
     },
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
     modules: { load },
-    boundary: SILENT_BOUNDARY,
     reusedRulesFor: () => ({ read: vi.fn<ReusedRulePort["read"]>() }),
     editionFor: () => FIRST_EDITION,
   });
@@ -344,7 +336,6 @@ describe("buildHonePlugin for a piece that reuses an outside rule", () => {
       },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: { load },
-      boundary: SILENT_BOUNDARY,
       reusedRulesFor,
       editionFor: () => FIRST_EDITION,
     });
@@ -403,7 +394,6 @@ describe("buildHonePlugin for a piece that reuses an outside rule", () => {
         },
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-        boundary: SILENT_BOUNDARY,
         reusedRulesFor: () => ({ read: reusedRead }),
         editionFor: () => bound.value,
       });
@@ -477,7 +467,6 @@ describe("buildHonePluginWithEditions", () => {
       },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-      boundary: SILENT_BOUNDARY,
       reusedRulesFor: () => ({ read: reusedRead }),
     });
 
@@ -535,7 +524,6 @@ describe("buildHonePlugin and buildHonePluginWithEditions at edition 3", () => {
       fileText,
       path,
       modules,
-      boundary: SILENT_BOUNDARY,
       reusedRulesFor: () => ({ read: reusedRead }),
       editionFor: () => third.value,
     });
@@ -545,7 +533,6 @@ describe("buildHonePlugin and buildHonePluginWithEditions at edition 3", () => {
       fileText,
       path,
       modules,
-      boundary: SILENT_BOUNDARY,
       reusedRulesFor: () => ({ read: reusedRead }),
     });
 

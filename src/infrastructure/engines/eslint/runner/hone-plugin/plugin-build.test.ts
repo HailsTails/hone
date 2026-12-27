@@ -9,6 +9,10 @@ import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-l
 import { createDefaultPathPort, createPathPort } from "../../../../node/path-port.ts";
 import type { PieceRule } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
+import {
+  loadEslintBoundary,
+  loadInstalledEslintBoundary,
+} from "../toolchain/eslint-boundary-load.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import { createPluginAt, createPluginWith } from "./plugin-build.ts";
 
@@ -171,6 +175,7 @@ describe("createPluginWith", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: {
         readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
         read,
@@ -236,6 +241,7 @@ describe("createPluginWith", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
     });
 
@@ -289,6 +295,7 @@ describe("createPluginWith", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
     });
 
@@ -360,6 +367,7 @@ describe("createPluginWith", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
     });
 
@@ -403,6 +411,7 @@ describe("createPluginWith", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
     });
 
@@ -456,6 +465,7 @@ describe("createPluginWith", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
     });
 
@@ -504,6 +514,7 @@ describe("createPluginWith", () => {
       fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       modules: createDefaultModuleLoaderPort({}),
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
     });
 
@@ -547,6 +558,7 @@ describe("createPluginWith", () => {
       fileText: UNREADABLE_FILE_TEXT,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: UNLOADABLE_MODULES,
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: {
         readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
         read,
@@ -592,6 +604,7 @@ describe("createPluginWith", () => {
       fileText: UNREADABLE_FILE_TEXT,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: UNLOADABLE_MODULES,
+      loadBoundary: loadInstalledEslintBoundary,
       reusedRuleSources: {
         readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
         read,
@@ -612,6 +625,46 @@ describe("createPluginWith", () => {
                 renamed: [{ old: "prepare", current: "createPreparedCheck" }],
               },
             ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("fails as ESLint's runner failing with the version of an ESLint it doesn't support", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+
+    const built = await createPluginWith({
+      checks: [],
+      installRoot: installRoot.value,
+      fileText: UNREADABLE_FILE_TEXT,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      modules: UNLOADABLE_MODULES,
+      loadBoundary: () => loadEslintBoundary({ version: "8.57.1" }),
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+          outcome: "ok",
+          value: {
+            read: (request) => ({
+              outcome: "failed",
+              error: { kind: "source-unread", ...request },
+            }),
+          },
+        }),
+      },
+    });
+
+    expect(built).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [
+          {
+            kind: "tool-failed",
+            detail: { kind: "eslint-major-unsupported", version: "8.57.1" },
           },
         ],
       },
