@@ -126,7 +126,7 @@ describe("judging a stated location against the records held", () => {
         judged: "new",
         written: [addedDocument],
         reading,
-        addition: { file, entry: ENTRY },
+        addition: { file, record: { kind: "authorised-location", ...ENTRY } },
       },
     });
     expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
@@ -184,7 +184,7 @@ describe("judging a stated location against the records held", () => {
         judged: "held",
         place: { file, index: 0 },
         reading,
-        addition: { file, entry: ENTRY },
+        addition: { file, record: { kind: "authorised-location", ...ENTRY } },
       },
     });
   });
@@ -289,7 +289,7 @@ describe("judging a stated location against the records held", () => {
       additions: [
         {
           file: "config/records/authorised-locations/claimed-type.json",
-          entry: ENTRY,
+          record: { kind: "authorised-location", ...ENTRY },
         },
       ],
     });

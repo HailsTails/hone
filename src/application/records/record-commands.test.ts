@@ -377,7 +377,8 @@ const createClockSourcesAddition = (request: {
   readonly orderFile: RepoPath;
 }) => ({
   file: request.debtFile,
-  entry: {
+  record: {
+    kind: "debt",
     answers: "date-used-directly#clock-sources",
     file: request.orderFile,
     findings: 1,
@@ -710,7 +711,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
-      additions: [{ file: DEBT_FILE, entry: clockDebtEntry }],
+      additions: [{ file: DEBT_FILE, record: { kind: "debt", ...clockDebtEntry } }],
     });
     expect(apply).toHaveBeenCalledWith({ edit: { write: [debtDocument], remove: [] } });
   });
@@ -747,7 +748,10 @@ describe("hone record-debt over a run's unanswered findings", () => {
         {
           documents: [],
           additions: [
-            { file: "config/records/debt/date-used-directly.json", entry: clockDebtEntry },
+            {
+              file: "config/records/debt/date-used-directly.json",
+              record: { kind: "debt", ...clockDebtEntry },
+            },
           ],
         },
       ],
@@ -997,7 +1001,9 @@ describe("hone record-debt over a run's unanswered findings", () => {
         [
           {
             documents: [],
-            additions: [{ file: DEBT_FILE, entry: { ...clockDebtEntry, findings: 2 } }],
+            additions: [
+              { file: DEBT_FILE, record: { kind: "debt", ...clockDebtEntry, findings: 2 } },
+            ],
           },
         ],
       ],
@@ -1114,7 +1120,9 @@ describe("hone record-debt over a run's unanswered findings", () => {
       [
         {
           documents: [],
-          additions: [{ file: DEBT_FILE, entry: { ...clockDebtEntry, findings: 2 } }],
+          additions: [
+            { file: DEBT_FILE, record: { kind: "debt", ...clockDebtEntry, findings: 2 } },
+          ],
         },
       ],
     ]);
@@ -1214,7 +1222,10 @@ describe("hone record-debt over a run's unanswered findings", () => {
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
       additions: [
-        { file: "hone-records/acme/debt/date-used-directly.json", entry: clockDebtEntry },
+        {
+          file: "hone-records/acme/debt/date-used-directly.json",
+          record: { kind: "debt", ...clockDebtEntry },
+        },
       ],
     });
   });
@@ -1519,7 +1530,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       });
       expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
         documents: [],
-        additions: [{ file: debtFile.value, entry }],
+        additions: [{ file: debtFile.value, record: { kind: "debt", ...entry } }],
       });
       expect(apply).toHaveBeenCalledWith({ edit: { write: [webhookDebtDocument], remove: [] } });
     },
@@ -1580,7 +1591,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     });
     expect(recordsEditor.documentsWithAdded).toHaveBeenCalledWith({
       documents: [],
-      additions: [{ file: DEBT_FILE, entry }],
+      additions: [{ file: DEBT_FILE, record: { kind: "debt", ...entry } }],
     });
     expect(apply).toHaveBeenCalledTimes(1);
   });
@@ -2764,7 +2775,8 @@ describe("hone authorise over the person's arguments", () => {
             additions: [
               {
                 file: "config/records/authorised-locations/claimed-type.json",
-                entry: {
+                record: {
+                  kind: "authorised-location",
                   answers: "claimed-type",
                   file: touchedFile.value,
                   case: "gives-a-value-its-type",

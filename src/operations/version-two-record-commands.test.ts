@@ -1693,7 +1693,8 @@ describe("the records folder the input hands in", () => {
           additions: [
             {
               file: "config/records/debt/claimed-type.json",
-              entry: {
+              record: {
+                kind: "debt",
                 answers: "claimed-type#cast-expressions",
                 file: paths.movedBasket,
                 findings: 1,
@@ -1742,7 +1743,8 @@ describe("the records folder the input hands in", () => {
           additions: [
             {
               file: "config/records/authorised-locations/claimed-type.json",
-              entry: {
+              record: {
+                kind: "authorised-location",
                 answers: "claimed-type",
                 case: "a cast at a boundary",
                 file: "src/a.ts",
