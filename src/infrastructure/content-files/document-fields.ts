@@ -1,11 +1,11 @@
 import type { z } from "zod";
 
-import { CATALOGUE_NAME } from "../../domain/language-layer/catalogue-name.ts";
 import {
   createRefusedKeys,
-  FIELD_TYPES,
   type FieldRefusal,
   type FieldRefused,
+  type FieldType,
+  TEXT_FORMS,
 } from "../../domain/report/field-refused.ts";
 import type { Result } from "../../domain/result.ts";
 
@@ -13,15 +13,20 @@ type SchemaIssue = z.core.$ZodIssue;
 
 type RefusedValue = Exclude<SchemaIssue, z.core.$ZodIssueUnrecognizedKeys>;
 
-export const CHECK_ADDRESS_FORMAT = "check-address";
-
-const CATALOGUE_NAME_PATTERN = String(new RegExp(`^${CATALOGUE_NAME}$`));
+const EXPECTED_TYPES: ReadonlyMap<string, FieldType> = new Map([
+  ["string", "string"],
+  ["array", "array"],
+  ["tuple", "array"],
+  ["object", "object"],
+  ["record", "object"],
+  ["number", "number"],
+  ["int", "integer"],
+]);
 
 const mapWrongTypeToRefusal = (request: {
   readonly issue: z.core.$ZodIssueInvalidType;
 }): FieldRefusal => {
-  const { expected } = request.issue;
-  const type = expected === "record" ? "object" : FIELD_TYPES.find((known) => known === expected);
+  const type = EXPECTED_TYPES.get(request.issue.expected);
   return type === undefined ? { kind: "fits-no-form" } : { kind: "wrong-type", type };
 };
 
@@ -33,19 +38,17 @@ const mapTooSmallToRefusal = (request: {
   if (origin === "string") {
     return { kind: "text-too-short", minimum };
   }
-  return origin === "array" ? { kind: "list-too-short", minimum } : { kind: "fits-no-form" };
+  if (origin === "array") {
+    return { kind: "list-too-short", minimum };
+  }
+  return origin === "number" ? { kind: "number-too-small", minimum } : { kind: "fits-no-form" };
 };
 
 const mapMisformedTextToRefusal = (request: {
   readonly issue: z.core.$ZodIssueInvalidStringFormat;
 }): FieldRefusal => {
-  const { format, pattern } = request.issue;
-  if (format === CHECK_ADDRESS_FORMAT) {
-    return { kind: "not-a-check-address" };
-  }
-  return pattern === CATALOGUE_NAME_PATTERN
-    ? { kind: "not-a-catalogue-name" }
-    : { kind: "fits-no-form" };
+  const form = TEXT_FORMS.find((known) => known === request.issue.format);
+  return form === undefined ? { kind: "fits-no-form" } : { kind: "text-misformed", form };
 };
 
 const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): FieldRefusal => {
@@ -69,9 +72,9 @@ const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): Fi
       };
     case "invalid_key":
       return { kind: "key-not-allowed" };
-    case "too_big":
     case "invalid_union":
     case "invalid_element":
+    case "too_big":
     case "not_multiple_of":
     case "custom":
       return { kind: "fits-no-form" };

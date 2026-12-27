@@ -1816,7 +1816,7 @@ describe("catalogueFileSchema", () => {
         principles: [{ name: "No hidden effects", title: "No hidden effects" }],
       },
       path: ["principles", 0, "name"],
-      refusal: { kind: "not-a-catalogue-name" },
+      refusal: { kind: "text-misformed", form: "catalogue-name" },
     },
     {
       name: "an engine list on the catalogue",
@@ -1888,7 +1888,7 @@ describe("catalogueFileSchema", () => {
         ],
       },
       path: ["recipes", 0, "examples", 0, "answers", 0, "check"],
-      refusal: { kind: "not-a-check-address" },
+      refusal: { kind: "text-misformed", form: "check-address" },
     },
     {
       name: "a recipe serving nothing",

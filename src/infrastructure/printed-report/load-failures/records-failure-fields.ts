@@ -1,8 +1,5 @@
 import type { HoneRecordsFailure } from "../../../domain/records/hone-records-failure.ts";
-import type {
-  RecordIssue,
-  RecordsDocumentRefusal,
-} from "../../../domain/records/hone-records/hone-record.ts";
+import type { RecordsDocumentRefusal } from "../../../domain/records/hone-records/hone-record.ts";
 import { NAMED_FOLDER_KINDS } from "../../../domain/records/hone-records/named-folder-kind.ts";
 import {
   RECORDS_FILE_EXTENSION,
@@ -10,8 +7,10 @@ import {
   SINGLE_FILE_KINDS,
 } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
+import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
+import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
 import { onOneLine, quoted } from "../printed-text.ts";
 import { recordsFileText } from "../records/record-lines.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
@@ -22,12 +21,12 @@ const RECORDS_REFUSED = "records-refused";
 
 const RECORDS_FILES = `a records file is ${SINGLE_FILE_KINDS.map((kind) => `${kind}${RECORDS_FILE_EXTENSION}`).join(" or ")}, or a ${RECORDS_FILE_EXTENSION} file named for its symptom, or for its recipe in ${NAMED_FOLDER_KINDS.at(-1)}, inside the folder ${NAMED_FOLDER_KINDS.slice(0, -1).join(", ")} or ${NAMED_FOLDER_KINDS.at(-1)} of ${RECORDS_FOLDER}`;
 
-const issueText = (request: { readonly issue: RecordIssue }): string => {
-  const path = request.issue.path.length === 0 ? WHOLE_DOCUMENT : request.issue.path.join(".");
-  return `${path}: ${onOneLine({ text: request.issue.message })}`;
-};
+const mapFieldToText = (request: { readonly field: FieldRefused }): string =>
+  mapFieldRefusedToFields({ field: request.field, whole: WHOLE_DOCUMENT }).join(" ");
 
-const documentRefusalText = (request: { readonly refusal: RecordsDocumentRefusal }): string => {
+const mapDocumentRefusalToText = (request: {
+  readonly refusal: RecordsDocumentRefusal;
+}): string => {
   const { refusal } = request;
   const lead = `${recordsFileText(refusal)} ${refusal.kind}`;
   switch (refusal.kind) {
@@ -36,7 +35,7 @@ const documentRefusalText = (request: { readonly refusal: RecordsDocumentRefusal
     case "unknown-rule-set":
       return `${lead} ${refusal.ruleSet}: no check this run reads comes from that rule set; declare it in ${SETTINGS_FILE_NAME} and list its checks, or remove its records`;
     case "document-refused":
-      return `${lead} ${refusal.issues.map((issue) => issueText({ issue })).join(", ")}`;
+      return `${lead} ${onOneLine({ text: refusal.fields.map((field) => mapFieldToText({ field })).join(", ") })}`;
   }
 };
 
@@ -77,7 +76,7 @@ const HONE_RECORDS_FAILURE_FIELDS: FailureFieldsTable<HoneRecordsFailure, object
     }),
   "records-documents": ({ failure }) => [
     RECORDS_REFUSED,
-    failure.refusals.map((refusal) => documentRefusalText({ refusal })).join("; "),
+    failure.refusals.map((refusal) => mapDocumentRefusalToText({ refusal })).join("; "),
   ],
 };
 

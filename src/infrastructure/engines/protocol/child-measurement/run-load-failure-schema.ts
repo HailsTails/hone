@@ -4,7 +4,6 @@ import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-it
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
-import { FIELD_TYPES } from "../../../../domain/report/field-refused.ts";
 import {
   OUTDATED_FORMS,
   type RunLoadFailure,
@@ -23,6 +22,7 @@ import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
+import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 
@@ -49,27 +49,6 @@ const projectionProblemSchema = z.union([
     file: repoPathSchema,
   }),
 ]);
-
-const fieldRefusalSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("missing") }),
-  z.strictObject({ kind: z.literal("wrong-type"), type: z.enum(FIELD_TYPES) }),
-  z.strictObject({ kind: z.literal("text-too-short"), minimum: z.number() }),
-  z.strictObject({ kind: z.literal("list-too-short"), minimum: z.number() }),
-  z.strictObject({
-    kind: z.literal("value-not-allowed"),
-    allowed: z.array(z.union([z.string(), z.number()])).readonly(),
-  }),
-  z.strictObject({ kind: z.literal("not-a-catalogue-name") }),
-  z.strictObject({ kind: z.literal("not-a-check-address") }),
-  z.strictObject({ kind: z.literal("fits-no-form") }),
-  z.strictObject({ kind: z.literal("key-not-allowed") }),
-]);
-
-const fieldRefusedSchema = z.strictObject({
-  kind: z.literal("field-refused"),
-  path: z.array(z.union([z.string(), z.number()])).readonly(),
-  refusal: fieldRefusalSchema,
-});
 
 const parserTextSchema = z.strictObject({
   kind: z.literal("parser-text"),

@@ -18,11 +18,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/branded-schema.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/rule-sets/rule-set-files.test.ts",
       "findings": 2
     },
@@ -30,11 +25,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue.integration.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts",
-      "findings": 7
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -100,16 +90,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/hone-config-file/layers.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
-      "findings": 17
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain.test.ts",
-      "findings": 9
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

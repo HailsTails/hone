@@ -21,7 +21,6 @@ import {
 import { CATALOGUE_NAME } from "../../../domain/language-layer/catalogue-name.ts";
 import {
   type CheckAddressText,
-  type CheckNames,
   mapTextToCheckNames,
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
@@ -60,6 +59,7 @@ import {
   type Symptom,
   type SymptomAddress,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { TextForm } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import type {
   ClauseAddress,
@@ -70,15 +70,14 @@ import {
   compareClauseAddresses,
 } from "../../../domain/rule-set/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
-import { CHECK_ADDRESS_FORMAT } from "../document-fields.ts";
+import { createReadTextSchema } from "../text-form-schema.ts";
 
 export const SUPPORTED_VERSION = 1;
 
-const NOT_A_CATALOGUE_NAME = "is not a lower-case hyphenated name";
-
-export const catalogueNameSchema = z
-  .string()
-  .regex(new RegExp(`^${CATALOGUE_NAME}$`), { error: NOT_A_CATALOGUE_NAME });
+export const catalogueNameSchema = z.stringFormat<TextForm>(
+  "catalogue-name",
+  new RegExp(`^${CATALOGUE_NAME}$`),
+);
 
 const textSchema = z.string().min(1);
 
@@ -178,17 +177,9 @@ export const checkWireSchema = z.strictObject({
   settingsTracedTo: textSchema.optional(),
 });
 
-export const checkNamesSchema = z.string().transform((text, context): CheckNames => {
-  const names = mapTextToCheckNames({ text });
-  if (names !== undefined) {
-    return names;
-  }
-  context.addIssue({
-    code: "invalid_format",
-    format: CHECK_ADDRESS_FORMAT,
-    input: text,
-  });
-  return z.NEVER;
+export const checkNamesSchema = createReadTextSchema({
+  form: "check-address",
+  readText: (text) => mapTextToCheckNames({ text }),
 });
 
 export const recipeExampleWireSchema = z.strictObject({

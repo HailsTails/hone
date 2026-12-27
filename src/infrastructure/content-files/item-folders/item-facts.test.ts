@@ -260,7 +260,7 @@ describe("readItemFacts", () => {
         {
           kind: "field-refused",
           path: ["answers", 0, "check"],
-          refusal: { kind: "not-a-check-address" },
+          refusal: { kind: "text-misformed", form: "check-address" },
         },
       ],
     });

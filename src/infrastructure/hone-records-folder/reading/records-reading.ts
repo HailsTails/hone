@@ -25,10 +25,9 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { type RuleSetFacts, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import { recordsDocumentSchema } from "../records-wire.ts";
 import { type CarriedBase, createCarriedBase } from "./carried-standing.ts";
-import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
 import { type FiledUnder, type RecordLookups, createRecord } from "./record-resolution.ts";
+import { readEntries } from "./records-entries.ts";
 
 type PlacedEntry = {
   readonly place: RecordPlace;
@@ -62,20 +61,13 @@ const mapDocumentToEntries = (request: {
   if (facts?.read === "with-its-checks" && !request.ruleSetsRead.has(facts.owner)) {
     return { outcome: "failed", error: { kind: "unknown-rule-set", file, ruleSet: facts.owner } };
   }
-  const parsed = recordsDocumentSchema.safeParse(request.document.document);
-  if (!parsed.success) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "document-refused",
-        file,
-        issues: mapZodIssuesToRecordIssues({ issues: parsed.error.issues }),
-      },
-    };
+  const entries = readEntries(request);
+  if (entries.outcome === "failed") {
+    return entries;
   }
   return {
     outcome: "ok",
-    value: parsed.data.records.map((entry, index) => ({
+    value: entries.value.map((entry, index) => ({
       place: { file, index },
       filedUnder:
         standing.standing === "named"

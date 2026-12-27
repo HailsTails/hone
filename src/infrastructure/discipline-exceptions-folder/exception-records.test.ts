@@ -564,7 +564,11 @@ describe("parseExceptionEntries invalid records", () => {
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.stringMatching(/.+/) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-stated",
+            faults: [{ kind: "whys-not-five" }],
+          },
         },
       ],
     });
@@ -590,7 +594,17 @@ describe("parseExceptionEntries invalid records", () => {
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.any(String) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-stated",
+            faults: [
+              {
+                kind: "field-refused",
+                path: ["whyChain"],
+                refusal: { kind: "wrong-type", type: "object" },
+              },
+            ],
+          },
         },
       ],
     });
@@ -758,7 +772,11 @@ describe("parseExceptionEntries invalid records", () => {
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.any(String) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-stated",
+            faults: [{ kind: "whys-not-five" }],
+          },
         },
       ],
     });
@@ -970,7 +988,11 @@ describe("canonical exception evidence", () => {
         whyChain: SHORT_CHAIN,
         provenance: FICTIONAL_AUTHORISATION_PROVENANCE,
       },
-      refused: "why-chain-refused",
+      problem: {
+        kind: "why-chain-refused",
+        judged: "as-stated",
+        faults: [{ kind: "whys-not-five" }],
+      },
     },
     {
       name: "an authorisation whose provenance source is blank",
@@ -979,7 +1001,7 @@ describe("canonical exception evidence", () => {
         whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
         provenance: { ...FICTIONAL_AUTHORISATION_PROVENANCE, source: " \t " },
       },
-      refused: "evidence-refused",
+      problem: { kind: "evidence-refused", detail: expect.any(String) },
     },
     {
       name: "an authorisation whose provenance decision is blank",
@@ -988,7 +1010,7 @@ describe("canonical exception evidence", () => {
         whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
         provenance: { ...FICTIONAL_AUTHORISATION_PROVENANCE, decision: " \n " },
       },
-      refused: "evidence-refused",
+      problem: { kind: "evidence-refused", detail: expect.any(String) },
     },
     {
       name: "an authorisation whose provenance has a field it does not know",
@@ -997,17 +1019,21 @@ describe("canonical exception evidence", () => {
         whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
         provenance: { ...FICTIONAL_AUTHORISATION_PROVENANCE, permission: "extra field" },
       },
-      refused: "evidence-refused",
+      problem: { kind: "evidence-refused", detail: expect.any(String) },
     },
     {
       name: "file debt whose short why chain sits beside provenance",
       entry: { ...FILE_CARVE_OUT, whyChain: SHORT_CHAIN, provenance: FICTIONAL_DEBT_PROVENANCE },
-      refused: "why-chain-refused",
+      problem: {
+        kind: "why-chain-refused",
+        judged: "as-stated",
+        faults: [{ kind: "whys-not-five" }],
+      },
     },
     {
       name: "file debt carrying an authorisation's provenance",
       entry: { ...FILE_CARVE_OUT, provenance: FICTIONAL_AUTHORISATION_PROVENANCE },
-      refused: "evidence-refused",
+      problem: { kind: "evidence-refused", detail: expect.any(String) },
     },
     {
       name: "file debt whose provenance has no decision",
@@ -1018,7 +1044,7 @@ describe("canonical exception evidence", () => {
         reason: FILE_CARVE_OUT.reason,
         provenance: { kind: "inherited-debt", source: FICTIONAL_DEBT_PROVENANCE.source },
       },
-      refused: "evidence-refused",
+      problem: { kind: "evidence-refused", detail: expect.any(String) },
     },
     {
       name: "file debt whose provenance decision is blank",
@@ -1029,14 +1055,14 @@ describe("canonical exception evidence", () => {
         reason: FILE_CARVE_OUT.reason,
         provenance: { ...FICTIONAL_DEBT_PROVENANCE, decision: " \t " },
       },
-      refused: "evidence-refused",
+      problem: { kind: "evidence-refused", detail: expect.any(String) },
     },
     {
       name: "an authorisation carrying debt's provenance",
       entry: { ...FICTIONAL_LOCATION_INPUT, provenance: FICTIONAL_DEBT_PROVENANCE },
-      refused: "evidence-refused",
+      problem: { kind: "evidence-refused", detail: expect.any(String) },
     },
-  ] as const)("refuses $name, holding no record", ({ entry, refused }) => {
+  ] as const)("refuses $name, holding no record", ({ entry, problem }) => {
     const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [classSyntax, noTmpFiles] = addresses.value;
@@ -1056,7 +1082,7 @@ describe("canonical exception evidence", () => {
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: refused, detail: expect.any(String) },
+          problem,
         },
       ],
     });
@@ -2121,7 +2147,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           place: at0,
           problem: {
             kind: "why-chain-refused",
-            detail: expect.stringContaining("docs/why-chain-contract.md"),
+            judged: "as-new-or-edited",
+            faults: [{ kind: "root-evidence-missing" }, { kind: "readback-missing" }],
           },
         },
       ],
@@ -2848,7 +2875,11 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
         invalid: [
           {
             place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-            problem: { kind: "why-chain-refused", detail: expect.any(String) },
+            problem: {
+              kind: "why-chain-refused",
+              judged: "as-stated",
+              faults: [{ kind: "whys-not-five" }],
+            },
           },
         ],
       });
@@ -2964,7 +2995,17 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.any(String) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-stated",
+            faults: [
+              {
+                kind: "field-refused",
+                path: ["whyChain"],
+                refusal: { kind: "wrong-type", type: "object" },
+              },
+            ],
+          },
         },
       ],
     });
@@ -3196,7 +3237,14 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
     expect(reading).toEqual({
       records: [],
       invalid: [
-        { place: at0, problem: { kind: "why-chain-refused", detail: expect.any(String) } },
+        {
+          place: at0,
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-stated",
+            faults: [{ kind: "whys-not-five" }],
+          },
+        },
         { place: at1, problem: { kind: "import-unverified", detail } },
       ],
     });
@@ -3275,7 +3323,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
     expect(reading).toEqual({ records: [LEGACY_RECORD], invalid: [] });
   });
 
-  it("refuses a legacy chain on an entry edited since base, naming the causal contract", () => {
+  it("refuses a legacy chain on an entry edited since base, as one judged new or edited", () => {
     const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [classSyntax, noTmpFiles] = addresses.value;
@@ -3301,7 +3349,8 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
           problem: {
             kind: "why-chain-refused",
-            detail: expect.stringContaining("docs/why-chain-contract.md"),
+            judged: "as-new-or-edited",
+            faults: [{ kind: "root-evidence-missing" }, { kind: "readback-missing" }],
           },
         },
       ],
@@ -3339,7 +3388,11 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.any(String) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-new-or-edited",
+            faults: [{ kind: "root-evidence-missing" }, { kind: "readback-missing" }],
+          },
         },
       ],
     });
@@ -3365,7 +3418,11 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.any(String) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-new-or-edited",
+            faults: [{ kind: "root-evidence-missing" }, { kind: "readback-missing" }],
+          },
         },
       ],
     });
@@ -3394,7 +3451,11 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.any(String) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-new-or-edited",
+            faults: [{ kind: "root-evidence-missing" }, { kind: "readback-missing" }],
+          },
         },
       ],
     });
@@ -3421,7 +3482,11 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.any(String) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-stated",
+            faults: [{ kind: "owner-missing" }],
+          },
         },
       ],
     });
@@ -3459,7 +3524,11 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "why-chain-refused", detail: expect.any(String) },
+          problem: {
+            kind: "why-chain-refused",
+            judged: "as-new-or-edited",
+            faults: [{ kind: "root-evidence-missing" }, { kind: "readback-missing" }],
+          },
         },
       ],
     });
@@ -3498,7 +3567,8 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
           problem: {
             kind: "why-chain-refused",
-            detail: expect.stringMatching(/\bwhyChain\.readback\b.*\brootCheck\b/u),
+            judged: "as-stated",
+            faults: [{ kind: "readback-missing" }],
           },
         },
       ],

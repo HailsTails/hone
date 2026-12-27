@@ -1,37 +1,52 @@
 import { describe, expect, it } from "vitest";
 
-import type { Branded } from "../../domain/repository/branded.ts";
+import { isCommit } from "../../domain/repository/commit.ts";
+import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import { repoPathTextSchema } from "../hone-records-folder/repo-path.ts";
 import { brandedTextSchema } from "./branded-schema.ts";
 
-type EntryPath = Branded<string, "EntryPath">;
-
-const ENTRY_PATH = "src/index.ts";
-
-const isEntryPath = (text: string): text is EntryPath => text === ENTRY_PATH;
-
-const entryPathSchema = brandedTextSchema({
-  text: repoPathTextSchema,
-  isBranded: isEntryPath,
-  refusal: "not the entry path",
-});
-
 describe("brandedTextSchema", () => {
   it("brands text that passes the text schema and the brand's own test", () => {
-    expect(entryPathSchema.safeParse(ENTRY_PATH)).toEqual({ success: true, data: ENTRY_PATH });
+    const schema = brandedTextSchema({
+      text: repoPathTextSchema,
+      isBranded: isRepoPath,
+      refusal: "not the brand's text",
+    });
+
+    const parsed = schema.safeParse("src/index.ts");
+
+    expect(parsed).toEqual({ success: true, data: "src/index.ts" });
   });
 
-  it("refuses with the brand's refusal when the text schema passes but the brand's test does not", () => {
-    expect(entryPathSchema.safeParse("src/other.ts")).toMatchObject({
-      success: false,
-      error: { issues: [{ code: "custom", message: "not the entry path" }] },
+  it.each<{
+    readonly refusedBy: string;
+    readonly text: string;
+    readonly issue: object;
+  }>([
+    {
+      refusedBy: "the brand's test",
+      text: "src/index.ts",
+      issue: { code: "custom", path: [], message: "not the brand's text" },
+    },
+    {
+      refusedBy: "the text schema, never reaching the brand",
+      text: "/src/index.ts",
+      issue: {
+        code: "invalid_format",
+        format: "repo-path",
+        path: [],
+        message: "not a repo-relative path",
+      },
+    },
+  ])("refuses $text once, by $refusedBy", ({ text, issue }) => {
+    const schema = brandedTextSchema({
+      text: repoPathTextSchema,
+      isBranded: isCommit,
+      refusal: "not the brand's text",
     });
-  });
 
-  it("refuses with only the text schema's message when the text schema fails, never reaching the brand", () => {
-    expect(entryPathSchema.safeParse("/src/index.ts")).toMatchObject({
-      success: false,
-      error: { issues: [{ code: "custom", message: "not a repo-relative path" }] },
-    });
+    const parsed = schema.safeParse(text);
+
+    expect(parsed).toHaveProperty("error.issues", [issue]);
   });
 });

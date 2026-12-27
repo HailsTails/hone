@@ -248,7 +248,7 @@ describe("readVersionTwoNames", () => {
             {
               kind: "field-refused",
               path: ["clauses", "ACME-1#console-calls", "check"],
-              refusal: { kind: "not-a-check-address" },
+              refusal: { kind: "text-misformed", form: "check-address" },
             },
           ],
         },

@@ -1,13 +1,15 @@
 import { z } from "zod";
 
 import { isPackageName } from "../../domain/records/hone-records/package-name.ts";
-import { recordedReachOf } from "../../domain/records/hone-records/recorded-reach.ts";
+import { mapTextToRecordedReach } from "../../domain/records/hone-records/recorded-reach.ts";
 import { RECORDS_VERSION } from "../../domain/records/hone-records/records-layout.ts";
 import type { WrittenRecord } from "../../domain/records/upgrade/records-mapping.ts";
+import type { TextForm } from "../../domain/report/field-refused.ts";
 import { catalogueNameSchema } from "../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
+import { createReadTextSchema } from "../content-files/text-form-schema.ts";
 import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "./repo-path.ts";
-import { whyChainSchema } from "./why-chain.ts";
+import { whyChainDraftSchema } from "./why-chain.ts";
 
 const DRIVE_LETTER = "[A-Za-z]:";
 
@@ -17,30 +19,19 @@ const SCHEME_MODULE = String.raw`${SCHEME}\S+`;
 
 const textSchema = z.string().trim().min(1);
 
-export const recordedReachSchema = z.string().transform((text, context) => {
-  const reach = recordedReachOf({ text });
-  if (reach === "not-a-recorded-reach") {
-    context.addIssue({
-      code: "custom",
-      message:
-        "is not a symptom's name, or a symptom's name and one of its checks written <symptom>#<check>",
-    });
-    return z.NEVER;
-  }
-  return reach;
+export const recordedReachSchema = createReadTextSchema({
+  form: "recorded-reach",
+  readText: (text) => mapTextToRecordedReach({ text }),
 });
 
 const SCHEME_OR_MODULE = new RegExp(`^(?:${SCHEME_MODULE}|${SCHEME})$`);
 
-export const packageNameSchema = z.string().refine(isPackageName, {
-  error: "is not the name of one direct outside dependency",
-});
+export const packageNameSchema = z.stringFormat<TextForm>("package-name", isPackageName);
 
-export const outsidePartySchema = z
-  .string()
-  .refine((text) => isPackageName(text) || SCHEME_OR_MODULE.test(text), {
-    error: "is not a package's name, a module such as node:fs, or a scheme such as node:",
-  });
+export const outsidePartySchema = z.stringFormat<TextForm>(
+  "outside-party",
+  (text) => isPackageName(text) || SCHEME_OR_MODULE.test(text),
+);
 
 const carriedEntrySchema = z.record(z.string(), z.json());
 
@@ -51,48 +42,36 @@ export const recordsDocumentSchema = z.strictObject({
 
 export const carriedFormSchema = z.looseObject({ carried: z.json() });
 
-const mapIssueToRetiredField = (issue: z.core.$ZodRawIssue): string | undefined =>
-  issue.code === "unrecognized_keys" && issue.keys.includes("symptom")
-    ? "`symptom` is `answers` in version 2"
-    : undefined;
+export const debtWireSchema = z.strictObject({
+  answers: recordedReachSchema,
+  file: repoPathSchema,
+  note: textSchema.optional(),
+  findings: z.int().nonnegative().optional(),
+  held: z.int().min(1).optional(),
+  carried: carriedEntrySchema.optional(),
+});
 
-export const debtWireSchema = z.strictObject(
-  {
-    answers: recordedReachSchema,
-    file: repoPathSchema,
-    note: textSchema.optional(),
-    findings: z.int().nonnegative().optional(),
-    held: z.int().positive().optional(),
-    carried: carriedEntrySchema.optional(),
-  },
-  { error: mapIssueToRetiredField },
-);
+export const whyChainHolderSchema = z.object({ whyChain: whyChainDraftSchema });
 
-export const statedAuthorisedLocationWireSchema = z.strictObject(
-  {
-    answers: recordedReachSchema,
-    file: repoPathSchema,
-    outsideParty: outsidePartySchema.optional(),
-    targetType: textSchema.optional(),
-    flaggedNames: z.tuple([textSchema], textSchema).readonly().optional(),
-    pattern: textSchema.optional(),
-    referencedFrom: repoPathSchema.optional(),
-    case: textSchema,
-    owes: textSchema,
-    whyChain: whyChainSchema,
-  },
-  { error: mapIssueToRetiredField },
-);
+export const statedAuthorisedLocationWireSchema = z.strictObject({
+  answers: recordedReachSchema,
+  file: repoPathSchema,
+  outsideParty: outsidePartySchema.optional(),
+  targetType: textSchema.optional(),
+  flaggedNames: z.tuple([textSchema], textSchema).readonly().optional(),
+  pattern: textSchema.optional(),
+  referencedFrom: repoPathSchema.optional(),
+  case: textSchema,
+  owes: textSchema,
+  whyChain: whyChainDraftSchema.strict(),
+});
 
-export const carriedAuthorisedLocationWireSchema = z.strictObject(
-  {
-    answers: recordedReachSchema,
-    file: repoPathSchema,
-    outsideParty: outsidePartySchema.optional(),
-    carried: carriedEntrySchema,
-  },
-  { error: mapIssueToRetiredField },
-);
+export const carriedAuthorisedLocationWireSchema = z.strictObject({
+  answers: recordedReachSchema,
+  file: repoPathSchema,
+  outsideParty: outsidePartySchema.optional(),
+  carried: carriedEntrySchema,
+});
 
 type Assert<Condition extends true> = Condition;
 
