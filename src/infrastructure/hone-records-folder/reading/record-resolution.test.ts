@@ -761,7 +761,6 @@ describe("createRecord, authorised locations", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1684,7 +1683,6 @@ describe("createRecord, a record naming one check of its symptom", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1805,7 +1803,6 @@ describe("createRecord, a record naming one check of its symptom", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -2026,7 +2023,6 @@ describe("createRecord, carried records", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -2072,7 +2068,6 @@ describe("createRecord, carried records", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "established" },
         },
@@ -2142,7 +2137,6 @@ describe("createRecord, carried records", () => {
         holding: {
           binding: {},
           held: "carried",
-          entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-entry-unmapped" },
         },
@@ -2190,7 +2184,6 @@ describe("createRecord, carried records", () => {
         file: "src/orders/charge-order.test.ts",
         holding: {
           held: "carried",
-          entry,
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-entry-unmapped" },
         },
@@ -2246,7 +2239,6 @@ describe("createRecord, carried records", () => {
         findings: 2,
         holding: {
           held: "carried",
-          entry,
           lacks: [],
           standing: { judgement: "established" },
         },
@@ -2393,7 +2385,6 @@ describe("createRecord, an authorised location's outside party", () => {
         holding: {
           binding: { "outside-party": { kind: "scheme", scheme: "node:" } },
           held: "carried",
-          entry: CARRIED_ENTRY,
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },

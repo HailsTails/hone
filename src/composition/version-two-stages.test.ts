@@ -715,8 +715,8 @@ describe("createVersionTwoStages", () => {
     const heldFile = createRepoPath(CLAIMED_TYPE_PLACE);
     assert(heldFile.outcome === "ok");
     const documents = [{ file: heldFile.value, entries: [] }];
-    const recordsReadingOf = vi
-      .fn<HeldRecords["recordsReadingOf"]>()
+    const mapDocumentsToReading = vi
+      .fn<HeldRecords["mapDocumentsToReading"]>()
       .mockReturnValue({ outcome: "ok", value: NOTHING_READ });
     const stages = createVersionTwoStages({
       settingsFile: settingsFile.value,
@@ -731,8 +731,8 @@ describe("createVersionTwoStages", () => {
             outcome: "ok",
             value: {
               documents,
-              recordsReadingOf,
-              writtenEdit: vi.fn<HeldRecords["writtenEdit"]>(),
+              mapDocumentsToReading,
+              mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
             },
           }),
           readAt: vi.fn(),
@@ -748,7 +748,7 @@ describe("createVersionTwoStages", () => {
 
     stages.records({ content, recordsAtBase: reads.records });
 
-    expect(recordsReadingOf).toHaveBeenCalledExactlyOnceWith({
+    expect(mapDocumentsToReading).toHaveBeenCalledExactlyOnceWith({
       documents,
       content,
       base: { measured: "no", base: { state: "not-given" } },

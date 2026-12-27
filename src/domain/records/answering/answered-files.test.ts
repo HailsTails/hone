@@ -100,7 +100,6 @@ describe("answeredFilesOf", () => {
             holding: {
               binding: {},
               held: "carried",
-              entry: {},
               lacks: [],
               standing: { judgement: "unjudged", cause: "base-not-measured" },
             },
@@ -138,7 +137,6 @@ describe("answeredFilesOf", () => {
             holding: {
               binding: { "outside-party": { kind: "package", dependency: "zod" } },
               held: "carried",
-              entry: {},
               lacks: [],
               standing: { judgement: "unjudged", cause: "base-not-measured" },
             },
@@ -169,7 +167,6 @@ describe("answeredFilesOf", () => {
             holding: {
               binding: { "target-type": "RowShape" },
               held: "carried",
-              entry: {},
               lacks: [],
               standing: { judgement: "unjudged", cause: "base-not-measured" },
             },
@@ -227,7 +224,6 @@ describe("answeredFilesOf", () => {
             holding: {
               binding: {},
               held: "carried",
-              entry: {},
               lacks: [],
               standing: { judgement: "unjudged", cause: "base-not-measured" },
             },

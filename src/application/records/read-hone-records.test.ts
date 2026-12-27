@@ -98,11 +98,11 @@ const createHeldDocuments = (file: RepoPath): readonly RecordsDocument[] => [
 
 const createHeldRecords = (request: {
   readonly documents: readonly RecordsDocument[];
-  readonly recordsReadingOf: Mock<HeldRecords["recordsReadingOf"]>;
+  readonly recordsReadingOf: Mock<HeldRecords["mapDocumentsToReading"]>;
 }): HeldRecords => ({
   documents: request.documents,
-  recordsReadingOf: request.recordsReadingOf,
-  writtenEdit: vi.fn<HeldRecords["writtenEdit"]>(),
+  mapDocumentsToReading: request.recordsReadingOf,
+  mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
 });
 
 describe("readHoneRecords", () => {
@@ -119,7 +119,7 @@ describe("readHoneRecords", () => {
       base: { measured: "yes", placements: [] },
     };
     const recordsReadingOf = vi
-      .fn<HeldRecords["recordsReadingOf"]>()
+      .fn<HeldRecords["mapDocumentsToReading"]>()
       .mockReturnValue({ outcome: "ok", value: working });
     const held = createHeldRecords({ documents: heldDocuments, recordsReadingOf });
 
@@ -181,7 +181,7 @@ describe("readHoneRecords", () => {
     assert(file.outcome === "ok");
     const held = createHeldRecords({
       documents: createHeldDocuments(file.value),
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
+      recordsReadingOf: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
     });
 
     const reading = readHoneRecords({
@@ -213,7 +213,7 @@ describe("readHoneRecords", () => {
 
     const held = createHeldRecords({
       documents: createHeldDocuments(file.value),
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValue({
+      recordsReadingOf: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValue({
         outcome: "failed",
         error: [
           {

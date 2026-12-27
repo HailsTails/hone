@@ -1,4 +1,3 @@
-import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import {
   createMappedRecords,
   type RecordLine,
@@ -21,6 +20,7 @@ import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
+import type { RecordsFormat } from "../../ports/records/records-format.ts";
 import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
@@ -58,6 +58,7 @@ export type UpgradePlanRequest = {
   readonly versionOne: Pick<VersionOneContent, "held">;
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDocumentToText">;
+  readonly recordsFormat: RecordsFormat;
   readonly settingsFile: RepoPath;
   readonly recordsFolder: RepoPath;
 };
@@ -109,10 +110,11 @@ const mapInputsToVersionTwo = (request: {
 
 const recordFilesOf = (request: {
   readonly documents: readonly MappedRecordsDocument[];
+  readonly recordsFormat: RecordsFormat;
 }): readonly PlannedRepoFile[] =>
   request.documents.map(({ file, version, records }) => ({
     file,
-    text: recordsTextOf({ document: { version, records } }),
+    text: request.recordsFormat.mapDocumentToText({ document: { version, records } }),
   }));
 
 export const createUpgradePlan = async (
@@ -165,7 +167,7 @@ export const createUpgradePlan = async (
             layoutText: request.reading.layoutText,
           }),
         },
-        ...recordFilesOf({ documents }),
+        ...recordFilesOf({ documents, recordsFormat: request.recordsFormat }),
       ],
       projected: projected.value.projections,
       projectionEntries: projected.value.entries,

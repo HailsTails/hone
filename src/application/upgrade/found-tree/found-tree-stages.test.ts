@@ -52,13 +52,17 @@ describe("createFoundTreeStages", () => {
     const file = createRepoPath("hone-records/debt/claimed-type.json");
     assert(file.outcome === "ok");
     const documents = createHeldDocuments(file.value);
-    const recordsReadingOf = vi
-      .fn<HeldRecords["recordsReadingOf"]>()
+    const mapDocumentsToReading = vi
+      .fn<HeldRecords["mapDocumentsToReading"]>()
       .mockReturnValue({ outcome: "ok", value: READING });
     const source: FoundTreeRecordsSource = {
       read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({
         outcome: "ok",
-        value: { documents, recordsReadingOf, writtenEdit: vi.fn<HeldRecords["writtenEdit"]>() },
+        value: {
+          documents,
+          mapDocumentsToReading,
+          mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
+        },
       }),
       readAt: vi
         .fn<FoundTreeRecordsSource["readAt"]>()
@@ -77,7 +81,7 @@ describe("createFoundTreeStages", () => {
     expect({
       records,
       sourceFor: sourceFor.mock.calls,
-      judged: recordsReadingOf.mock.calls,
+      judged: mapDocumentsToReading.mock.calls,
     }).toEqual({
       records: { outcome: "ok", value: READING },
       sourceFor: [[{ content: CONTENT }]],
@@ -101,14 +105,18 @@ describe("createFoundTreeStages", () => {
     const file = createRepoPath("hone-records/debt/claimed-type.json");
     assert(file.outcome === "ok");
     const documents = createHeldDocuments(file.value);
-    const recordsReadingOf = vi
-      .fn<HeldRecords["recordsReadingOf"]>()
+    const mapDocumentsToReading = vi
+      .fn<HeldRecords["mapDocumentsToReading"]>()
       .mockReturnValue({ outcome: "ok", value: READING });
     const stages = createFoundTreeStages({
       sourceFor: () => ({
         read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({
           outcome: "ok",
-          value: { documents, recordsReadingOf, writtenEdit: vi.fn<HeldRecords["writtenEdit"]>() },
+          value: {
+            documents,
+            mapDocumentsToReading,
+            mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
+          },
         }),
         readAt: vi.fn<FoundTreeRecordsSource["readAt"]>().mockReturnValue({
           outcome: "failed",
@@ -122,7 +130,7 @@ describe("createFoundTreeStages", () => {
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 
-    expect({ records, judged: recordsReadingOf.mock.calls }).toEqual({
+    expect({ records, judged: mapDocumentsToReading.mock.calls }).toEqual({
       records: { outcome: "ok", value: READING },
       judged: [
         [

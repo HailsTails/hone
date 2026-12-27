@@ -291,7 +291,6 @@ describe("throws in production", () => {
         reach: { reaches: "one-check", check: throwStatement },
         holding: {
           held: "carried",
-          entry: { reason: "The caller expects exceptions." },
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "established" },
           binding: {},

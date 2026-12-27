@@ -22,7 +22,6 @@ const CARRIED_UNJUDGED_LOCATION = {
   holding: {
     held: "carried",
     binding: { "outside-party": { kind: "package", dependency: "stripe" } },
-    entry: { kind: "authorised-location" },
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   },
@@ -35,7 +34,6 @@ const CARRIED_ESTABLISHED_LOCATION = {
   holding: {
     held: "carried",
     binding: { "outside-party": { kind: "package", dependency: "stripe" } },
-    entry: { kind: "authorised-location" },
     lacks: [],
     standing: { judgement: "established" },
   },

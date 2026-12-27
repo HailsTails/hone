@@ -59,7 +59,7 @@ export const readHoneRecords = (request: {
   if (base.outcome === "failed") {
     return base;
   }
-  const reading = working.value.recordsReadingOf({
+  const reading = working.value.mapDocumentsToReading({
     documents: working.value.documents,
     content: request.content,
     base: base.value,

@@ -145,8 +145,8 @@ const createFoundTreeExceptions = (): FoundTreeExceptions => ({
 
 const NOTHING_HELD: HeldRecords = {
   documents: [],
-  recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
-  writtenEdit: vi.fn<HeldRecords["writtenEdit"]>(),
+  mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
+  mapEditToWritten: vi.fn<HeldRecords["mapEditToWritten"]>(),
 };
 
 const createRecordsSource = (held: HeldRecords): RecordsSource => ({

@@ -27,7 +27,6 @@ describe("mapStaleRecordsToWrittenCarried", () => {
         file: idsFile.value,
         holding: {
           held: "carried",
-          entry: {},
           lacks: ["case"],
           standing: { judgement: "established" },
           binding: { "outside-party": { kind: "package", dependency: "winston" } },
@@ -49,7 +48,6 @@ describe("mapStaleRecordsToWrittenCarried", () => {
         file: idsFile.value,
         holding: {
           held: "carried",
-          entry: {},
           lacks: ["case"],
           standing: { judgement: "established" },
           binding: { "outside-party": { kind: "scheme", scheme: "node" } },
@@ -82,7 +80,6 @@ describe("mapStaleRecordsToWrittenCarried", () => {
         file: goneFile.value,
         holding: {
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -134,7 +131,6 @@ describe("mapStaleRecordsToWrittenCarried", () => {
         file: aFile.value,
         holding: {
           held: "carried",
-          entry: {},
           lacks: [],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },

@@ -21,6 +21,7 @@ import { areRepoPaths } from "../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import type { SelectionReading } from "../domain/settings/upgrade/selection/selection.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
+import { RECORDS_FORMAT } from "../infrastructure/hone-records-folder/writing/records-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { createCommandHandler } from "./composed-command.ts";
 import type { ToolInvocation, ToolPaths } from "./tool-ports.ts";
@@ -60,6 +61,7 @@ const PORTS = {
     mapLayersToDocument: vi.fn(),
   },
   settingsSourcesOf: vi.fn(),
+  recordsFormat: RECORDS_FORMAT,
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
@@ -536,8 +538,8 @@ describe("createFoundTreeReach", () => {
         outcome: "ok",
         value: {
           documents: [],
-          recordsReadingOf: () => ({ outcome: "failed", error: [] }),
-          writtenEdit: vi.fn(),
+          mapDocumentsToReading: () => ({ outcome: "failed", error: [] }),
+          mapEditToWritten: vi.fn(),
         },
       }),
       readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
@@ -593,8 +595,8 @@ describe("createFoundTreeReach", () => {
         value: [{ kind: "file", path: trackedFile.value }],
       }),
     });
-    const recordsReadingOf = vi
-      .fn<HeldRecords["recordsReadingOf"]>()
+    const mapDocumentsToReading = vi
+      .fn<HeldRecords["mapDocumentsToReading"]>()
       .mockReturnValue({ outcome: "ok", value: nothingRead });
     const reach = createFoundTreeReach({
       ports: {
@@ -603,7 +605,7 @@ describe("createFoundTreeReach", () => {
         createFoundTreeRecordsSourceFactory: () => () => ({
           read: () => ({
             outcome: "ok",
-            value: { documents: [], recordsReadingOf, writtenEdit: vi.fn() },
+            value: { documents: [], mapDocumentsToReading, mapEditToWritten: vi.fn() },
           }),
           readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
         }),
@@ -619,7 +621,7 @@ describe("createFoundTreeReach", () => {
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 
-    expect({ records, judgedAgainst: recordsReadingOf.mock.calls }).toEqual({
+    expect({ records, judgedAgainst: mapDocumentsToReading.mock.calls }).toEqual({
       records: { outcome: "ok", value: nothingRead },
       judgedAgainst: [
         [{ documents: [], content, base: { measured: "yes", documents: [], unmapped: [] } }],

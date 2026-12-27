@@ -144,6 +144,9 @@ const PORTS: UpgradePorts = {
     readLayersObjectForm: vi.fn(),
     mapLayersToDocument: vi.fn(),
   },
+  recordsFormat: {
+    mapDocumentToText: ({ document }) => `${JSON.stringify(document, null, 2)}\n`,
+  },
   settingsSourcesOf: () => ({ settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() }),
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
@@ -286,7 +289,7 @@ const EMPTY_TREE_REACH = {
   recordsSourceFor: () => ({
     read: () => ({
       outcome: "ok",
-      value: { documents: [], recordsReadingOf: vi.fn(), writtenEdit: vi.fn() },
+      value: { documents: [], mapDocumentsToReading: vi.fn(), mapEditToWritten: vi.fn() },
     }),
     readAt: vi.fn(),
   }),
@@ -2159,7 +2162,7 @@ describe("the debt the record commands record", () => {
   const createLoopReach = (request: {
     readonly edition: Edition;
     readonly loopFile: RepoPath;
-    readonly writtenEdit: HeldRecords["writtenEdit"];
+    readonly mapEditToWritten: HeldRecords["mapEditToWritten"];
   }): FoundTreeReach => ({
     stages: {
       ...EMPTY_TREE_REACH.stages,
@@ -2186,8 +2189,8 @@ describe("the debt the record commands record", () => {
         outcome: "ok",
         value: {
           documents: [],
-          recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
-          writtenEdit: request.writtenEdit,
+          mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
+          mapEditToWritten: request.mapEditToWritten,
         },
       }),
     }),
@@ -2202,15 +2205,15 @@ describe("the debt the record commands record", () => {
     assert(loopFile.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
     const input = createUpgradeInput({
       located,
       paths,
       foundTreeReach: () =>
-        createLoopReach({ edition: edition.value, loopFile: loopFile.value, writtenEdit }),
+        createLoopReach({ edition: edition.value, loopFile: loopFile.value, mapEditToWritten }),
       proofOf,
     });
 
@@ -2220,7 +2223,7 @@ describe("the debt the record commands record", () => {
     const [proof] = proofCall;
     await proof.recordCommands.recordDebt({ written: [] });
 
-    expect(writtenEdit).toHaveBeenCalledExactlyOnceWith({
+    expect(mapEditToWritten).toHaveBeenCalledExactlyOnceWith({
       edit: {
         write: [
           {

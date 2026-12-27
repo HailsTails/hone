@@ -238,10 +238,10 @@ const createRemoveSteps = (request: {
 
 const writeEdit = (request: {
   readonly store: RecordsStore;
-  readonly held: Pick<HeldRecords, "writtenEdit">;
+  readonly held: Pick<HeldRecords, "mapEditToWritten">;
   readonly edit: RecordsEdit;
 }): Commanded<void> => {
-  const written = request.held.writtenEdit({ edit: request.edit });
+  const written = request.held.mapEditToWritten({ edit: request.edit });
   return written.outcome === "failed" ? written : request.store.apply({ edit: written.value });
 };
 

@@ -396,7 +396,7 @@ const createStore = () => {
 const createReading = (request: {
   readonly records: readonly PlacedRecord[];
   readonly refused: readonly RefusedRecord[];
-}): ReturnType<HeldRecords["recordsReadingOf"]> => ({
+}): ReturnType<HeldRecords["mapDocumentsToReading"]> => ({
   outcome: "ok",
   value: {
     records: request.records,
@@ -407,17 +407,17 @@ const createReading = (request: {
 });
 
 const createSource = (request: { readonly documents: readonly RecordsDocument[] }) => {
-  const writtenEdit = vi
-    .fn<HeldRecords["writtenEdit"]>()
+  const mapEditToWritten = vi
+    .fn<HeldRecords["mapEditToWritten"]>()
     .mockReturnValue({ outcome: "ok", value: { write: [], remove: [] } });
-  const recordsReadingOf = vi
-    .fn<HeldRecords["recordsReadingOf"]>()
+  const mapDocumentsToReading = vi
+    .fn<HeldRecords["mapDocumentsToReading"]>()
     .mockReturnValue(createReading({ records: [], refused: [] }));
   const read = vi.fn<RecordsSource["read"]>().mockReturnValue({
     outcome: "ok",
-    value: { documents: request.documents, recordsReadingOf, writtenEdit },
+    value: { documents: request.documents, mapDocumentsToReading, mapEditToWritten },
   });
-  return { source: { read }, writtenEdit, recordsReadingOf };
+  return { source: { read }, mapEditToWritten, mapDocumentsToReading };
 };
 
 const NOTHING_CHANGED: TouchedSet = { measured: "yes", paths: new Set() };
@@ -496,7 +496,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const request = createRequest({ finding: createClockFinding({ orderFile }) });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createPairedDebtDocument({ debtFile })],
     });
     const debtRequest = {
@@ -512,7 +512,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         ],
       },
     };
-    return { debtRequest, writtenEdit, apply };
+    return { debtRequest, mapEditToWritten, apply };
   };
 
   const createInlineDisableDebt = (input: {
@@ -525,7 +525,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const clockFinding = createClockFinding({ orderFile });
     const clockDebtEntry = createClockEntry({ orderFile });
     const request = createRequest({ finding: clockFinding });
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
     const disable: AttributedCheckException = {
       ruleSet: TOOL_RULE_SET,
       kind: "inline-disable",
@@ -554,7 +554,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         runs: [{ ...walkerRun, coverableKinds: ["inline-disable"] }],
       } satisfies RecordDebtRequest,
     };
-    return { debtRequest, writtenEdit, clockDebtEntry };
+    return { debtRequest, mapEditToWritten, clockDebtEntry };
   };
 
   it("reports a missing engine run without writing debt", () => {
@@ -566,7 +566,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const clockFinding = createClockFinding({ orderFile: orderFile.value });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
 
     const recorded = recordDebt({
       ports: {
@@ -592,7 +592,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         increased: [],
       },
     });
-    expect(writtenEdit).not.toHaveBeenCalled();
+    expect(mapEditToWritten).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });
 
@@ -605,9 +605,9 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const clockDebtEntry = createClockEntry({ orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
     const written = { write: [{ file: debtFile, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const recorded = recordDebt({
       ports: { recordsFolder, source, store },
@@ -630,7 +630,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         increased: [],
       },
     });
-    expect(writtenEdit).toHaveBeenCalledWith({
+    expect(mapEditToWritten).toHaveBeenCalledWith({
       edit: {
         write: [
           {
@@ -654,14 +654,14 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
     const { store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
 
     recordDebt({
       ports: { recordsFolder: recordsFolder.value, source, store },
       run: { ...request, engines: createCheckEngines({ catalogues: [reportCatalogue] }) },
     });
 
-    expect(writtenEdit.mock.calls).toEqual([
+    expect(mapEditToWritten.mock.calls).toEqual([
       [
         {
           edit: {
@@ -688,7 +688,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     assert(recordsFolder.outcome === "ok");
     const moved = createRepoPath("src/charges/charge-order.ts");
     assert(moved.outcome === "ok");
-    const { debtRequest, writtenEdit } = createRepointingDebt({
+    const { debtRequest, mapEditToWritten } = createRepointingDebt({
       reportCatalogue,
       orderFile: orderFile.value,
       debtFile: debtFile.value,
@@ -698,7 +698,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     const recorded = recordDebt(debtRequest);
 
-    expect({ recorded, edits: writtenEdit.mock.calls }).toEqual({
+    expect({ recorded, edits: mapEditToWritten.mock.calls }).toEqual({
       recorded: { outcome: "ok", value: NO_EFFECTS },
       edits: [
         [
@@ -731,7 +731,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     assert(recordsFolder.outcome === "ok");
     const moved = createRepoPath("src/charges/charge-order.ts");
     assert(moved.outcome === "ok");
-    const { debtRequest, writtenEdit, apply } = createRepointingDebt({
+    const { debtRequest, mapEditToWritten, apply } = createRepointingDebt({
       reportCatalogue,
       orderFile: orderFile.value,
       debtFile: debtFile.value,
@@ -739,7 +739,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       moved: moved.value,
     });
     const written = { write: [{ file: debtFile.value, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     recordDebt(debtRequest);
 
@@ -755,11 +755,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const heldClockDebt = createHeldClockDebt({ debtFile, orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createDebtDocument({ debtFile })],
     });
     const written = { write: [{ file: debtFile, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
     const { place } = heldClockDebt;
     const debt: StatedDebt = { ...heldClockDebt.record, findings: 3 };
 
@@ -777,7 +777,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
     });
 
-    expect({ recorded, edits: writtenEdit.mock.calls, stored: apply.mock.calls }).toEqual({
+    expect({ recorded, edits: mapEditToWritten.mock.calls, stored: apply.mock.calls }).toEqual({
       recorded: {
         outcome: "ok",
         value: { ...NO_EFFECTS, recounted: [{ place, debt, findings: 1 }] },
@@ -804,7 +804,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const clockFinding = createClockFinding({ orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createDebtDocument({ debtFile })],
     });
     const heldClockDebt = createHeldClockDebt({
@@ -831,7 +831,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
     });
 
-    expect({ recorded, edits: writtenEdit.mock.calls, stored: apply.mock.calls.length }).toEqual({
+    expect({
+      recorded,
+      edits: mapEditToWritten.mock.calls,
+      stored: apply.mock.calls.length,
+    }).toEqual({
       recorded: {
         outcome: "ok",
         value: { ...NO_EFFECTS, recounted: [{ place, debt, findings: 4 }] },
@@ -859,7 +863,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const clockDebtEntry = createClockEntry({ orderFile });
     const request = createRequest({ finding: clockFinding });
     const { store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
     const secondClock: CheckFinding = { ...clockFinding, anchor: { line: 30, column: 2 } };
 
     const recorded = recordDebt({
@@ -878,7 +882,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
     });
 
-    expect({ recorded, edits: writtenEdit.mock.calls }).toEqual({
+    expect({ recorded, edits: mapEditToWritten.mock.calls }).toEqual({
       recorded: {
         outcome: "ok",
         value: {
@@ -932,7 +936,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
         holding: {
           held: "carried",
           binding: { "outside-party": { kind: "package", dependency: "luxon" } },
-          entry: { kind: "authorised-location" },
           lacks: ["case", "owes", "whyChain"],
           standing: { judgement: "unjudged", cause: "base-not-measured" },
         },
@@ -1005,7 +1008,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const repoPaths = RECORD_FILES;
     assert(areRepoPaths(repoPaths));
     const { orderFile, debtFile, recordsFolder } = repoPaths;
-    const { debtRequest, writtenEdit, clockDebtEntry } = createInlineDisableDebt({
+    const { debtRequest, mapEditToWritten, clockDebtEntry } = createInlineDisableDebt({
       reportCatalogue,
       orderFile,
       debtFile,
@@ -1014,7 +1017,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     recordDebt(debtRequest);
 
-    expect(writtenEdit.mock.calls).toEqual([
+    expect(mapEditToWritten.mock.calls).toEqual([
       [
         {
           edit: {
@@ -1084,7 +1087,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
     const teamSymptom: Symptom = { ...DATE_USED_DIRECTLY, ruleSet: acme };
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
 
     const recorded = recordDebt({
       ports: {
@@ -1121,7 +1124,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         increased: [],
       },
     });
-    expect(writtenEdit).toHaveBeenCalledWith({
+    expect(mapEditToWritten).toHaveBeenCalledWith({
       edit: {
         write: [
           {
@@ -1373,7 +1376,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       snippet: "body as Event",
     };
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
     const debtRequest = {
       ports: { recordsFolder: input.recordsFolder, source, store },
       run: {
@@ -1382,7 +1385,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         touched: input.touched(input),
       },
     };
-    return { debtRequest, writtenEdit, apply };
+    return { debtRequest, mapEditToWritten, apply };
   };
 
   const CHANGE_FILES = {
@@ -1434,16 +1437,16 @@ describe("hone record-debt over a run's unanswered findings", () => {
   it.each(CHANGE_ASSESSMENTS)("writes and stores that debt when $assessed", ({ touched }) => {
     assert(areRepoPaths(CHANGE_FILES));
     const { debtFile } = CHANGE_FILES;
-    const { debtRequest, writtenEdit, apply } = createChangedFileDebt({
+    const { debtRequest, mapEditToWritten, apply } = createChangedFileDebt({
       ...CHANGE_FILES,
       touched,
     });
     const written = { write: [{ file: debtFile, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     recordDebt(debtRequest);
 
-    expect({ edits: writtenEdit.mock.calls, stored: apply.mock.calls }).toEqual({
+    expect({ edits: mapEditToWritten.mock.calls, stored: apply.mock.calls }).toEqual({
       edits: [
         [
           {
@@ -1483,7 +1486,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const entry = createClockEntry({ orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
 
     const recorded = recordDebt({
       ports: {
@@ -1524,7 +1527,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         increased: [],
       },
     });
-    expect(writtenEdit).toHaveBeenCalledWith({
+    expect(mapEditToWritten).toHaveBeenCalledWith({
       edit: {
         write: [
           { file: DEBT_FILE, entries: [{ kind: "added", record: { kind: "debt", ...entry } }] },
@@ -1545,7 +1548,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const uncataloguedFinding = createUncataloguedFinding({ clockFinding });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
 
     const recorded = recordDebt({
       ports: {
@@ -1579,7 +1582,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
         increased: [],
       },
     });
-    expect(writtenEdit).not.toHaveBeenCalled();
+    expect(mapEditToWritten).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });
 
@@ -1623,11 +1626,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const clockFinding = createClockFinding({ orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createDebtDocument({ debtFile })],
     });
     const written = { write: [{ file: debtFile, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
     const heldClockDebt = createHeldClockDebt({
       debtFile,
       orderFile,
@@ -1651,7 +1654,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
     });
 
-    expect({ recorded, edits: writtenEdit.mock.calls, stored: apply.mock.calls }).toEqual({
+    expect({ recorded, edits: mapEditToWritten.mock.calls, stored: apply.mock.calls }).toEqual({
       recorded: {
         outcome: "ok",
         value: { ...NO_EFFECTS, recounted: [{ ...counted, findings: 1 }] },
@@ -1691,11 +1694,11 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const { apply, store } = createStore();
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landing.outcome === "ok");
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createDebtDocument({ debtFile })],
     });
     const written = { write: [{ file: debtFile, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const recorded = recordDebt({
       ports: {
@@ -1711,7 +1714,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
     });
 
-    expect({ recorded, edits: writtenEdit.mock.calls, stored: apply.mock.calls }).toEqual({
+    expect({ recorded, edits: mapEditToWritten.mock.calls, stored: apply.mock.calls }).toEqual({
       recorded: {
         outcome: "ok",
         value: { ...NO_EFFECTS, recounted: [wholeClockReplaced] },
@@ -1848,8 +1851,8 @@ describe("hone record-debt over a run's unanswered findings", () => {
     const clockFinding = createClockFinding({ orderFile });
     const request = createRequest({ finding: clockFinding });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
-    writtenEdit.mockReturnValue({
+    const { source, mapEditToWritten } = createSource({ documents: [] });
+    mapEditToWritten.mockReturnValue({
       outcome: "failed",
       error: {
         kind: "records-documents",
@@ -1897,11 +1900,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     assert(debtFile.outcome === "ok");
     const paidDebt = createPaidDebt({ debtFile: debtFile.value, orderFile: orderFile.value });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createPairedDebtDocument({ debtFile: debtFile.value })],
     });
     const written = { write: [{ file: debtFile.value, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const pruned = pruneDebt({
       ports: { source, store },
@@ -1924,7 +1927,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         records: [],
       },
     });
-    expect(writtenEdit).toHaveBeenCalledWith({
+    expect(mapEditToWritten).toHaveBeenCalledWith({
       edit: {
         write: [
           { file: DEBT_FILE, entries: [{ kind: "read", place: { file: DEBT_FILE, index: 1 } }] },
@@ -1989,7 +1992,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       whyChain: CAUSAL_WHY_CHAIN,
     });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [
         createDebtDocument({ debtFile: debtFile.value }),
         {
@@ -1999,7 +2002,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       ],
     });
     const written = { write: [], remove: [debtFile.value, locationFile.value] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const pruned = pruneDebt({
       ports: { source, store },
@@ -2012,7 +2015,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       touched: NOTHING_CHANGED,
     });
 
-    expect({ pruned, edits: writtenEdit.mock.calls, applied: apply.mock.calls }).toEqual({
+    expect({ pruned, edits: mapEditToWritten.mock.calls, applied: apply.mock.calls }).toEqual({
       pruned: {
         outcome: "ok",
         value: {
@@ -2034,7 +2037,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createDebtDocument({ debtFile: debtFile.value })],
     });
 
@@ -2048,7 +2051,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       outcome: "ok",
       value: { debts: { removed: [], recounted: [] }, records: [] },
     });
-    expect(writtenEdit).not.toHaveBeenCalled();
+    expect(mapEditToWritten).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });
 
@@ -2069,11 +2072,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         findings: 3,
       },
     };
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createDebtDocument({ debtFile })],
     });
     const written = { write: [{ file: debtFile, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const pruned = pruneDebt({
       ports: { source, store },
@@ -2101,7 +2104,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
         records: [],
       },
     });
-    expect(writtenEdit).toHaveBeenCalledWith({
+    expect(mapEditToWritten).toHaveBeenCalledWith({
       edit: {
         write: [{ file: debtFile, entries: [{ kind: "read", place: counted.place, findings: 1 }] }],
         remove: [],
@@ -2124,11 +2127,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       debt: { ...debt, file: touchedFile },
     };
     const checks = [{ check: "date-used-directly#clock-sources", answered: 1 }] as const;
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createPairedDebtDocument({ debtFile })],
     });
     const written = { write: [{ file: debtFile, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const pruned = pruneDebt({
       ports: { source, store },
@@ -2144,7 +2147,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       touched: newAndWebhookChanged,
     });
 
-    expect({ pruned, edits: writtenEdit.mock.calls, stored: apply.mock.calls }).toEqual({
+    expect({ pruned, edits: mapEditToWritten.mock.calls, stored: apply.mock.calls }).toEqual({
       pruned: {
         outcome: "ok",
         value: {
@@ -2197,11 +2200,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     const { apply, store } = createStore();
     const landing = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landing.outcome === "ok");
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createDebtDocument({ debtFile: debtFile.value })],
     });
     const written = { write: [{ file: debtFile.value, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const pruned = pruneDebt({
       ports: { source, store },
@@ -2209,7 +2212,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       touched: { measured: "pinned-ancestor", paths: new Set(), landingRevision: landing.value },
     });
 
-    expect({ pruned, edits: writtenEdit.mock.calls, stored: apply.mock.calls }).toEqual({
+    expect({ pruned, edits: mapEditToWritten.mock.calls, stored: apply.mock.calls }).toEqual({
       pruned: {
         outcome: "ok",
         value: {
@@ -2286,11 +2289,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       place: { file: debtFile.value, index: 1 },
       debt: { ...paidDebt.record, findings: 3 },
     };
-    const { source, writtenEdit } = createSource({
+    const { source, mapEditToWritten } = createSource({
       documents: [createPairedDebtDocument({ debtFile: debtFile.value })],
     });
     const written = { write: [{ file: debtFile.value, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const pruned = pruneDebt({
       ports: { source, store },
@@ -2308,7 +2311,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       touched: NOTHING_CHANGED,
     });
 
-    expect({ pruned, edits: writtenEdit.mock.calls, applied: apply.mock.calls }).toEqual({
+    expect({ pruned, edits: mapEditToWritten.mock.calls, applied: apply.mock.calls }).toEqual({
       pruned: {
         outcome: "ok",
         value: {
@@ -2410,12 +2413,12 @@ describe("hone authorise over the person's arguments", () => {
       touchedFile: touchedFile.value,
     });
     const { apply, store } = createStore();
-    const { source, writtenEdit } = createSource({ documents: [] });
+    const { source, mapEditToWritten } = createSource({ documents: [] });
     const written = {
       write: [{ file: authorisedFile.value, document: "as written" }],
       remove: [],
     };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     const authorised = authorise({
       ports: {
@@ -2437,7 +2440,7 @@ describe("hone authorise over the person's arguments", () => {
         authorising: { judged: "accepted", edit: { write: [addedDocument], remove: [] } },
       },
     });
-    expect(writtenEdit).toHaveBeenCalledWith({ edit: { write: [addedDocument], remove: [] } });
+    expect(mapEditToWritten).toHaveBeenCalledWith({ edit: { write: [addedDocument], remove: [] } });
     expect(apply).toHaveBeenCalledWith({ edit: written });
   });
 
@@ -2451,8 +2454,8 @@ describe("hone authorise over the person's arguments", () => {
     assert(recordsFolder.outcome === "ok");
     const authoriseRequest = createAuthoriseRequest({ touchedFile: touchedFile.value });
     const { apply, store } = createStore();
-    const { source, recordsReadingOf } = createSource({ documents: [] });
-    recordsReadingOf.mockReturnValue(
+    const { source, mapDocumentsToReading } = createSource({ documents: [] });
+    mapDocumentsToReading.mockReturnValue(
       createReading({
         records: [],
         refused: [
@@ -2505,7 +2508,7 @@ describe("hone authorise over the person's arguments", () => {
     assert(recordsFolder.outcome === "ok");
     const authoriseRequest = createAuthoriseRequest({ touchedFile: touchedFile.value });
     const { apply, store } = createStore();
-    const { source, recordsReadingOf } = createSource({
+    const { source, mapDocumentsToReading } = createSource({
       documents: [
         {
           file: authorisedFile.value,
@@ -2513,7 +2516,7 @@ describe("hone authorise over the person's arguments", () => {
         },
       ],
     });
-    recordsReadingOf.mockReturnValue(
+    mapDocumentsToReading.mockReturnValue(
       createReading({
         records: [],
         refused: [
@@ -2570,7 +2573,7 @@ describe("hone authorise over the person's arguments", () => {
       whyChain: CAUSAL_WHY_CHAIN,
     });
     const { apply, store } = createStore();
-    const { source, writtenEdit, recordsReadingOf } = createSource({
+    const { source, mapEditToWritten, mapDocumentsToReading } = createSource({
       documents: [createPairedDebtDocument({ debtFile: authorisedFile })],
     });
     const refused: readonly RefusedRecord[] = [
@@ -2579,7 +2582,7 @@ describe("hone authorise over the person's arguments", () => {
         refusals: [{ kind: "duplicate", of: heldPlace }],
       },
     ];
-    recordsReadingOf
+    mapDocumentsToReading
       .mockReturnValueOnce(createReading({ records: [heldLocation], refused }))
       .mockReturnValueOnce(createReading({ records: [givenLocation], refused: [] }));
     const repointed: RecordsDocument = {
@@ -2601,7 +2604,7 @@ describe("hone authorise over the person's arguments", () => {
       intent: "repoint",
       request: createAuthoriseRequest({ touchedFile }),
     };
-    return { command, writtenEdit, apply, heldPlace, repointed };
+    return { command, mapEditToWritten, apply, heldPlace, repointed };
   };
 
   it("with the intent to repoint, reports the held location repointed with only its evidence replaced", () => {
@@ -2626,13 +2629,14 @@ describe("hone authorise over the person's arguments", () => {
   it("with the intent to repoint, writes and stores that evidence replacement", () => {
     assert(areRepoPaths(REPOINT_FILES));
     const { authorisedFile } = REPOINT_FILES;
-    const { command, writtenEdit, apply, repointed } = createHeldLocationRepoint(REPOINT_FILES);
+    const { command, mapEditToWritten, apply, repointed } =
+      createHeldLocationRepoint(REPOINT_FILES);
     const written = { write: [{ file: authorisedFile, document: "as written" }], remove: [] };
-    writtenEdit.mockReturnValue({ outcome: "ok", value: written });
+    mapEditToWritten.mockReturnValue({ outcome: "ok", value: written });
 
     authorise(command);
 
-    expect({ edits: writtenEdit.mock.calls, stored: apply.mock.calls }).toEqual({
+    expect({ edits: mapEditToWritten.mock.calls, stored: apply.mock.calls }).toEqual({
       edits: [[{ edit: { write: [repointed], remove: [] } }]],
       stored: [[{ edit: written }]],
     });
@@ -2727,7 +2731,7 @@ describe("hone authorise over the person's arguments", () => {
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
       });
       const { store } = createStore();
-      const { source, recordsReadingOf } = createSource({ documents: [] });
+      const { source, mapDocumentsToReading } = createSource({ documents: [] });
 
       authorise({
         ports: { recordsFolder: recordsFolder.value, content, source, store },
@@ -2735,7 +2739,7 @@ describe("hone authorise over the person's arguments", () => {
         request: authoriseRequest,
       });
 
-      expect(recordsReadingOf.mock.calls).toEqual([
+      expect(mapDocumentsToReading.mock.calls).toEqual([
         [
           {
             documents: [addedDocument],

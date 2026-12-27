@@ -27,7 +27,6 @@ export type CarriedStanding = { readonly judgement: "established" } | Unjudged;
 
 export type Carried<Lack extends string> = {
   readonly held: "carried";
-  readonly entry: ReadonlyJsonValue;
   readonly lacks: readonly Lack[];
   readonly standing: CarriedStanding;
 };

@@ -594,7 +594,6 @@ describe("the lines hone prune-debt prints", () => {
           file: orderFile.value,
           holding: {
             held: "carried",
-            entry: {},
             lacks: [],
             standing: { judgement: "established" },
             binding: {},

@@ -140,7 +140,6 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
 
   const ZOD_HOLDING: Carried<AuthorisedLocationLack> = {
     held: "carried",
-    entry: { reason: "zod stays here." },
     lacks: ["case", "owes", "whyChain"],
     standing: { judgement: "unjudged", cause: "base-not-measured" },
   };
@@ -152,7 +151,6 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     holding: {
       binding: { "outside-party": { kind: "package", dependency: "zod" } },
       held: "carried",
-      entry: { reason: "zod stays here." },
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "unjudged", cause: "base-not-measured" },
     },

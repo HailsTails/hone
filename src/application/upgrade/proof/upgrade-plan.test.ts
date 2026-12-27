@@ -29,6 +29,7 @@ import {
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/upgrade/create-clause-address.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
+import type { RecordsFormat } from "../../ports/records/records-format.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
 import type { VersionOneReading } from "../../ports/upgrade/version-one-reading.ts";
@@ -151,10 +152,13 @@ const settingsFormatWriting = (): Pick<
     .mockReturnValue(SETTINGS_TEXT),
 });
 
-const PLANNED_DEBT = {
-  file: "hone-records/debt/loop-keyword.json",
-  text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "loop-keyword#loops",\n      "file": "src/a.ts",\n      "note": "legacy loop"\n    }\n  ]\n}\n',
-};
+const RECORDS_TEXT = "the records format's text";
+
+const recordsFormatWriting = (): RecordsFormat => ({
+  mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue(RECORDS_TEXT),
+});
+
+const PLANNED_DEBT = { file: "hone-records/debt/loop-keyword.json", text: RECORDS_TEXT };
 
 const LOOP_DEBT_DOCUMENT = {
   file: "hone-records/debt/loop-keyword.json",
@@ -210,9 +214,10 @@ const createPlanRequest = (
     UpgradePlanRequest,
     "reading" | "answered" | "versionOne" | "projectionFilesOf" | "settingsFile" | "recordsFolder"
   > &
-    Partial<Pick<UpgradePlanRequest, "settingsFormat">>,
+    Partial<Pick<UpgradePlanRequest, "settingsFormat" | "recordsFormat">>,
 ): UpgradePlanRequest => ({
   settingsFormat: settingsFormatWriting(),
+  recordsFormat: recordsFormatWriting(),
   ...request,
 });
 
@@ -583,6 +588,55 @@ describe("createUpgradePlan", () => {
                 values: { edition: "1" },
               },
             ],
+          },
+        },
+      ],
+    ]);
+  });
+
+  it("hands the records format each records document it planned", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const repoPaths = PROJECTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { settingsFile, recordsFolder, projectionFile, srcA } = repoPaths;
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA,
+    });
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const recordsFormat = recordsFormatWriting();
+
+    await createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf,
+        recordsFormat,
+        reading: createReading({
+          selection: fixtures.selection,
+          heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
+        }),
+      }),
+    );
+    const written = vi.mocked(recordsFormat.mapDocumentToText).mock.calls;
+
+    expect(written).toEqual([
+      [
+        {
+          document: {
+            version: 2,
+            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
           },
         },
       ],

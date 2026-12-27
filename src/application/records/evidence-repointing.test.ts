@@ -127,8 +127,8 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -179,8 +179,8 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -253,8 +253,8 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -273,7 +273,7 @@ describe("hone authorise --repoint over a held location", () => {
       content: CONTENT,
     });
 
-    const { calls } = vi.mocked(records.recordsReadingOf).mock;
+    const { calls } = vi.mocked(records.mapDocumentsToReading).mock;
 
     expect(calls).toEqual([
       [{ documents: [otherDocument, addedDocument], content: CONTENT, base: UNMEASURED.base }],
@@ -299,8 +299,8 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -353,8 +353,8 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -390,8 +390,8 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -420,7 +420,6 @@ describe("hone authorise --repoint over a held location", () => {
     const holding: AuthorisedLocation["holding"] = {
       binding: {},
       held: "carried",
-      entry: {},
       lacks: ["case", "owes", "whyChain"],
       standing: { judgement: "established" },
     };
@@ -431,7 +430,7 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValueOnce({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: { ...UNMEASURED, records: [{ place, record: carried }], refused: [duplicate] },
       }),
@@ -456,8 +455,8 @@ describe("hone authorise --repoint over a held location", () => {
     const { file, webhook, recordsFolder } = PATHS;
     const heldDocument = createHeldDocument(file);
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({ outcome: "ok", value: { ...UNMEASURED, records: [], refused: [] } }),
     };
 
@@ -483,7 +482,7 @@ describe("hone authorise --repoint over a held location", () => {
     };
     const elsewhere: RefusedRecord = { ...unread, stated: { ...STATED, file } };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValueOnce({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [unread, elsewhere] },
       }),
@@ -529,7 +528,7 @@ describe("hone authorise --repoint over a held location", () => {
       stated: { ...STATED, file: webhook, ...stated },
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValueOnce({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: { ...UNMEASURED, records: [], refused: [elsewhere] },
       }),
@@ -560,7 +559,7 @@ describe("hone authorise --repoint over a held location", () => {
     const place = { file, index: 0 };
     const location = { ...LOCATION, file: webhook };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValueOnce({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: {
           ...UNMEASURED,
@@ -604,8 +603,8 @@ describe("hone authorise --repoint over a held location", () => {
     };
     const refusal: RecordRefusal = { kind: "no-check-named", symptom: "claimed-type" };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },
@@ -647,7 +646,7 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>().mockReturnValueOnce({
+      mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>().mockReturnValueOnce({
         outcome: "ok",
         value: { ...UNMEASURED, records: [{ place, record: debt }], refused: [duplicate] },
       }),
@@ -679,8 +678,8 @@ describe("hone authorise --repoint over a held location", () => {
       refusals: [{ kind: "duplicate", of: place }],
     };
     const records: ReadRecords["records"] = {
-      recordsReadingOf: vi
-        .fn<HeldRecords["recordsReadingOf"]>()
+      mapDocumentsToReading: vi
+        .fn<HeldRecords["mapDocumentsToReading"]>()
         .mockReturnValueOnce({
           outcome: "ok",
           value: { ...UNMEASURED, records: [{ place, record: location }], refused: [duplicate] },

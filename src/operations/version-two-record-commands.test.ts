@@ -411,11 +411,11 @@ const WRITTEN_EDIT: WrittenRecordsEdit = { write: [], remove: [] };
 
 const createHeld = (request: {
   readonly debtFile: RepoPath;
-  readonly writtenEdit: HeldRecords["writtenEdit"];
+  readonly mapEditToWritten: HeldRecords["mapEditToWritten"];
 }): HeldRecords => ({
   documents: createHeldDocuments(request.debtFile),
-  recordsReadingOf: vi.fn<HeldRecords["recordsReadingOf"]>(),
-  writtenEdit: request.writtenEdit,
+  mapDocumentsToReading: vi.fn<HeldRecords["mapDocumentsToReading"]>(),
+  mapEditToWritten: request.mapEditToWritten,
 });
 
 const CAST_WALKER_BINDING = {
@@ -481,8 +481,8 @@ const createRenameAnsweringInput = (request: {
   const { basket, movedBasket, debtFile, projectionFile, recordsFolder } = request.paths;
   const held = createHeld({
     debtFile,
-    writtenEdit: vi
-      .fn<HeldRecords["writtenEdit"]>()
+    mapEditToWritten: vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT }),
   });
   const input = createOutOfDateProjectionInput({ ...request, projectionFile, recordsFolder });
@@ -531,11 +531,14 @@ const createRenameAnsweringInput = (request: {
 
 const createRenameRun = (
   request: Parameters<typeof createRenameAnsweringInput>[0] & {
-    readonly writtenEdit: HeldRecords["writtenEdit"];
+    readonly mapEditToWritten: HeldRecords["mapEditToWritten"];
   },
 ) => {
   const input = createRenameAnsweringInput(request);
-  const held = createHeld({ debtFile: request.paths.debtFile, writtenEdit: request.writtenEdit });
+  const held = createHeld({
+    debtFile: request.paths.debtFile,
+    mapEditToWritten: request.mapEditToWritten,
+  });
   const apply = vi.fn<RecordsStore["apply"]>().mockReturnValue({ outcome: "ok", value: undefined });
   return {
     held,
@@ -559,18 +562,18 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(areRepoPaths(RENAME_PATHS));
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
     const { request } = createRenameRun({
       repoRoot: repoRoot.value,
       edition: firstEdition.value,
       paths: RENAME_PATHS,
-      writtenEdit,
+      mapEditToWritten,
     });
 
     await runVersionTwoRecordDebt(request);
-    const edited = writtenEdit.mock.calls;
+    const edited = mapEditToWritten.mock.calls;
 
     expect(edited).toEqual([
       [
@@ -603,14 +606,14 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
     assert(firstEdition.outcome === "ok");
     assert(areRepoPaths(RENAME_PATHS));
     const written: WrittenRecordsEdit = { write: [], remove: [] };
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: written });
     const { request, apply } = createRenameRun({
       repoRoot: repoRoot.value,
       edition: firstEdition.value,
       paths: RENAME_PATHS,
-      writtenEdit,
+      mapEditToWritten,
     });
 
     await runVersionTwoRecordDebt(request);
@@ -625,14 +628,14 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(areRepoPaths(RENAME_PATHS));
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
     const { request, held } = createRenameRun({
       repoRoot: repoRoot.value,
       edition: firstEdition.value,
       paths: RENAME_PATHS,
-      writtenEdit,
+      mapEditToWritten,
     });
     const moved = createDebtOnBasket({
       debtFile: RENAME_PATHS.debtFile,
@@ -640,7 +643,7 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
     });
 
     const recorded = await runVersionTwoRecordDebt(request);
-    const read = vi.mocked(held.recordsReadingOf).mock.calls;
+    const read = vi.mocked(held.mapDocumentsToReading).mock.calls;
 
     expect({ recorded, read }).toEqual({
       recorded: {
@@ -689,14 +692,14 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(areRepoPaths(RENAME_PATHS));
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
     const { request, counted } = createLoweringRun({
       repoRoot: repoRoot.value,
       edition: firstEdition.value,
       paths: RENAME_PATHS,
-      writtenEdit,
+      mapEditToWritten,
     });
 
     const recorded = await runVersionTwoRecordDebt(request);
@@ -719,18 +722,18 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(areRepoPaths(RENAME_PATHS));
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
     const { request } = createLoweringRun({
       repoRoot: repoRoot.value,
       edition: firstEdition.value,
       paths: RENAME_PATHS,
-      writtenEdit,
+      mapEditToWritten,
     });
 
     await runVersionTwoRecordDebt(request);
-    const edited = writtenEdit.mock.calls;
+    const edited = mapEditToWritten.mock.calls;
 
     expect(edited).toEqual([
       [
@@ -1734,7 +1737,10 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
 
 const createFolderRun = (request: Parameters<typeof createRenameRun>[0]) => {
   const input = createRenameAnsweringInput(request);
-  const held = createHeld({ debtFile: request.paths.debtFile, writtenEdit: request.writtenEdit });
+  const held = createHeld({
+    debtFile: request.paths.debtFile,
+    mapEditToWritten: request.mapEditToWritten,
+  });
   return { input, held };
 };
 
@@ -1745,7 +1751,7 @@ const createAuthorisingInFolder = (
   const records = createRenameRecords(request.paths);
   const reading: HeldRecords = {
     ...held,
-    recordsReadingOf: () => ({ outcome: "ok", value: records }),
+    mapDocumentsToReading: () => ({ outcome: "ok", value: records }),
   };
   return {
     ...input,
@@ -1767,14 +1773,14 @@ describe("the records folder the input hands in", () => {
     assert(firstEdition.outcome === "ok");
     const paths = { ...RENAME_PATHS, recordsFolder: "config/records" };
     assert(areRepoPaths(paths));
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
     const { input, held } = createFolderRun({
       repoRoot: repoRoot.value,
       edition: firstEdition.value,
       paths,
-      writtenEdit,
+      mapEditToWritten,
     });
     const counted = createCountedDebt({
       debtFile: paths.debtFile,
@@ -1795,7 +1801,7 @@ describe("the records folder the input hands in", () => {
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
-    const edited = writtenEdit.mock.calls;
+    const edited = mapEditToWritten.mock.calls;
 
     expect(edited).toEqual([
       [
@@ -1831,8 +1837,8 @@ describe("the records folder the input hands in", () => {
     assert(firstEdition.outcome === "ok");
     const paths = { ...RENAME_PATHS, recordsFolder: "config/records" };
     assert(areRepoPaths(paths));
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
@@ -1841,11 +1847,11 @@ describe("the records folder the input hands in", () => {
       edition: firstEdition.value,
       paths,
       source: source.value,
-      writtenEdit,
+      mapEditToWritten,
     });
 
     runVersionTwoAuthorise(request);
-    const [call] = writtenEdit.mock.calls;
+    const [call] = mapEditToWritten.mock.calls;
     assert.isDefined(call);
     const [{ edit }] = call;
 
@@ -1867,8 +1873,8 @@ describe("the records folder the input hands in", () => {
     assert(firstEdition.outcome === "ok");
     const paths = { ...RENAME_PATHS, recordsFolder: "config/records" };
     assert(areRepoPaths(paths));
-    const writtenEdit = vi
-      .fn<HeldRecords["writtenEdit"]>()
+    const mapEditToWritten = vi
+      .fn<HeldRecords["mapEditToWritten"]>()
       .mockReturnValue({ outcome: "ok", value: WRITTEN_EDIT });
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
@@ -1877,11 +1883,11 @@ describe("the records folder the input hands in", () => {
       edition: firstEdition.value,
       paths,
       source: source.value,
-      writtenEdit,
+      mapEditToWritten,
     });
 
     runVersionTwoAuthorise(request);
-    const [call] = writtenEdit.mock.calls;
+    const [call] = mapEditToWritten.mock.calls;
     assert.isDefined(call);
     const [{ edit }] = call;
     const [document] = edit.write;

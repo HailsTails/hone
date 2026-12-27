@@ -403,6 +403,11 @@ const SETTINGS_FORMAT: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDo
   mapDocumentToText: () => "the settings format's text",
 };
 
+const RECORDS_FORMAT = {
+  mapDocumentToText: ({ document }: { readonly document: unknown }) =>
+    `${JSON.stringify(document, null, 2)}\n`,
+};
+
 const kindsOfEveryPlannedFileNew = () =>
   vi
     .fn<EntryKindPort["kindOf"]>()
@@ -586,6 +591,7 @@ const createVersionOneRepository = (request: {
   | "repoRoot"
   | "trackedPaths"
   | "settingsFormat"
+  | "recordsFormat"
   | "settingsFile"
   | "recordsFolder"
   | "ruleSetLayout"
@@ -607,6 +613,7 @@ const createVersionOneRepository = (request: {
   trackedPaths: [],
   mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),
   settingsFormat: SETTINGS_FORMAT,
+  recordsFormat: RECORDS_FORMAT,
   settingsFile: request.files.settingsFile,
   recordsFolder: request.files.recordsFolder,
   ruleSetLayout: { removed: [], folders: [] },
