@@ -23,5 +23,15 @@
     "node_modules",
     "delivery/install-proof/consumer-proof",
     "src/infrastructure/engines/eslint/runner/toolchain/eslint-10"
+  ],
+  "include": [
+    "src/infrastructure/engines/eslint/runner/toolchain/**/*.ts",
+    "src/infrastructure/engines/eslint/runner/runner.ts",
+    "src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts",
+    "src/eslint-plugin.ts",
+    "src/reused-eslint-rules.ts",
+    "src/reused-typescript-eslint-rules.ts",
+    "src/reused-typescript-eslint-extended-rules.ts",
+    "**/*.test.ts"
   ]
 }

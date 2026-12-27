@@ -14,9 +14,10 @@
   "author": "Helen G",
   "type": "module",
   "scripts": {
+    "typecheck:core": "tsc --noEmit -p tsconfig.core.json",
     "typecheck:eslint-9": "tsc --noEmit -p tsconfig.eslint-9.json",
     "typecheck:eslint-10": "tsc --noEmit -p tsconfig.eslint-10.json",
-    "typecheck": "pnpm run typecheck:eslint-9 && pnpm run typecheck:eslint-10",
+    "typecheck": "pnpm run typecheck:core && pnpm run typecheck:eslint-9 && pnpm run typecheck:eslint-10",
     "format": "oxfmt && oxfmt",
     "test": "vitest run --config vitest.config.ts",
     "test:managed-agent-auth": "bash delivery/managed-agent/anthropic-request.test.sh",
