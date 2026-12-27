@@ -93,23 +93,18 @@ describe("mapUnavailablePeersToLines", () => {
       peers: [{ ...eslint, found: { state: "installed", version: "9.39.5" } }],
     });
 
-    const judged = judgedStep({
-      label: "eslint-missing project",
-      expectation: { exitCode: 2, output: missing },
-      run: { outcome: "exited", exitCode: 2, output: `${installed.text}\n` },
-    });
+    const expectation = { exitCode: 2, output: missing };
+    const run = { outcome: "exited", exitCode: 2, output: `${installed.text}\n` } as const;
 
-    expect(judged).toEqual({
-      outcome: "failed",
-      error: expect.stringMatching(/^FAIL: eslint-missing project: .+$/u),
-    });
+    const judged = judgedStep({ expectation, run });
+
+    expect(judged.outcome).toBe("failed");
   });
 });
 
 describe("judgedStep", () => {
   it("passes on the expected exit and exactly the expected output", () => {
     const judged = judgedStep({
-      label: "audit check",
       expectation: FAILING,
       run: {
         outcome: "exited",
@@ -119,15 +114,11 @@ describe("judgedStep", () => {
       },
     });
 
-    expect(judged).toEqual({
-      outcome: "ok",
-      value: expect.stringMatching(/^ok: audit check\b.*\b1\b.*$/u),
-    });
+    expect(judged).toEqual({ outcome: "ok", value: null });
   });
 
   it("passes a prose line whatever its wording around the data its pattern names", () => {
     const judged = judgedStep({
-      label: "audit check",
       expectation: FAILING,
       run: {
         outcome: "exited",
@@ -137,22 +128,17 @@ describe("judgedStep", () => {
       },
     });
 
-    expect(judged).toEqual({
-      outcome: "ok",
-      value: expect.stringMatching(/^ok: audit check\b.*\b1\b.*$/u),
-    });
+    expect(judged).toEqual({ outcome: "ok", value: null });
   });
 
   it("fails on an exit mismatch, showing the expected and the captured output", () => {
-    const judged = judgedStep({
-      label: "audit check",
-      expectation: SILENT,
-      run: { outcome: "exited", exitCode: 1, output: "" },
-    });
+    const run = { outcome: "exited", exitCode: 1, output: "" } as const;
+
+    const judged = judgedStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^FAIL: audit check: .*\b0\b.*"".*\b1\b.*""$/u),
+      error: { kind: "not-as-expected", expectation: SILENT, run },
     });
   });
 
@@ -196,62 +182,46 @@ describe("judgedStep", () => {
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail",
     },
   ])("fails when $change differs, even with the verdict kept", ({ output }) => {
-    const judged = judgedStep({
-      label: "audit check",
-      expectation: FAILING,
-      run: { outcome: "exited", exitCode: 1, output },
-    });
+    const run = { outcome: "exited", exitCode: 1, output } as const;
+
+    const judged = judgedStep({ expectation: FAILING, run });
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^FAIL: audit check: .+$/u),
-    });
-  });
-
-  it("shows each expected line, a prose line by its pattern, beside the output it got", () => {
-    const judged = judgedStep({
-      label: "audit check",
-      expectation: {
-        exitCode: 1,
-        output: [
-          { kind: "prose", pattern: /^kept: .+$/u },
-          { kind: "exact", text: "verdict: fail" },
-        ],
-      },
-      run: { outcome: "exited", exitCode: 0, output: "verdict: pass\n" },
-    });
-
-    expect(judged).toEqual({
-      outcome: "failed",
-      error: expect.stringMatching(
-        /^FAIL: audit check: .*\b1\b.*"\^kept: \.\+\$\\nverdict: fail\\n".*\b0\b.*"verdict: pass\\n"$/u,
-      ),
+      error: { kind: "not-as-expected", expectation: FAILING, run },
     });
   });
 
   it("fails an expectation of no output on any output", () => {
-    const judged = judgedStep({
-      label: "audit project",
-      expectation: SILENT,
-      run: { outcome: "exited", exitCode: 0, output: "a written\n" },
-    });
+    const run = { outcome: "exited", exitCode: 0, output: "a written\n" } as const;
+
+    const judged = judgedStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^FAIL: audit project: .*\b0\b.*"".*\b0\b.*"a written\\n"$/u),
+      error: { kind: "not-as-expected", expectation: SILENT, run },
     });
   });
 
   it("fails a run that did not exit", () => {
-    const judged = judgedStep({
-      label: "audit project",
-      expectation: SILENT,
-      run: { outcome: "not-exited", detail: "spawn ENOENT" },
-    });
+    const run = {
+      outcome: "not-exited",
+      cause: {
+        kind: "run-failed",
+        failure: {
+          kind: "launch-failed",
+          parserText: { kind: "parser-text", parser: "node", text: "spawn ENOENT" },
+          stdout: "",
+          stderr: "",
+        },
+      },
+    } as const;
+
+    const judged = judgedStep({ expectation: SILENT, run });
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^FAIL: audit project: .*\b0\b.*"".*: spawn ENOENT$/u),
+      error: { kind: "not-as-expected", expectation: SILENT, run },
     });
   });
 });
@@ -383,10 +353,7 @@ describe("readToolchainPins, over this package's own package.json read as a buil
 
     expect(pins).toEqual({
       outcome: "failed",
-      error: {
-        kind: "manifest-invalid",
-        detail: expect.stringMatching(/\bjiti$/u),
-      },
+      error: { kind: "loader-pin-missing", loader: "jiti" },
     });
   });
 
@@ -405,10 +372,7 @@ describe("readToolchainPins, over this package's own package.json read as a buil
 
     expect(toolchainPins).toEqual({
       outcome: "failed",
-      error: {
-        kind: "manifest-invalid",
-        detail: expect.stringMatching(/\btypescript-floor\b.* typescript$/u),
-      },
+      error: { kind: "peer-pin-missing", peer: "typescript", pinName: "typescript-floor" },
     });
   });
 
@@ -422,10 +386,10 @@ describe("readToolchainPins, over this package's own package.json read as a buil
     expect(toolchainPins).toEqual({
       outcome: "failed",
       error: {
-        kind: "manifest-invalid",
-        detail: expect.stringMatching(
-          /\btypescript-floor\b.* npm:typescript-legacy@4\.8\.4\b.* typescript$/u,
-        ),
+        kind: "pin-not-an-alias",
+        peer: "typescript",
+        pin: "npm:typescript-legacy@4.8.4",
+        pinName: "typescript-floor",
       },
     });
   });
@@ -439,7 +403,7 @@ describe("readToolchainPins, over this package's own package.json read as a buil
 
     expect(toolchainPins).toEqual({
       outcome: "failed",
-      error: { kind: "manifest-invalid", detail: "typescript is not a declared peer" },
+      error: { kind: "peer-undeclared", peer: "typescript" },
     });
   });
 });
@@ -505,10 +469,7 @@ describe("the pnpm a consumer installs with", () => {
 
     expect(packageManagerPin).toEqual({
       outcome: "failed",
-      error: {
-        kind: "manifest-invalid",
-        detail: "the package pins no packageManager for a consumer to install with",
-      },
+      error: { kind: "package-manager-unpinned", key: "packageManager" },
     });
   });
 
@@ -527,10 +488,7 @@ describe("the pnpm a consumer installs with", () => {
 
     expect(minimumReleaseAge).toEqual({
       outcome: "failed",
-      error: {
-        kind: "manifest-invalid",
-        detail: "pnpm-workspace.yaml sets no minimumReleaseAge for a consumer to install under",
-      },
+      error: { kind: "release-age-unset", key: "minimumReleaseAge" },
     });
   });
 
@@ -568,9 +526,12 @@ describe("readInstalledVersion", () => {
     expect(refusedVersions).toEqual([
       {
         outcome: "failed",
-        error: { kind: "manifest-invalid", detail: "its package.json names no version" },
+        error: { kind: "version-unnamed", key: "version" },
       },
-      { outcome: "failed", error: { kind: "manifest-invalid", detail: expect.any(String) } },
+      {
+        outcome: "failed",
+        error: { kind: "parser-text", parser: "json", text: expect.any(String) },
+      },
     ]);
   });
 });

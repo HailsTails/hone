@@ -6,7 +6,6 @@ import {
   type ExecutionPolicy,
   type ExecutionPort,
 } from "../../src/infrastructure/node/process/execution-port.ts";
-import { mapExecutionFailureToText } from "../../src/infrastructure/printed-report/execution-failure-text.ts";
 import type { StepRun } from "./install-proof-plan.ts";
 
 export const LARGEST_PROOF_OUTPUT_BYTES = 1024 * 1024;
@@ -31,14 +30,17 @@ export const createCommandRunPort = (options: {
   run: (request) => {
     const directory = absolutePathSchema.safeParse(request.directory);
     if (!directory.success) {
-      return { outcome: "not-exited", detail: `${request.directory} is not an absolute path` };
+      return {
+        outcome: "not-exited",
+        cause: { kind: "directory-not-absolute", directory: request.directory },
+      };
     }
     const ran = options.executions[request.command].run({
       arguments: request.arguments,
       cwd: directory.data,
     });
     return ran.outcome === "failed"
-      ? { outcome: "not-exited", detail: mapExecutionFailureToText({ failure: ran.error }) }
+      ? { outcome: "not-exited", cause: { kind: "run-failed", failure: ran.error } }
       : {
           outcome: "exited",
           exitCode: ran.value.status,
