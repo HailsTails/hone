@@ -1,5 +1,5 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { InstallRootCause, LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY, type InstallEntry } from "./install-layout.ts";
@@ -11,10 +11,10 @@ export type InstallRootUnresolvable = Extract<
 
 const createInstallRootUnresolvable = (request: {
   readonly url: string;
-  readonly detail: string;
+  readonly cause: InstallRootCause;
 }): { readonly outcome: "failed"; readonly error: InstallRootUnresolvable } => ({
   outcome: "failed",
-  error: { kind: "install-root-unresolvable", url: request.url, detail: request.detail },
+  error: { kind: "install-root-unresolvable", url: request.url, cause: request.cause },
 });
 
 export const mapEntryToInstallRoot = (request: {
@@ -26,7 +26,7 @@ export const mapEntryToInstallRoot = (request: {
   if (entryFile.outcome === "failed") {
     return createInstallRootUnresolvable({
       url: entryFile.error.url,
-      detail: entryFile.error.detail,
+      cause: { kind: "entry-unresolved", detail: entryFile.error.detail },
     });
   }
   const foldersAbove = FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY[request.entry];
@@ -39,7 +39,7 @@ export const mapEntryToInstallRoot = (request: {
   if (resolved.outcome === "failed") {
     return createInstallRootUnresolvable({
       url: request.moduleUrl,
-      detail: `the install root, ${foldersAbove} folders above the entry file's own folder, is not an absolute path`,
+      cause: { kind: "root-not-absolute", foldersAbove },
     });
   }
   return resolved;

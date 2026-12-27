@@ -34,7 +34,7 @@ describe("mapRootResolutionToToolchainLoad", () => {
         error: {
           kind: "install-root-unresolvable",
           url: "https://example.invalid/runner.js",
-          detail: "the text is not a file: URL",
+          cause: { kind: "entry-unresolved", detail: "the text is not a file: URL" },
         },
       },
       load,

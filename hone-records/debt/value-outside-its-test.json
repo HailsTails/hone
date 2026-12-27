@@ -13,11 +13,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/speed-baseline/node-adapter.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/run/planned-assessment.test.ts",
       "findings": 1
     },

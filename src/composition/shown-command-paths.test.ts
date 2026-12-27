@@ -22,7 +22,7 @@ const PATHS = {
 const UNRESOLVED: LoadFailure = {
   kind: "install-root-unresolvable",
   url: "data:text/javascript,",
-  detail: "no package",
+  cause: { kind: "entry-unresolved", detail: "the text is not a file: URL" },
 };
 
 describe("withShownPaths", () => {

@@ -13,6 +13,7 @@ import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
+import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 
 type UpgradeWording = { readonly upgradeCommand: string | undefined };
@@ -71,7 +72,11 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
   "arguments-invalid": mapDetailToFields,
   "git-failed": ({ failure }) => [failure.kind, ...mapGitFailedDetailToFields(failure)],
   "unexpected-error": mapDetailToFields,
-  "install-root-unresolvable": ({ failure }) => [failure.kind, failure.url, failure.detail],
+  "install-root-unresolvable": ({ failure }) => [
+    failure.kind,
+    failure.url,
+    mapInstallRootCauseToText(failure),
+  ],
   "file-unreadable": mapPathAndDetailToFields,
   "file-malformed": ({ failure }) => [
     failure.kind,

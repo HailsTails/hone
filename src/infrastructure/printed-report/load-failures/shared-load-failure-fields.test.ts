@@ -55,6 +55,19 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: ["arguments-invalid", "--repo needs a value"],
     },
     {
+      name: "install-root-unresolvable",
+      failure: {
+        kind: "install-root-unresolvable",
+        url: "file:///hone/src/hone.ts",
+        cause: { kind: "root-not-absolute", foldersAbove: 2 },
+      },
+      fields: [
+        "install-root-unresolvable",
+        "file:///hone/src/hone.ts",
+        expect.stringMatching(/\b2\b/u),
+      ],
+    },
+    {
       name: "git-failed",
       failure: {
         kind: "git-failed",

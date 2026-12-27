@@ -20,16 +20,15 @@ describe("mapGitFaultToText", () => {
     expect(text).toBe("\n  fatal: bad object main  \nhint: fetch it");
   });
 
-  it("gives words that no typed case carries yet as they are", () => {
-    const text = mapGitFaultToText({ fault: { kind: "unconverted", text: "spawnSync ENOBUFS" } });
+  it("names the signal that ended git, then what git wrote before it ended", () => {
+    const text = mapGitFaultToText({
+      fault: {
+        kind: "run-failed",
+        failure: { kind: "terminated", signal: "SIGKILL", stdout: "", stderr: "fatal: index.lock" },
+      },
+    });
 
-    expect(text).toBe("spawnSync ENOBUFS");
-  });
-
-  it("names the signal that ended git", () => {
-    const text = mapGitFaultToText({ fault: { kind: "ended-by-signal", signal: "SIGKILL" } });
-
-    expect(text).toMatch(/\bSIGKILL\b/u);
+    expect(text).toMatch(/\bSIGKILL\b[\s\S]*fatal: index\.lock/u);
   });
 
   it("names the listed path that no repository path can hold", () => {
@@ -68,8 +67,12 @@ describe("mapGitFaultToReason", () => {
   });
 
   it.each<{ readonly fault: GitFault }>([
-    { fault: { kind: "unconverted", text: "ENOBUFS" } },
-    { fault: { kind: "ended-by-signal", signal: "SIGKILL" } },
+    {
+      fault: {
+        kind: "run-failed",
+        failure: { kind: "timed-out", stdout: "", stderr: "fatal: index.lock" },
+      },
+    },
     { fault: { kind: "path-not-a-repo-path", path: "../outside.ts" } },
     { fault: { kind: "commit-name-incomplete" } },
     { fault: { kind: "rename-listing-incomplete" } },

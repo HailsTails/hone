@@ -9,8 +9,9 @@ import {
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
-import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
+import { runInTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import {
   type CoveringTsconfig,
@@ -232,7 +233,7 @@ const runTypedBatches = (
 const runInTemporaryFolder = (
   request: TypedRequest & { readonly tsconfigs: ReadonlyMap<RepoPath, CoveringTsconfig> },
 ): Result<TypedObservation, RunnerFailure> => {
-  const ran = withTemporaryDirectory({
+  const ran = runInTemporaryDirectory({
     outside: request.repoRoot,
     use: (folder): Result<TypedObservation, RunnerFailure> => {
       const config = path.join({ segments: [folder, ".oxlintrc.json"] });
@@ -247,7 +248,9 @@ const runInTemporaryFolder = (
   });
   if (ran.outcome === "ok") return ran;
   return ran.error.kind === "temporary-directory-failed"
-    ? createToolFailure({ detail: ran.error.detail })
+    ? createToolFailure({
+        detail: mapTemporaryDirectoryFailureToText({ failure: ran.error.failure }),
+      })
     : { outcome: "failed", error: ran.error };
 };
 

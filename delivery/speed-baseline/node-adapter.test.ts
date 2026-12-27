@@ -15,7 +15,6 @@ import {
   mapCheckToEnvironment,
 } from "./node-adapter.ts";
 
-const PATH_NAME = "PATH";
 const TMPDIR_NAME = "TMPDIR";
 const TEMP_NAME = "TEMP";
 const TMP_NAME = "TMP";
@@ -79,6 +78,39 @@ describe("createHoneCheckPort run", () => {
           },
         ],
       ],
+    });
+  });
+
+  it("carries what the check wrote when its run ends past the time limit", () => {
+    const roots = everyOk({
+      entries: ["/work/hone.js", "/work/copy", "/work/copy/.hone-speed-temporary"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [honeEntry, copy, temporaryFolder] = roots.value;
+    const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "timed-out", stdout: "", stderr: "walking 812 files\n" },
+    });
+    const checks = createHoneCheckPort({
+      createExecution: vi
+        .fn<
+          (request: { readonly temporaryFolder: AbsolutePath }) => ExecutionPort<"captured", "none">
+        >()
+        .mockReturnValue({ run }),
+      cpuTimeReportUrl: "file:///work/hone/cpu-time-report.ts",
+    });
+
+    const measured = checks.run({
+      command: honeEntry,
+      repo: copy,
+      baseRevision: "a4af1c897",
+      temporaryFolder: temporaryFolder,
+    });
+
+    expect(measured).toEqual({
+      outcome: "failed",
+      error: { kind: "check-unlaunched", detail: expect.stringMatching(/\nwalking 812 files$/u) },
     });
   });
 
@@ -472,14 +504,14 @@ describe("mapCheckToEnvironment", () => {
     assert(temporaryFolder.outcome === "ok");
 
     const environment = mapCheckToEnvironment({
-      ambient: { [PATH_NAME]: "/usr/bin", [TMPDIR_NAME]: "/tmp" },
+      ambient: { ["PATH"]: "/usr/bin", [TMPDIR_NAME]: "/tmp" },
       temporaryFolder: temporaryFolder.value,
       nodeOptions: [],
       variables: { [OXLINT_LAUNCHES_NAME]: "/work/copy/.hone-speed-temporary/oxlint-launches" },
     });
 
     expect(environment).toEqual({
-      [PATH_NAME]: "/usr/bin",
+      ["PATH"]: "/usr/bin",
       [TMPDIR_NAME]: "/work/copy/.hone-speed-temporary",
       [TEMP_NAME]: "/work/copy/.hone-speed-temporary",
       [TMP_NAME]: "/work/copy/.hone-speed-temporary",

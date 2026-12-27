@@ -9,6 +9,7 @@ import {
   type ExecutionExit,
   type ExecutionPort,
 } from "../../src/infrastructure/node/process/execution-port.ts";
+import { mapExecutionFailureToText } from "../../src/infrastructure/printed-report/execution-failure-text.ts";
 import { mapExecutionToCommandResult } from "./command-result.ts";
 import { mapOutputToCheckOutput, mapOutputToCpuTime } from "./cpu-time-line.ts";
 import type { HoneCheckFailure, HoneCheckPort } from "./hone-check-port.ts";
@@ -99,7 +100,13 @@ const mapCheckRunToVerdict = (request: {
 }): Result<ExecutionExit<"captured", "none">, HoneCheckFailure> => {
   const { run } = request;
   if (run.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "check-unlaunched", detail: run.error.detail } };
+    return {
+      outcome: "failed",
+      error: {
+        kind: "check-unlaunched",
+        detail: mapExecutionFailureToText({ failure: run.error }),
+      },
+    };
   }
   return CHECK_VERDICT_STATUSES.includes(run.value.status)
     ? run

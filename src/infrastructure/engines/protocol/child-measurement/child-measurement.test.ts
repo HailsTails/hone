@@ -65,11 +65,9 @@ describe("createChildEnginesStage", () => {
         outcome: "failed",
         error: {
           kind: "launch-failed",
-          detail: "spawn ENOENT",
+          parserText: { kind: "parser-text", parser: "node", text: "spawn ENOENT" },
           stdout: "",
           stderr: "",
-          code: "ENOENT",
-          signal: undefined,
         },
       }),
     };

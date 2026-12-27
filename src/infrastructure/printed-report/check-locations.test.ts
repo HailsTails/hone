@@ -89,7 +89,7 @@ describe("checkLocationsFor", () => {
       error: {
         kind: "install-root-unresolvable",
         url: "https://example.invalid/src/hone.ts",
-        detail: expect.any(String),
+        cause: { kind: "entry-unresolved", detail: "the text is not a file: URL" },
       },
     });
   });

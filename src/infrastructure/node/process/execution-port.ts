@@ -8,8 +8,14 @@ import {
 
 import { z } from "zod";
 
+import type {
+  ExecutionFailure,
+  ExecutionOutput,
+} from "../../../domain/process/execution-failure.ts";
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import { createNodeText } from "../node-text.ts";
 import { type CommandShimLaunch, createCommandShimLaunch } from "./command-shim-launch.ts";
 import { mapBytesToText } from "./lossless-text.ts";
 import { openReplyPipe, readReplyPipe } from "./reply-pipe.ts";
@@ -37,21 +43,6 @@ export type ExecutionExit<Stdout extends ExecutionStdout, ReplyPipe extends Exec
   readonly stderr: string;
 } & StdoutExit<Stdout> &
   ReplyExit<ReplyPipe>;
-
-export type ExecutionFailure = {
-  readonly kind:
-    | "policy-invalid"
-    | "launch-failed"
-    | "timed-out"
-    | "output-limit-exceeded"
-    | "terminated"
-    | "host-failed";
-  readonly detail: string;
-  readonly stdout: string;
-  readonly stderr: string;
-  readonly code: string | undefined;
-  readonly signal: string | undefined;
-};
 
 export type ExecutionRequest = {
   readonly arguments: readonly string[];
@@ -120,14 +111,12 @@ const policySchema = z
   })
   .readonly();
 
-const hostDiagnosticsSchema = z.object({
+const hostOutputSchema = z.object({
   stdout: z.string().catch(""),
   stderr: z.string().catch(""),
-  code: z.string().optional().catch(undefined),
-  signal: z.string().optional().catch(undefined),
 });
 
-const EMPTY_DIAGNOSTICS = { stdout: "", stderr: "", code: undefined, signal: undefined };
+const NO_OUTPUT: ExecutionOutput = { stdout: "", stderr: "" };
 
 const failedExecution = (
   error: ExecutionFailure,
@@ -136,22 +125,30 @@ const failedExecution = (
   readonly error: ExecutionFailure;
 } => ({ outcome: "failed", error });
 
-const failureDetail = (request: { readonly thrown: unknown }): string =>
-  request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
+const createZodText = (request: { readonly error: z.ZodError }): ParserText<"zod"> => ({
+  kind: "parser-text",
+  parser: "zod",
+  text: z.prettifyError(request.error),
+});
 
-const launchFailureKind = (request: {
-  readonly code: string | undefined;
-}): ExecutionFailure["kind"] => {
-  if (request.code === "ETIMEDOUT") return "timed-out";
-  if (request.code === "ENOBUFS") return "output-limit-exceeded";
-  return "launch-failed";
+const createLaunchFailure = (request: {
+  readonly launchError: NodeJS.ErrnoException;
+  readonly output: ExecutionOutput;
+}): ExecutionFailure => {
+  if (request.launchError.code === "ETIMEDOUT") return { ...request.output, kind: "timed-out" };
+  if (request.launchError.code === "ENOBUFS") {
+    return { ...request.output, kind: "output-limit-exceeded" };
+  }
+  return {
+    ...request.output,
+    kind: "launch-failed",
+    parserText: createNodeText({ thrown: request.launchError }),
+  };
 };
-
-type ExecutionDiagnostics = Pick<ExecutionFailure, "stdout" | "stderr" | "code" | "signal">;
 
 type ChannelReading = {
   readonly spawned: SpawnSyncReturns<string>;
-  readonly diagnostics: ExecutionDiagnostics;
+  readonly output: ExecutionOutput;
 };
 
 const STDOUT_READERS: {
@@ -159,7 +156,7 @@ const STDOUT_READERS: {
     request: ChannelReading,
   ) => Result<StdoutExit<Stdout>, ExecutionFailure>;
 } = {
-  captured: (request) => ({ outcome: "ok", value: { stdout: request.diagnostics.stdout } }),
+  captured: (request) => ({ outcome: "ok", value: { stdout: request.output.stdout } }),
   "passed-through": () => ({ outcome: "ok", value: {} }),
 };
 
@@ -173,15 +170,11 @@ const REPLY_READERS: {
     const reply = readReplyPipe({ output: request.spawned.output });
     return reply !== undefined
       ? { outcome: "ok", value: { reply } }
-      : failedExecution({
-          ...request.diagnostics,
-          kind: "host-failed",
-          detail: "the process exited without a readable reply pipe",
-        });
+      : failedExecution({ ...request.output, kind: "reply-unread" });
   },
 };
 
-const nativeOutcome = <
+const mapSpawnedToExecution = <
   Stdout extends ExecutionStdout,
   ReplyPipe extends ExecutionReplyPipe,
 >(request: {
@@ -191,37 +184,27 @@ const nativeOutcome = <
 }): Result<ExecutionExit<Stdout, ReplyPipe>, ExecutionFailure> => {
   const { spawned } = request;
   const launchError: NodeJS.ErrnoException | undefined = spawned.error;
-  const diagnostics = {
+  const output = {
     stdout: typeof spawned.stdout === "string" ? spawned.stdout : "",
     stderr: typeof spawned.stderr === "string" ? spawned.stderr : "",
-    code: launchError?.code,
-    signal: spawned.signal ?? undefined,
   };
-  if (launchError !== undefined) {
-    return failedExecution({
-      ...diagnostics,
-      kind: launchFailureKind({ code: launchError.code }),
-      detail: launchError.message,
-    });
-  }
+  if (launchError !== undefined)
+    return failedExecution(createLaunchFailure({ launchError, output }));
   if (spawned.status === null) {
-    return failedExecution({
-      ...diagnostics,
-      kind: spawned.signal === null ? "host-failed" : "terminated",
-      detail:
-        spawned.signal === null
-          ? "the process reported no exit status or signal"
-          : `the process was ended by signal ${spawned.signal}`,
-    });
+    return failedExecution(
+      spawned.signal === null
+        ? { ...output, kind: "exit-unreported" }
+        : { ...output, kind: "terminated", signal: spawned.signal },
+    );
   }
-  const reading = { spawned, diagnostics };
+  const reading = { spawned, output };
   const stdout = STDOUT_READERS[request.stdout](reading);
   if (stdout.outcome === "failed") return stdout;
   const reply = REPLY_READERS[request.replyPipe](reading);
   if (reply.outcome === "failed") return reply;
   return {
     outcome: "ok",
-    value: { status: spawned.status, stderr: diagnostics.stderr, ...stdout.value, ...reply.value },
+    value: { status: spawned.status, stderr: output.stderr, ...stdout.value, ...reply.value },
   };
 };
 
@@ -259,7 +242,7 @@ export const createExecutionSpawn =
   (request) => {
     try {
       const launched = createSpawnLaunch({ ...request, platform: options.platform });
-      return nativeOutcome({
+      return mapSpawnedToExecution({
         spawned: options.spawnProvider({
           command: launched.command,
           commandArguments: launched.commandArguments,
@@ -280,15 +263,13 @@ export const createExecutionSpawn =
         replyPipe: request.replyPipe,
       });
     } catch (thrown) {
-      const parsedDiagnostics = hostDiagnosticsSchema.safeParse(thrown);
-      const diagnostics = parsedDiagnostics.success ? parsedDiagnostics.data : EMPTY_DIAGNOSTICS;
+      const parsedOutput = hostOutputSchema.safeParse(thrown);
+      const output = parsedOutput.success ? parsedOutput.data : NO_OUTPUT;
       return failedExecution({
-        stdout: diagnostics.stdout,
-        stderr: diagnostics.stderr,
-        code: diagnostics.code,
-        signal: diagnostics.signal,
+        stdout: output.stdout,
+        stderr: output.stderr,
         kind: "host-failed",
-        detail: failureDetail({ thrown }),
+        parserText: createNodeText({ thrown }),
       });
     }
   };
@@ -307,9 +288,8 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
     const parsedAmbient = executionEnvironmentSchema.safeParse(options.ambientEnvironment);
     if (!parsedAmbient.success) {
       return failedExecution({
-        ...EMPTY_DIAGNOSTICS,
         kind: "policy-invalid",
-        detail: z.prettifyError(parsedAmbient.error),
+        parserText: createZodText({ error: parsedAmbient.error }),
       });
     }
     const { executable, environment, timeoutMilliseconds, maximumOutputBytes, stdout, replyPipe } =
@@ -326,16 +306,11 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
           value: { ...parsedPolicy.data, launch: options.launch, stdout, replyPipe },
         }
       : failedExecution({
-          ...EMPTY_DIAGNOSTICS,
           kind: "policy-invalid",
-          detail: z.prettifyError(parsedPolicy.error),
+          parserText: createZodText({ error: parsedPolicy.error }),
         });
   } catch (thrown) {
-    return failedExecution({
-      ...EMPTY_DIAGNOSTICS,
-      kind: "policy-invalid",
-      detail: failureDetail({ thrown }),
-    });
+    return failedExecution({ kind: "policy-invalid", parserText: createNodeText({ thrown }) });
   }
 };
 

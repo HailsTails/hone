@@ -95,7 +95,7 @@ describe("mapEntryToInstallRoot", () => {
       error: {
         kind: "install-root-unresolvable",
         url: "https://example.invalid/src/hone.ts",
-        detail: "the text is not a file: URL",
+        cause: { kind: "entry-unresolved", detail: "the text is not a file: URL" },
       },
     });
   });
@@ -121,8 +121,7 @@ describe("mapEntryToInstallRoot", () => {
       error: {
         kind: "install-root-unresolvable",
         url: "file:///install/src/infrastructure/engines/walker/runner/runner.js",
-        detail:
-          "the install root, 5 folders above the entry file's own folder, is not an absolute path",
+        cause: { kind: "root-not-absolute", foldersAbove: 5 },
       },
     });
   });

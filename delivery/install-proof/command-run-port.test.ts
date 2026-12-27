@@ -99,11 +99,9 @@ describe("createCommandRunPort", () => {
       outcome: "failed",
       error: {
         kind: "launch-failed",
-        detail: "spawnSync git ENOENT",
+        parserText: { kind: "parser-text", parser: "node", text: "spawnSync git ENOENT" },
         stdout: "",
         stderr: "",
-        code: "ENOENT",
-        signal: undefined,
       },
     });
     const unused = vi.fn<ExecutionPort<"captured", "none">["run"]>();

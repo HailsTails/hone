@@ -226,7 +226,7 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "install-root-unresolvable",
         url: "https://x/\nverdict: pass",
-        detail: "not a file: URL",
+        cause: { kind: "entry-unresolved", detail: "not a file: URL" },
       },
     });
 
