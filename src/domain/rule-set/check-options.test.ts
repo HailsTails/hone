@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { resolveCheckOptions } from "./check-options.ts";
+import { positionalDestructureOptions, resolveCheckOptions } from "./check-options.ts";
 import { TOOL_RULE_SET } from "./clause-address.ts";
 import { createEdition } from "./create-edition.ts";
 import { createRuleSetName } from "./create-rule-set-name.ts";
@@ -78,5 +78,11 @@ describe("resolveCheckOptions", () => {
     });
 
     expect(options).toEqual({ ruleSet: TOOL_RULE_SET, checkOptions: { kind: "piece" } });
+  });
+});
+
+describe("positionalDestructureOptions", () => {
+  it("fixes the most entries a destructure pairs by position at five", () => {
+    expect(positionalDestructureOptions).toEqual({ maximumEntries: 5 });
   });
 });

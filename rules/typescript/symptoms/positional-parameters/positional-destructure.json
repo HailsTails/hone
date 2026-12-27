@@ -1,0 +1,4 @@
+{
+  "misses": "an array assignment pattern such as `[a, b, c, d, e, f] = row`; positional pairing spread over separate index reads; and declaration files (`.d.ts`), which the check does not read.",
+  "settingsTracedTo": "the maximum of five entries, fixed in Hone's walker check options: the advisor's ruling on #1368 (16 Dec), set where review drew the line on routine item 5."
+}
