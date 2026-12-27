@@ -13,8 +13,10 @@ import { createDefaultFileTextPort } from "./infrastructure/node/file-system/fil
 import { mapEntryToInstallRoot } from "./infrastructure/node/modules/install-root.ts";
 import { createDefaultModuleLoaderPort } from "./infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
-import { mapLoadFailureToDetail } from "./infrastructure/printed-report/load-failures/load-failure-text.ts";
-import { mapTeamRuleSetFaultToText } from "./infrastructure/printed-report/team-rule-set-fault-text.ts";
+import {
+  mapConformanceSetupProblemToFailure,
+  mapSetupResultToPublished,
+} from "./infrastructure/printed-report/conformance-setup-problem-text.ts";
 
 export type { CheckBinding } from "./domain/runner/check-binding.ts";
 
@@ -39,43 +41,42 @@ const modules = createDefaultModuleLoaderPort({});
 const examples = createNamedCheckExamplesRepository({ fileText, path });
 const load = createRunnerLoader({ runnerModuleOf: runnerModuleAt });
 
-export const createRepoPath: CreateRepoPath = checkConformance.createRepoPath;
+export const createRepoPath: CreateRepoPath = (request) =>
+  mapSetupResultToPublished({ result: checkConformance.createRepoPath(request) });
 
 export const readCheckUnderTest: ReadCheckUnderTest = (request) =>
   installRoot.outcome === "failed"
     ? {
         outcome: "failed",
-        error: {
-          kind: "rule-set-unloadable",
-          detail: mapLoadFailureToDetail({ failure: installRoot.error }),
-        },
+        error: mapConformanceSetupProblemToFailure({
+          problem: { kind: "rule-set-unloadable", failure: installRoot.error },
+        }),
       }
-    : checkConformance.readCheckUnderTest({
-        ...request,
-        installRoot: installRoot.value,
-        path,
-        examples,
-        mapLoadFailureToDetail,
-        mapTeamRuleSetFaultToText,
+    : mapSetupResultToPublished({
+        result: checkConformance.readCheckUnderTest({
+          ...request,
+          installRoot: installRoot.value,
+          path,
+          examples,
+        }),
       });
 
 export const runCheckConformance: RunCheckConformance = (request) =>
   installRoot.outcome === "failed"
     ? Promise.resolve({
         outcome: "failed",
-        error: {
-          kind: "runner-unloadable",
-          detail: mapLoadFailureToDetail({ failure: installRoot.error }),
-        },
+        error: mapConformanceSetupProblemToFailure({
+          problem: { kind: "runner-unloadable", failure: installRoot.error },
+        }),
       })
-    : checkConformance.runCheckConformance({
-        ...request,
-        installRoot: installRoot.value,
-        examples,
-        mapLoadFailureToDetail,
-        mapTeamRuleSetFaultToText,
-        path,
-        modules,
-        enginePort: { load, conform: runBindingConformance },
-        moduleExtension: moduleExtensionOf({ moduleUrl }),
-      });
+    : checkConformance
+        .runCheckConformance({
+          ...request,
+          installRoot: installRoot.value,
+          examples,
+          path,
+          modules,
+          enginePort: { load, conform: runBindingConformance },
+          moduleExtension: moduleExtensionOf({ moduleUrl }),
+        })
+        .then((conformance) => mapSetupResultToPublished({ result: conformance }));

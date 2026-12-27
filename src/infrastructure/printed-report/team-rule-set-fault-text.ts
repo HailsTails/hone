@@ -1,4 +1,3 @@
-import type { MapTeamRuleSetFaultToText } from "../../application/ports/report/team-rule-set-fault-text.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { RULE_SET_SUFFIX_SEPARATOR } from "../../domain/rule-set/rule-set-facts.ts";
 import type { TeamRuleSetFault } from "../../domain/rule-set/team-rule-set-fault.ts";
@@ -16,5 +15,8 @@ const TEAM_RULE_SET_FAULT_FIELDS: FailureFieldsTable<TeamRuleSetFault, unknown> 
   ],
 };
 
-export const mapTeamRuleSetFaultToText: MapTeamRuleSetFaultToText = ({ fault }) =>
-  mapFailureToText({ table: TEAM_RULE_SET_FAULT_FIELDS, wording: { failure: fault } });
+export const mapTeamRuleSetFaultToText = ({
+  fault,
+}: {
+  readonly fault: TeamRuleSetFault;
+}): string => mapFailureToText({ table: TEAM_RULE_SET_FAULT_FIELDS, wording: { failure: fault } });
