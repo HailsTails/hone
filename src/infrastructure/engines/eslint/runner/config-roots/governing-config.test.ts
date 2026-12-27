@@ -1,11 +1,10 @@
-import { assert, describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type {
@@ -56,10 +55,10 @@ const PACKAGE_GOVERNING = {
 
 const FILE_IGNORED: Result<IgnoredState, RunnerFailure> = { outcome: "ok", value: "ignored" };
 
-const teamQuery = (configs: Readonly<Record<string, ConfigFileSearch>>): QueryInstance => ({
+const teamQuery = (configFileOf: Mock<QueryInstance["configFileOf"]>) => ({
   ignoredState: vi.fn<QueryInstance["ignoredState"]>(),
   ruleState: vi.fn<QueryInstance["ruleState"]>(),
-  configFileOf: ({ file }) => Promise.resolve(configs[file]),
+  configFileOf,
 });
 
 const portOver = (ignoredByConfig: EslintPort["ignoredByConfig"]): EslintPort => ({
@@ -84,12 +83,22 @@ const createLookup = (request: {
   path: PATH,
 });
 
-const FIXTURE_TEAM = teamQuery({ "fixtures/bad": ROOT_CONFIG });
+const createFixtureTeam = (config: ConfigFileSearch) =>
+  teamQuery(
+    vi
+      .fn<QueryInstance["configFileOf"]>()
+      .mockResolvedValueOnce(config)
+      .mockResolvedValue({ kind: "unknown" }),
+  );
 
-const PACKAGE_FIXTURE_TEAM = teamQuery({
-  "packages/a/fixtures/bad": PACKAGE_CONFIG,
-  "packages/a": ROOT_CONFIG,
-});
+const createPackageFixtureTeam = () =>
+  teamQuery(
+    vi
+      .fn<QueryInstance["configFileOf"]>()
+      .mockResolvedValueOnce(PACKAGE_CONFIG)
+      .mockResolvedValueOnce(ROOT_CONFIG)
+      .mockResolvedValue({ kind: "unknown" }),
+  );
 
 describe("governingConfigIgnores, whether a governing config really ignores a path", () => {
   it("asks about a folder through a probe file in it that the question itself matches, so only a real ignore answers ignored", async () => {
@@ -121,14 +130,13 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
   });
 
   it("asks about a file by its own path", async () => {
+    const fileChecked: Result<IgnoredState, RunnerFailure> = { outcome: "ok", value: "checked" };
     const packageFolder = createAbsoluteRoot(PACKAGE_FOLDER);
     assert(packageFolder.outcome === "ok");
     const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder.value };
     const srcW = createRepoPath("src/w.ts");
     assert(srcW.outcome === "ok");
-    const ignoredByConfig = vi
-      .fn<EslintPort["ignoredByConfig"]>()
-      .mockResolvedValue({ outcome: "ok", value: "checked" });
+    const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(fileChecked);
 
     const answer = await governingConfigIgnores({
       eslint: portOver(ignoredByConfig),
@@ -177,14 +185,12 @@ describe("governingConfigIgnores, whether a governing config really ignores a pa
 
 describe("cachedGoverningIgnores", () => {
   it("asks each governing config about each path once and reuses the answer", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, PACKAGE_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, packageFolder] = roots.value;
-    const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot };
-    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder };
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageFolder = createAbsoluteRoot(PACKAGE_FOLDER);
+    assert(packageFolder.outcome === "ok");
+    const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot.value };
+    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder.value };
     const fixturesBad = createRepoPath("fixtures/bad");
     assert(fixturesBad.outcome === "ok");
     const ignoredByConfig = vi.fn<EslintPort["ignoredByConfig"]>().mockResolvedValue(FILE_IGNORED);
@@ -230,9 +236,10 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>().mockResolvedValue("ignored");
+    const query = createFixtureTeam(ROOT_CONFIG);
 
     const verdict = await brokenConfigVerdict({
-      lookup: createLookup({ query: FIXTURE_TEAM, governingIgnoreOf, repoRoot: repoRoot.value }),
+      lookup: createLookup({ query, governingIgnoreOf, repoRoot: repoRoot.value }),
       brokenConfig: BROKEN_FIXTURE_CONFIG,
       file: fixtureFile.value,
     });
@@ -244,6 +251,7 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
         [{ governing: rootGoverning, target: { kind: "file", path: "fixtures/bad/b.ts" } }],
       ],
     });
+    expect(query.configFileOf.mock.calls).toEqual([[{ file: "fixtures/bad" }]]);
   });
 
   it("is not-ignored, asking nothing about the file, when the root config does not ignore the folder", async () => {
@@ -253,9 +261,10 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>().mockResolvedValue("not-ignored");
+    const query = createFixtureTeam(ROOT_CONFIG);
 
     const verdict = await brokenConfigVerdict({
-      lookup: createLookup({ query: FIXTURE_TEAM, governingIgnoreOf, repoRoot: repoRoot.value }),
+      lookup: createLookup({ query, governingIgnoreOf, repoRoot: repoRoot.value }),
       brokenConfig: BROKEN_FIXTURE_CONFIG,
       file: fixtureFile.value,
     });
@@ -264,6 +273,7 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
       verdict: "not-ignored",
       asked: [[{ governing: rootGoverning, target: { kind: "folder", path: "fixtures/bad" } }]],
     });
+    expect(query.configFileOf.mock.calls).toEqual([[{ file: "fixtures/bad" }]]);
   });
 
   it("is not-ignored when the root config ignores the folder's probe but not the file itself", async () => {
@@ -275,32 +285,33 @@ describe("brokenConfigVerdict for a broken config whose folder the root config g
       .fn<GoverningIgnores>()
       .mockResolvedValueOnce("ignored")
       .mockResolvedValueOnce("not-ignored");
+    const query = createFixtureTeam(ROOT_CONFIG);
 
-    const verdict = brokenConfigVerdict({
-      lookup: createLookup({ query: FIXTURE_TEAM, governingIgnoreOf, repoRoot: repoRoot.value }),
+    const verdict = await brokenConfigVerdict({
+      lookup: createLookup({ query, governingIgnoreOf, repoRoot: repoRoot.value }),
       brokenConfig: BROKEN_FIXTURE_CONFIG,
       file: fixtureFile.value,
     });
 
-    await expect(verdict).resolves.toBe("not-ignored");
+    expect(verdict).toBe("not-ignored");
+    expect(query.configFileOf.mock.calls).toEqual([[{ file: "fixtures/bad" }]]);
   });
 });
 
 describe("brokenConfigVerdict for a broken config below an intermediate config", () => {
   it("asks the intermediate config with paths relative to its own folder and stops when it ignores both", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, PACKAGE_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, packageFolder] = roots.value;
-    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder };
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageFolder = createAbsoluteRoot(PACKAGE_FOLDER);
+    assert(packageFolder.outcome === "ok");
+    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder.value };
     const packageFixtureFile = createRepoPath(PACKAGE_FIXTURE_FILE);
     assert(packageFixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>().mockResolvedValue("ignored");
+    const query = createPackageFixtureTeam();
 
     const verdict = await brokenConfigVerdict({
-      lookup: createLookup({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf, repoRoot }),
+      lookup: createLookup({ query, governingIgnoreOf, repoRoot: repoRoot.value }),
       brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
       file: packageFixtureFile.value,
     });
@@ -312,17 +323,16 @@ describe("brokenConfigVerdict for a broken config below an intermediate config",
         [{ governing: packageGoverning, target: { kind: "file", path: "fixtures/bad/p.ts" } }],
       ],
     });
+    expect(query.configFileOf.mock.calls).toEqual([[{ file: "packages/a/fixtures/bad" }]]);
   });
 
   it("asks the root config about the intermediate config's folder when the intermediate config does not ignore the broken one's", async () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, PACKAGE_FOLDER] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, packageFolder] = roots.value;
-    const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot };
-    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder };
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageFolder = createAbsoluteRoot(PACKAGE_FOLDER);
+    assert(packageFolder.outcome === "ok");
+    const rootGoverning = { ...ROOT_GOVERNING, folder: repoRoot.value };
+    const packageGoverning = { ...PACKAGE_GOVERNING, folder: packageFolder.value };
     const packageFixtureFile = createRepoPath(PACKAGE_FIXTURE_FILE);
     assert(packageFixtureFile.outcome === "ok");
     const governingIgnoreOf = vi
@@ -330,9 +340,10 @@ describe("brokenConfigVerdict for a broken config below an intermediate config",
       .mockResolvedValueOnce("not-ignored")
       .mockResolvedValueOnce("ignored")
       .mockResolvedValueOnce("ignored");
+    const query = createPackageFixtureTeam();
 
     const verdict = await brokenConfigVerdict({
-      lookup: createLookup({ query: PACKAGE_FIXTURE_TEAM, governingIgnoreOf, repoRoot }),
+      lookup: createLookup({ query, governingIgnoreOf, repoRoot: repoRoot.value }),
       brokenConfig: BROKEN_PACKAGE_FIXTURE_CONFIG,
       file: packageFixtureFile.value,
     });
@@ -350,6 +361,10 @@ describe("brokenConfigVerdict for a broken config below an intermediate config",
         ],
       ],
     });
+    expect(query.configFileOf.mock.calls).toEqual([
+      [{ file: "packages/a/fixtures/bad" }],
+      [{ file: "packages/a" }],
+    ]);
   });
 });
 
@@ -364,10 +379,11 @@ describe("brokenConfigVerdict for a broken config below an intermediate config t
       .mockResolvedValueOnce("unanswered")
       .mockResolvedValueOnce("ignored")
       .mockResolvedValueOnce("ignored");
+    const query = createPackageFixtureTeam();
 
-    const verdict = brokenConfigVerdict({
+    const verdict = await brokenConfigVerdict({
       lookup: createLookup({
-        query: PACKAGE_FIXTURE_TEAM,
+        query,
         governingIgnoreOf,
         repoRoot: repoRoot.value,
       }),
@@ -375,7 +391,11 @@ describe("brokenConfigVerdict for a broken config below an intermediate config t
       file: packageFixtureFile.value,
     });
 
-    await expect(verdict).resolves.toBe("ignored-by-governing-config");
+    expect(verdict).toBe("ignored-by-governing-config");
+    expect(query.configFileOf.mock.calls).toEqual([
+      [{ file: "packages/a/fixtures/bad" }],
+      [{ file: "packages/a" }],
+    ]);
   });
 
   it("is not-ignored when neither the intermediate nor the root config ignores the folder", async () => {
@@ -387,10 +407,11 @@ describe("brokenConfigVerdict for a broken config below an intermediate config t
       .fn<GoverningIgnores>()
       .mockResolvedValueOnce("unanswered")
       .mockResolvedValueOnce("not-ignored");
+    const query = createPackageFixtureTeam();
 
-    const verdict = brokenConfigVerdict({
+    const verdict = await brokenConfigVerdict({
       lookup: createLookup({
-        query: PACKAGE_FIXTURE_TEAM,
+        query,
         governingIgnoreOf,
         repoRoot: repoRoot.value,
       }),
@@ -398,7 +419,11 @@ describe("brokenConfigVerdict for a broken config below an intermediate config t
       file: packageFixtureFile.value,
     });
 
-    await expect(verdict).resolves.toBe("not-ignored");
+    expect(verdict).toBe("not-ignored");
+    expect(query.configFileOf.mock.calls).toEqual([
+      [{ file: "packages/a/fixtures/bad" }],
+      [{ file: "packages/a" }],
+    ]);
   });
 });
 
@@ -408,7 +433,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
     assert(repoRoot.outcome === "ok");
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
-    const query = { ...teamQuery({}), configFileOf: vi.fn<QueryInstance["configFileOf"]>() };
+    const query = teamQuery(vi.fn<QueryInstance["configFileOf"]>());
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
 
     const verdict = await brokenConfigVerdict({
@@ -434,10 +459,11 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
+    const query = createFixtureTeam({ kind: "found", path: "/eslint.config.mjs" });
 
     const verdict = await brokenConfigVerdict({
       lookup: createLookup({
-        query: teamQuery({ "fixtures/bad": { kind: "found", path: "/eslint.config.mjs" } }),
+        query,
         governingIgnoreOf,
         repoRoot: repoRoot.value,
       }),
@@ -449,6 +475,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
       verdict: "not-ignored",
       asked: [],
     });
+    expect(query.configFileOf.mock.calls).toEqual([[{ file: "fixtures/bad" }]]);
   });
 
   it("never asks the broken config itself, as a lookup on one fixed config returns", async () => {
@@ -457,10 +484,11 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
+    const query = createFixtureTeam({ kind: "found", path: BROKEN_FIXTURE_CONFIG });
 
     const verdict = await brokenConfigVerdict({
       lookup: createLookup({
-        query: teamQuery({ "fixtures/bad": { kind: "found", path: BROKEN_FIXTURE_CONFIG } }),
+        query,
         governingIgnoreOf,
         repoRoot: repoRoot.value,
       }),
@@ -472,6 +500,7 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
       verdict: "not-ignored",
       asked: [],
     });
+    expect(query.configFileOf.mock.calls).toEqual([[{ file: "fixtures/bad" }]]);
   });
 
   it("is not-ignored when no config governs the broken config's folder", async () => {
@@ -480,10 +509,11 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
     const fixtureFile = createRepoPath(FIXTURE_FILE);
     assert(fixtureFile.outcome === "ok");
     const governingIgnoreOf = vi.fn<GoverningIgnores>();
+    const query = createFixtureTeam({ kind: "none" });
 
     const verdict = await brokenConfigVerdict({
       lookup: createLookup({
-        query: teamQuery({ "fixtures/bad": { kind: "none" } }),
+        query,
         governingIgnoreOf,
         repoRoot: repoRoot.value,
       }),
@@ -495,5 +525,6 @@ describe("brokenConfigVerdict where no config governs above the broken one", () 
       verdict: "not-ignored",
       asked: [],
     });
+    expect(query.configFileOf.mock.calls).toEqual([[{ file: "fixtures/bad" }]]);
   });
 });

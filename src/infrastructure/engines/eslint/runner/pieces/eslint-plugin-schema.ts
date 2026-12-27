@@ -5,11 +5,20 @@ const ruleVisitorSchema = z.record(
   z.function({ input: z.array(z.unknown()), output: z.unknown() }),
 );
 
+const ruleMetadata = z.looseObject({
+  type: z.enum(["problem", "suggestion", "layout"]),
+  messages: z.record(z.string(), z.string()).optional(),
+});
+
+type RuleMetadata = Omit<z.output<typeof ruleMetadata>, "messages"> & {
+  readonly type: z.output<typeof ruleMetadata>["type"];
+  readonly messages?: Record<string, string>;
+};
+
 export const pieceRuleSchema = z.looseObject({
-  meta: z.looseObject({
-    type: z.enum(["problem", "suggestion", "layout"]),
-    messages: z.record(z.string(), z.string()).optional(),
-  }),
+  meta: ruleMetadata.transform(({ messages, ...meta }): RuleMetadata =>
+    messages === undefined ? meta : { ...meta, messages },
+  ),
   create: z.function({ input: [z.unknown()], output: ruleVisitorSchema }),
 });
 

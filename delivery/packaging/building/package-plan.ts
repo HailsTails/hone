@@ -300,7 +300,7 @@ const mapFieldToBuiltField = (request: {
   if (key === "clauses" && Array.isArray(field)) {
     return field.map((clause: unknown) => builtClauseOf({ clause }));
   }
-  return key === "settings" && document.version === 2
+  return key === "settings" && document["version"] === 2
     ? builtSettingsOf({ settings: field })
     : field;
 };

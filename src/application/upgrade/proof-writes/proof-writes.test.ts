@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -44,19 +44,25 @@ const createWritten = (paths: {
   { kind: "file-replaced", path: paths.config, original: ORIGINAL_CONFIG },
 ];
 
+const CONFIG_PATHS = {
+  recordsFolder: RECORDS_FOLDER,
+  debtFolder: DEBT_FOLDER,
+  debtFilePath: DEBT_FILE,
+  config: CONFIG,
+};
+
 describe("proofWriteEffectsOf", () => {
   it("creates the missing folders shallowest first, then the new files, then replaces each config with its original kept", () => {
-    const built = everyOk({
-      entries: [REPO, RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [repo, recordsFolder, debtFolder, debtFilePath, config] = built.value;
-    const packageConfig = createAbsoluteRoot("/repo/packages/a/eslint.config.mjs");
-    assert(packageConfig.outcome === "ok");
+    const roots = {
+      ...CONFIG_PATHS,
+      repo: REPO,
+      packageConfig: "/repo/packages/a/eslint.config.mjs",
+    };
+    assert(areAbsolutePaths(roots));
+    const { repo, recordsFolder, debtFolder, debtFilePath, config, packageConfig } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const rewrittenConfig = { path: config, text: "rewritten config" };
-    const rewrittenPackageConfig = { path: packageConfig.value, text: "rewritten package config" };
+    const rewrittenPackageConfig = { path: packageConfig, text: "rewritten package config" };
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -92,7 +98,7 @@ describe("proofWriteEffectsOf", () => {
         },
         {
           kind: "replace-file",
-          path: packageConfig.value,
+          path: packageConfig,
           text: "rewritten package config",
           original: ORIGINAL_CONFIG,
         },
@@ -104,16 +110,13 @@ describe("proofWriteEffectsOf", () => {
       [{ path: recordsFolder }],
       [{ path: repo }],
     ]);
-    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig.value }]]);
+    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig }]]);
   });
 
   it("creates no folder that already exists", () => {
-    const built = everyOk({
-      entries: [REPO, PROJECTION_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [repo, projectionFile] = built.value;
+    const roots = { repo: REPO, projectionFile: PROJECTION_FILE };
+    assert(areAbsolutePaths(roots));
+    const { repo, projectionFile } = roots;
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -137,9 +140,9 @@ describe("proofWriteEffectsOf", () => {
   });
 
   it("refuses a planned file that already exists, reading nothing", () => {
-    const built = everyOk({ entries: [DEBT_FILE, CONFIG] as const, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [debtFilePath, config] = built.value;
+    const roots = { debtFilePath: DEBT_FILE, config: CONFIG };
+    assert(areAbsolutePaths(roots));
+    const { debtFilePath, config } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const rewrittenConfig = { path: config, text: "rewritten config" };
     const read = vi.fn<FileTextPort["read"]>();
@@ -162,9 +165,9 @@ describe("proofWriteEffectsOf", () => {
   });
 
   it("refuses a file it would replace that cannot be read", () => {
-    const built = everyOk({ entries: [DEBT_FILE, CONFIG] as const, resolve: createAbsoluteRoot });
-    assert(built.outcome === "ok");
-    const [debtFilePath, config] = built.value;
+    const roots = { debtFilePath: DEBT_FILE, config: CONFIG };
+    assert(areAbsolutePaths(roots));
+    const { debtFilePath, config } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const rewrittenConfig = { path: config, text: "rewritten config" };
 
@@ -192,12 +195,9 @@ describe("proofWriteEffectsOf", () => {
 
 describe("mapAppliedToProofWrites", () => {
   it("records each applied effect as the write it made", () => {
-    const built = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFolder, debtFolder, debtFilePath, config] = built.value;
+    const roots = CONFIG_PATHS;
+    assert(areAbsolutePaths(roots));
+    const { recordsFolder, debtFolder, debtFilePath, config } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
 
     const applied = mapAppliedToProofWrites({
@@ -290,12 +290,14 @@ describe("mapAppliedToProofWrites", () => {
       attempted: [],
     },
   ] as const)("stops at $name", ({ createStopped, failure, attempted }) => {
-    const built = everyOk({
-      entries: [REPO, RECORDS_FOLDER, DEBT_FILE, CONFIG] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [repo, recordsFolder, debtFilePath, config] = built.value;
+    const roots = {
+      repo: REPO,
+      recordsFolder: RECORDS_FOLDER,
+      debtFilePath: DEBT_FILE,
+      config: CONFIG,
+    };
+    assert(areAbsolutePaths(roots));
+    const { repo, recordsFolder, debtFilePath, config } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const stopped = createStopped({ recordsFolder, debtFile, config });
 
@@ -345,12 +347,9 @@ describe("mapAppliedToProofWrites on a removal", () => {
 
 describe("rolledBackWrites", () => {
   it("undoes the writes in reverse: the config's original bytes, the created file, then the created folders deepest first", () => {
-    const built = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFolder, debtFolder, debtFilePath, config] = built.value;
+    const roots = CONFIG_PATHS;
+    assert(areAbsolutePaths(roots));
+    const { recordsFolder, debtFolder, debtFilePath, config } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([
       {
@@ -430,12 +429,9 @@ describe("restoredAfterRefusal", () => {
   });
 
   it("keeps earlier failed restorations when another undo fails", () => {
-    const built = everyOk({
-      entries: [DEBT_FILE, RESTORE_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [debtFilePath, restoreFile] = built.value;
+    const roots = { debtFilePath: DEBT_FILE, restoreFile: RESTORE_FILE };
+    assert(areAbsolutePaths(roots));
+    const { debtFilePath, restoreFile } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([
       {
@@ -520,12 +516,13 @@ describe("restoredAfterRefusal", () => {
 
 describe("writtenProofFiles", () => {
   it("applies projection removals after writes and records both for rollback", () => {
-    const built = everyOk({
-      entries: [REPO, PROJECTION_FILE, "/repo/hone.eslint.ts"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [repo, projectionFile, previousProjection] = built.value;
+    const roots = {
+      repo: REPO,
+      projectionFile: PROJECTION_FILE,
+      previousProjection: "/repo/hone.eslint.ts",
+    };
+    assert(areAbsolutePaths(roots));
+    const { repo, projectionFile, previousProjection } = roots;
     const removal = {
       kind: "remove-restorable-file",
       path: previousProjection,
@@ -575,12 +572,13 @@ describe("writtenProofFiles", () => {
   });
 
   it("undoes what it wrote when an effect stops it, naming what it could not restore", () => {
-    const built = everyOk({
-      entries: [RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(built.outcome === "ok");
-    const [recordsFolder, debtFolder, debtFilePath] = built.value;
+    const roots = {
+      recordsFolder: RECORDS_FOLDER,
+      debtFolder: DEBT_FOLDER,
+      debtFilePath: DEBT_FILE,
+    };
+    assert(areAbsolutePaths(roots));
+    const { recordsFolder, debtFolder, debtFilePath } = roots;
     const debtFile = { path: debtFilePath, text: "debt text" };
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
       outcome: "stopped",

@@ -3,7 +3,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createSampleSettingsPort } from "./sample-settings-adapter.ts";
 
@@ -13,12 +12,10 @@ describe("createSampleSettingsPort write", () => {
   it("writes the side's own sample settings as the copy's hone.config.json", () => {
     const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
     assert(sampleSettings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/work/baseline", "/work/install"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baselineRoot, installRoot] = roots.value;
+    const baselineRoot = createAbsoluteRoot("/work/baseline");
+    assert(baselineRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
 
     const read = vi
       .fn<FileTextPort["read"]>()
@@ -32,8 +29,8 @@ describe("createSampleSettingsPort write", () => {
     });
 
     const written = settings.write({
-      honeRoot: baselineRoot,
-      copy: installRoot,
+      honeRoot: baselineRoot.value,
+      copy: installRoot.value,
       settings: sampleSettings.value,
     });
 
@@ -47,12 +44,10 @@ describe("createSampleSettingsPort write", () => {
   it("writes nothing, and names the file, when the side holds no sample settings", () => {
     const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
     assert(sampleSettings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/work/baseline", "/work/install"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [baselineRoot, installRoot] = roots.value;
+    const baselineRoot = createAbsoluteRoot("/work/baseline");
+    assert(baselineRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
 
     const write = vi.fn<FileTextPort["write"]>();
     const settings = createSampleSettingsPort({
@@ -71,8 +66,8 @@ describe("createSampleSettingsPort write", () => {
     });
 
     const written = settings.write({
-      honeRoot: baselineRoot,
-      copy: installRoot,
+      honeRoot: baselineRoot.value,
+      copy: installRoot.value,
       settings: sampleSettings.value,
     });
 
@@ -92,12 +87,10 @@ describe("createSampleSettingsPort write", () => {
   it("names the copy's settings file when it cannot be written", () => {
     const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
     assert(sampleSettings.outcome === "ok");
-    const roots = everyOk({
-      entries: ["/work/hone", "/work/install"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [honeRoot, installRoot] = roots.value;
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/work/install");
+    assert(installRoot.outcome === "ok");
 
     const settings = createSampleSettingsPort({
       fileText: {
@@ -111,8 +104,8 @@ describe("createSampleSettingsPort write", () => {
     });
 
     const written = settings.write({
-      honeRoot: honeRoot,
-      copy: installRoot,
+      honeRoot: honeRoot.value,
+      copy: installRoot.value,
       settings: sampleSettings.value,
     });
 
@@ -131,9 +124,8 @@ describe("createSampleSettingsPort read", () => {
   it("reads the engines the head's sample runs its checks on, leaving out checks it does not run", () => {
     const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
     assert(sampleSettings.outcome === "ok");
-    const roots = everyOk({ entries: ["/work/hone"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [honeRoot] = roots.value;
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value:
@@ -144,7 +136,7 @@ describe("createSampleSettingsPort read", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const engines = settings.read({ honeRoot, settings: sampleSettings.value });
+    const engines = settings.read({ honeRoot: honeRoot.value, settings: sampleSettings.value });
 
     expect({ engines, read: read.mock.calls }).toEqual({
       engines: { outcome: "ok", value: ["walker", "oxlint"] },
@@ -155,9 +147,8 @@ describe("createSampleSettingsPort read", () => {
   it("names the file when the head holds no sample settings", () => {
     const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
     assert(sampleSettings.outcome === "ok");
-    const roots = everyOk({ entries: ["/work/hone"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [honeRoot] = roots.value;
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const settings = createSampleSettingsPort({
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -173,7 +164,7 @@ describe("createSampleSettingsPort read", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const engines = settings.read({ honeRoot, settings: sampleSettings.value });
+    const engines = settings.read({ honeRoot: honeRoot.value, settings: sampleSettings.value });
 
     expect(engines).toEqual({
       outcome: "failed",
@@ -188,9 +179,8 @@ describe("createSampleSettingsPort read", () => {
   it("refuses sample settings that are not JSON, naming the file", () => {
     const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
     assert(sampleSettings.outcome === "ok");
-    const roots = everyOk({ entries: ["/work/hone"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [honeRoot] = roots.value;
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const settings = createSampleSettingsPort({
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{" }),
@@ -199,7 +189,7 @@ describe("createSampleSettingsPort read", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const engines = settings.read({ honeRoot, settings: sampleSettings.value });
+    const engines = settings.read({ honeRoot: honeRoot.value, settings: sampleSettings.value });
 
     expect(engines).toEqual({
       outcome: "failed",
@@ -214,9 +204,8 @@ describe("createSampleSettingsPort read", () => {
   it("refuses sample settings Hone's settings file refuses, with Hone's fault", () => {
     const sampleSettings = createRepoPath(SAMPLE_SETTINGS);
     assert(sampleSettings.outcome === "ok");
-    const roots = everyOk({ entries: ["/work/hone"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [honeRoot] = roots.value;
+    const honeRoot = createAbsoluteRoot("/work/hone");
+    assert(honeRoot.outcome === "ok");
     const settings = createSampleSettingsPort({
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -228,7 +217,7 @@ describe("createSampleSettingsPort read", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
     });
 
-    const engines = settings.read({ honeRoot, settings: sampleSettings.value });
+    const engines = settings.read({ honeRoot: honeRoot.value, settings: sampleSettings.value });
 
     expect(engines).toEqual({
       outcome: "failed",

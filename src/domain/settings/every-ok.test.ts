@@ -3,19 +3,25 @@ import { describe, expect, it, vi } from "vitest";
 import type { Result } from "../result.ts";
 import { everyOk } from "./every-ok.ts";
 
-type Resolve = (entry: string) => Result<number, string>;
-
 describe("everyOk", () => {
   it("gives every resolved value, in order, when each entry resolves", () => {
     const resolve = vi
-      .fn<Resolve>()
+      .fn<(entry: string) => Result<number, string>>()
       .mockReturnValueOnce({ outcome: "ok", value: 1 })
       .mockReturnValueOnce({ outcome: "ok", value: 2 });
-    expect(everyOk({ entries: ["one", "two"], resolve })).toEqual({ outcome: "ok", value: [1, 2] });
+
+    const resolution = everyOk({ entries: ["one", "two"], resolve });
+
+    expect(resolution).toEqual({ outcome: "ok", value: [1, 2] });
   });
 
   it("gives an empty list for no entries", () => {
-    expect(everyOk({ entries: [], resolve: vi.fn<Resolve>() })).toEqual({
+    const resolution = everyOk({
+      entries: [],
+      resolve: vi.fn<(entry: string) => Result<number, string>>(),
+    });
+
+    expect(resolution).toEqual({
       outcome: "ok",
       value: [],
     });
@@ -23,10 +29,13 @@ describe("everyOk", () => {
 
   it("gives the first failure and resolves nothing after it", () => {
     const resolve = vi
-      .fn<Resolve>()
+      .fn<(entry: string) => Result<number, string>>()
       .mockReturnValueOnce({ outcome: "failed", error: "one is refused" })
       .mockReturnValueOnce({ outcome: "ok", value: 2 });
-    expect(everyOk({ entries: ["one", "two"], resolve })).toEqual({
+
+    const resolution = everyOk({ entries: ["one", "two"], resolve });
+
+    expect(resolution).toEqual({
       outcome: "failed",
       error: "one is refused",
     });

@@ -6,7 +6,7 @@ import type { FileTextPort } from "../../application/ports/file-system/file-text
 import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { createPathPort, type WorkingDirectory } from "../node/path-port.ts";
 import { createExceptionRepository, mapEntryToPlacement } from "./exception-layout.ts";
 
@@ -76,10 +76,9 @@ describe("createExceptionRepository read in the single file", () => {
   it("reads each record of config/exceptions.json with its index there", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
+    const paths = { configFile: CONFIG_FILE, configFolder: CONFIG_FOLDER };
+    assert(areRepoPaths(paths));
+    const { configFile, configFolder } = paths;
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value:
@@ -135,10 +134,9 @@ describe("createExceptionRepository read in the single file", () => {
   it("reads no records, and no file, when neither layout is present", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const paths = { exceptionsFile: EXCEPTIONS_FILE, exceptionsFolder: EXCEPTIONS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { exceptionsFile, exceptionsFolder } = paths;
     const read = vi.fn<FileTextPort["read"]>();
     const repository = createExceptionRepository({
       fileText: {
@@ -165,10 +163,9 @@ describe("createExceptionRepository read in the single file", () => {
   it("is file-malformed when an entry does not match the records format", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const paths = { exceptionsFile: EXCEPTIONS_FILE, exceptionsFolder: EXCEPTIONS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { exceptionsFile, exceptionsFolder } = paths;
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -216,10 +213,9 @@ describe("createExceptionRepository read in the single file", () => {
   it("is unsupported-version with the found value for a version other than 1", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const paths = { exceptionsFile: EXCEPTIONS_FILE, exceptionsFolder: EXCEPTIONS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { exceptionsFile, exceptionsFolder } = paths;
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -252,10 +248,9 @@ describe("createExceptionRepository read in the split layout", () => {
   it("reads each record of a rule file with its file and its index there", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
+    const paths = { configFile: CONFIG_FILE, configFolder: CONFIG_FOLDER };
+    assert(areRepoPaths(paths));
+    const { configFile, configFolder } = paths;
     const list = vi
       .fn<DirectoryPort["list"]>()
       .mockReturnValueOnce({
@@ -316,10 +311,9 @@ describe("createExceptionRepository read in the split layout", () => {
   it("reads the rule files in path order, whatever order their folder lists them in", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const paths = { exceptionsFile: EXCEPTIONS_FILE, exceptionsFolder: EXCEPTIONS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { exceptionsFile, exceptionsFolder } = paths;
     const first = { layout: "split", index: 0 } as const;
     const adapterText =
       '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-19#import-boundaries", "file": "src/a.ts", "reason": "held by the adapter" }] }';
@@ -380,10 +374,9 @@ describe("createExceptionRepository read in the split layout", () => {
   it("reads a rule file kept in the folder named for its rule set", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const paths = { exceptionsFile: EXCEPTIONS_FILE, exceptionsFolder: EXCEPTIONS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { exceptionsFile, exceptionsFolder } = paths;
     const teamWideText =
       '{\n  "version": 1,\n  "exceptions": [\n    {\n      "kind": "clause-wide-carve-out",\n      "clause": "team/TM-1#no-tmp-files",\n      "reason": "the whole clause is held",\n      "whyChain": {\n        "whys": [\n          "one"\n        ]\n      }\n    }\n  ]\n}\n';
     const repository = createExceptionRepository({
@@ -467,10 +460,9 @@ describe("createExceptionRepository read in the split layout", () => {
   ] as const)("refuses a file for $name, naming where it belongs", ({ text, misplaced }) => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const paths = { exceptionsFile: EXCEPTIONS_FILE, exceptionsFolder: EXCEPTIONS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { exceptionsFile, exceptionsFolder } = paths;
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -512,10 +504,9 @@ describe("createExceptionRepository read in the split layout", () => {
   it("refuses a file the layout has no place for", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
+    const paths = { configFile: CONFIG_FILE, configFolder: CONFIG_FOLDER };
+    assert(areRepoPaths(paths));
+    const { configFile, configFolder } = paths;
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -563,10 +554,9 @@ describe("createExceptionRepository read in the split layout", () => {
   it("refuses a repository holding both layouts rather than merging them", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
+    const paths = { configFile: CONFIG_FILE, configFolder: CONFIG_FOLDER };
+    assert(areRepoPaths(paths));
+    const { configFile, configFolder } = paths;
     const repository = createExceptionRepository({
       fileText: {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -598,10 +588,9 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   it("reports each record moved to its rule's file, then the single file removed", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
+    const paths = { configFile: CONFIG_FILE, configFolder: CONFIG_FOLDER };
+    assert(areRepoPaths(paths));
+    const { configFile, configFolder } = paths;
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -650,10 +639,9 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   it("writes each record into its rule's file under the folder it is handed, creating that folder first", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
+    const paths = { configFile: CONFIG_FILE, configFolder: CONFIG_FOLDER };
+    assert(areRepoPaths(paths));
+    const { configFile, configFolder } = paths;
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -700,10 +688,9 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   it("refuses a record whose clause names no discipline, writing nothing", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const paths = { exceptionsFile: EXCEPTIONS_FILE, exceptionsFolder: EXCEPTIONS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { exceptionsFile, exceptionsFolder } = paths;
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const unplaceableText =
@@ -746,10 +733,9 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   it("refuses a records file holding keys beside version and exceptions, naming them and writing nothing", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
+    const paths = { configFile: CONFIG_FILE, configFolder: CONFIG_FOLDER };
+    assert(areRepoPaths(paths));
+    const { configFile, configFolder } = paths;
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const annotatedText =
@@ -816,10 +802,9 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   }[])("leaves a repository $state as it is", ({ single, folder, outcome }) => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [CONFIG_FILE, CONFIG_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [configFile, configFolder] = paths.value;
+    const paths = { configFile: CONFIG_FILE, configFolder: CONFIG_FOLDER };
+    assert(areRepoPaths(paths));
+    const { configFile, configFolder } = paths;
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const emptyText = '{ "version": 1, "exceptions": [] }\n';
@@ -852,10 +837,9 @@ describe("createExceptionRepository moveToSplitLayout", () => {
   it("refuses to split while both layouts are present, writing and removing nothing", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
-    const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [exceptionsFile, exceptionsFolder] = paths.value;
+    const paths = { exceptionsFile: EXCEPTIONS_FILE, exceptionsFolder: EXCEPTIONS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { exceptionsFile, exceptionsFolder } = paths;
     const write = vi.fn<FileTextPort["write"]>();
     const remove = vi.fn<FileRemovalPort["remove"]>();
     const repository = createExceptionRepository({

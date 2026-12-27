@@ -138,16 +138,14 @@ describe("mapRootToSlicePath", () => {
   });
 
   it("writes a package's slice beside its eslint.config, named by the projection file it is handed", () => {
-    const paths = everyOk({
-      entries: ["packages/a", "team.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [packagesA, projectionFile] = paths.value;
+    const packagesA = createRepoPath("packages/a");
+    assert(packagesA.outcome === "ok");
+    const projectionFile = createRepoPath("team.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
 
     const slicePath = mapRootToSlicePath({
-      root: { placement: "package", directory: packagesA },
-      projectionFile,
+      root: { placement: "package", directory: packagesA.value },
+      projectionFile: projectionFile.value,
     });
 
     expect(slicePath).toBe("packages/a/team.eslint.mjs");
@@ -244,25 +242,24 @@ describe("createSliceOffBlocks", () => {
 
 describe("nested configuration paths in a named repository", () => {
   it("uses the named settings file for both projection reach and folder attribution", () => {
-    const paths = everyOk({
-      entries: [
-        "hone.config.json",
-        "pkg/hone.config.json",
-        "pkg/lib/eslint.config.mjs",
-        "pkg/lib/a.ts",
-        "idle/hone.config.json",
-        "idle/eslint.config.mjs",
-        "old/disciplines.json",
-        "old/a.ts",
-      ] as const,
-      resolve: (text) => createRepoPath(text),
+    const libA = createRepoPath("pkg/lib/a.ts");
+    assert(libA.outcome === "ok");
+    const oldA = createRepoPath("old/a.ts");
+    assert(oldA.outcome === "ok");
+    const configs = everyOk({
+      entries: ["hone.config.json", "pkg/hone.config.json", "pkg/lib/eslint.config.mjs"] as const,
+      resolve: createRepoPath,
     });
-    assert(paths.outcome === "ok");
-    const [, , , libA, , , , oldA] = paths.value;
+    assert(configs.outcome === "ok");
+    const otherConfigs = everyOk({
+      entries: ["idle/hone.config.json", "idle/eslint.config.mjs", "old/disciplines.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(otherConfigs.outcome === "ok");
     const request = {
       settingsFile: "hone.config.json",
-      trackedPaths: paths.value,
-      files: [libA, oldA],
+      trackedPaths: [...configs.value, libA.value, ...otherConfigs.value, oldA.value],
+      files: [libA.value, oldA.value],
     } as const;
 
     const nested = createNestedConfigurationFolders(request);
@@ -382,16 +379,14 @@ describe("createUnprojectedFolders", () => {
 
 describe("createOrphanedSliceDirectories", () => {
   it("names each tracked slice outside every config root and outside nested repositories", () => {
-    const paths = everyOk({
-      entries: ["packages/a", "disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [packagesA, projectionFile] = paths.value;
+    const packagesA = createRepoPath("packages/a");
+    assert(packagesA.outcome === "ok");
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
 
     const orphanedSliceDirectories = createOrphanedSliceDirectories({
       settingsFile: "disciplines.json",
-      projectionFile,
+      projectionFile: projectionFile.value,
       trackedPaths: tracked([
         "disciplines.eslint.mjs",
         "packages/a/disciplines.eslint.mjs",
@@ -400,7 +395,7 @@ describe("createOrphanedSliceDirectories", () => {
         "fixtures/consumer/disciplines.json",
         "fixtures/consumer/disciplines.eslint.mjs",
       ]),
-      roots: [REPOSITORY, { placement: "package", directory: packagesA }],
+      roots: [REPOSITORY, { placement: "package", directory: packagesA.value }],
     });
 
     expect(orphanedSliceDirectories).toEqual(["packages/Zeta", "packages/old"]);
@@ -409,16 +404,12 @@ describe("createOrphanedSliceDirectories", () => {
 
 describe("createOrphanedSliceDirectories with a named settings file", () => {
   it("leaves out a tracked slice inside a nested repository holding the settings file it is handed", () => {
-    const paths = everyOk({
-      entries: ["disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projectionFile] = paths.value;
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
 
     const orphanedSliceDirectories = createOrphanedSliceDirectories({
       settingsFile: "hone.config.json",
-      projectionFile,
+      projectionFile: projectionFile.value,
       trackedPaths: tracked([
         "packages/old/disciplines.eslint.mjs",
         "fixtures/consumer/hone.config.json",

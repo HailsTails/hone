@@ -25,6 +25,13 @@
       "source": "export const label = (first: string, last: string) => last;\n",
       "expectedLines": [1],
       "edition": "2"
+    },
+    {
+      "name": "a leading unread parameter of a function the unit only calls",
+      "fileName": "src/label.ts",
+      "source": "const label = (first: string, last: string) => last;\nexport const title = label(\"Dr\", \"Ada\");\n",
+      "expectedLines": [1],
+      "edition": "2"
     }
   ],
   "allow": [
@@ -77,6 +84,34 @@
       "name": "a function handed by name to a call, whose positions its caller sets",
       "fileName": "src/label.ts",
       "source": "declare const items: readonly string[];\nconst byIndex = (item: string, index: number) => index;\nexport const positions = items.map(byIndex);\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "a function handed over as an object's property value, whose positions its caller sets",
+      "fileName": "src/label.ts",
+      "source": "declare const router: { readonly route: (entry: object) => void };\nfunction answer(request: Request, response: Response) {\n  return response;\n}\nrouter.route({ handler: answer });\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "a function handed over in a list, whose positions its caller sets",
+      "fileName": "src/label.ts",
+      "source": "const answer = (request: Request, response: Response) => response;\nexport const handlers = [answer];\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "a function handed over as a JSX prop, whose positions its component sets",
+      "fileName": "src/list.tsx",
+      "source": "function choose(event: Event, item: Item) {\n  return item;\n}\nexport const list = <List onChoose={choose} />;\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "a function handed over through a type wrapper, whose positions its caller sets",
+      "fileName": "src/list.ts",
+      "source": "function choose(event: Event, item: Item) {\n  return item;\n}\nuse(choose as Handler);\n",
       "expectedLines": [],
       "edition": "2"
     }

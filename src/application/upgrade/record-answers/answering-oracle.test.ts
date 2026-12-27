@@ -23,7 +23,6 @@ import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   EngineFindings,
   EnginePass,
@@ -116,8 +115,6 @@ const REBINDING_TEST_BODY = {
 } satisfies Check;
 
 const QUIET_RUN: GovernedRun = { mechanism: AUDIT, nativeExceptions: [], coverableKinds: [] };
-
-const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
 
 const createSettingsCatalogue = (request: {
   readonly loops: ClauseAddress;
@@ -226,12 +223,20 @@ const createOracleWithPass = (request: {
 
 describe("createAnsweringOracle", () => {
   it("credits a carve-out with the check of a finding the version 1 answerer let it exempt", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      file: file.value,
+    });
 
     const { oracle } = createOracleWithPass({
       versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
@@ -253,12 +258,20 @@ describe("createAnsweringOracle", () => {
   });
 
   it("answers nothing for a carve-out no finding and no suppression reached", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      file: file.value,
+    });
 
     const { oracle } = createOracleWithPass({
       versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
@@ -274,12 +287,20 @@ describe("createAnsweringOracle", () => {
   });
 
   it("answers suppression-only for a carve-out only a native suppression at its clause and file reached", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      file: file.value,
+    });
 
     const { oracle } = createOracleWithPass({
       versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
@@ -301,19 +322,28 @@ describe("createAnsweringOracle", () => {
   });
 
   it("asks the engine pass for the findings with every record the file holds", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const files = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [srcA, srcB] = files.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: srcA });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const srcB = createRepoPath("src/b.ts");
+    assert(srcB.outcome === "ok");
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      file: srcA.value,
+    });
 
     const authorised: ExceptionRecord = {
       kind: "authorised-location",
-      clause: loops,
+      clause: loops.value,
       mechanism: AUDIT,
-      file: srcB,
+      file: srcB.value,
       reason: "kept",
     };
     const { oracle, enginePass } = createOracleWithPass({
@@ -329,12 +359,20 @@ describe("createAnsweringOracle", () => {
   });
 
   it("fails as the engine pass did when it could not run", async () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      file: file.value,
+    });
 
     const { oracle } = createOracleWithPass({
       versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),

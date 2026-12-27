@@ -5,7 +5,6 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/cha
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
@@ -555,8 +554,11 @@ describe("CD-8 switch default arms on code text", () => {
         'switch (kind) {\n  case 1: {\n    stop({ default: 1 });\n  }\n  default: go("a state this screen has no answer for yet, so it shows the empty page");\n}',
     });
     const [statement] = tree.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isSwitchStatement(statement));
     const [braced, fallback] = statement.caseBlock.clauses;
+    assert.isDefined(braced);
+    assert.isDefined(fallback);
     const createAnchor = vi.fn().mockReturnValue({ line: 5, column: 3 });
     const { readNode, readHits } = selected.value.createObservers({
       sourceFile: tree,
@@ -583,15 +585,16 @@ describe("CD-8 switch default arms on code text", () => {
   it("reads each binding at its own edition when both are listed", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
-    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
-    assert(editions.outcome === "ok");
-    const [first, second] = editions.value;
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const second = createEdition("2");
+    assert(second.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi, parse } = loadedParsePort.value;
     const prepared = check.createPreparedCheck({
       bindings: [
-        { ...CLAUSE, edition: first },
-        { ...CLAUSE, address: "acme/switches#default-arm", edition: second },
+        { ...CLAUSE, edition: first.value },
+        { ...CLAUSE, address: "acme/switches#default-arm", edition: second.value },
       ],
       repository: {
         files: [filePath.value],
@@ -611,8 +614,10 @@ describe("CD-8 switch default arms on code text", () => {
     assert(selected.value.kind === "syntax");
     const tree = parse({ fileName: FILE, source: "switch (kind) { default: go(); }" });
     const [statement] = tree.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isSwitchStatement(statement));
     const [node] = statement.caseBlock.clauses;
+    assert.isDefined(node);
     const { readNode, readHits } = selected.value.createObservers({
       sourceFile: tree,
       createAnchor: () => ({ line: 1, column: 17 }),

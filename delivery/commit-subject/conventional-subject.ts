@@ -47,20 +47,20 @@ export const conventionalSubjectOf = (request: {
   readonly subject: string;
 }): Result<ConventionalSubject, SubjectRejection> => {
   const groups = SUBJECT_SHAPE.exec(request.subject)?.groups;
-  if (groups?.type === undefined || groups.description === undefined) {
+  if (groups?.["type"] === undefined || groups["description"] === undefined) {
     return { outcome: "failed", error: { kind: "unshaped" } };
   }
-  const type = changeTypeOf({ type: groups.type });
+  const type = changeTypeOf({ type: groups["type"] });
   if (type === undefined) {
-    return { outcome: "failed", error: { kind: "unknown-type", type: groups.type } };
+    return { outcome: "failed", error: { kind: "unknown-type", type: groups["type"] } };
   }
   return {
     outcome: "ok",
     value: {
       type,
-      scope: groups.scope,
-      compatibility: groups.breaking === undefined ? "compatible" : "breaking",
-      description: groups.description,
+      scope: groups["scope"],
+      compatibility: groups["breaking"] === undefined ? "compatible" : "breaking",
+      description: groups["description"],
     },
   };
 };
@@ -79,7 +79,7 @@ const combinedCompatibility = (request: {
   request.subject === "breaking" || request.footer === "breaking" ? "breaking" : "compatible";
 
 export const changeEntryOf = (request: { readonly message: string }): ChangeEntry => {
-  const [subject, ...bodyLines] = request.message.split(LINE_BREAK);
+  const [subject = "", ...bodyLines] = request.message.split(LINE_BREAK);
   const footer = footerCompatibilityOf({ bodyLines });
   const conventional = conventionalSubjectOf({ subject });
   return conventional.outcome === "ok"

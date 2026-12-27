@@ -1,15 +1,6 @@
 import checks from "./hone.eslint.checks.mjs";
 export default [...checks,
 {
-  name: "hone/answered/name-off-its-casing#naming-convention",
-  files: [
-    "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
-  ],
-  rules: {
-    "hone/name-off-its-casing#naming-convention": "off",
-  },
-},
-{
   name: "hone/answered/tangled-function#nested-ternary",
   files: [
     "delivery/bound-result/bound-result.ts",

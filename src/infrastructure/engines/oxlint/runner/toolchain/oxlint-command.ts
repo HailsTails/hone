@@ -82,7 +82,8 @@ export const runOxlintCommand = (request: OxlintCommand): Result<string, RunnerF
   });
 };
 
-const readFirstLine = (output: string): string => output.trim().split(LINE_BREAK)[0].trim();
+const readFirstLine = (output: string): string =>
+  output.trim().split(LINE_BREAK, 1).join("").trim();
 
 export const runTypedOxlintProcess = (request: OxlintCommand): Result<string, OxlintStop> => {
   const executed = executeOxlint(request);

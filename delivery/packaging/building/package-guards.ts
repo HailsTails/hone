@@ -63,7 +63,7 @@ export const listUndeclaredImports = (request: {
 
 type EntryPlacement = "in-place" | "misplaced";
 
-const entryPlacementOf = (request: {
+const mapEntryToPlacement = (request: {
   readonly entryPoint: string;
   readonly outputs: readonly BundledOutput[];
 }): EntryPlacement =>
@@ -82,7 +82,7 @@ export const listMisplacedEntries = (request: {
 }): readonly MisplacedEntry[] =>
   request.entryPoints
     .filter(
-      (entryPoint) => entryPlacementOf({ entryPoint, outputs: request.outputs }) === "misplaced",
+      (entryPoint) => mapEntryToPlacement({ entryPoint, outputs: request.outputs }) === "misplaced",
     )
     .map((entryPoint) => ({ entryPoint, built: builtModulePath({ path: entryPoint }) }));
 
@@ -107,9 +107,9 @@ export const mapPinsToLockProblems = (request: {
     mapPinToLockProblems({ name, pin, locked: request.locked }),
   );
 
-const resolvedLink = (request: { readonly page: string; readonly link: string }): string => {
+const mapLinkToPath = (request: { readonly page: string; readonly link: string }): string => {
   const pathname = decodeURIComponent(
-    new URL(request.link.split("#")[0], `${PACKAGE_BASE}${request.page}`).pathname,
+    new URL(request.link, `${PACKAGE_BASE}${request.page}`).pathname,
   );
   const inside = pathname.startsWith(PACKAGE_PATH) ? pathname.slice(PACKAGE_PATH.length) : pathname;
   return inside.endsWith("/") ? inside.slice(0, -1) : inside;
@@ -117,7 +117,7 @@ const resolvedLink = (request: { readonly page: string; readonly link: string })
 
 type LinkTarget = "shipped" | "dead";
 
-const linkTargetOf = (request: {
+const mapPathToLinkTarget = (request: {
   readonly target: string;
   readonly paths: readonly string[];
 }): LinkTarget =>
@@ -130,7 +130,7 @@ export const listUnshippedTargets = (request: {
   readonly paths: readonly string[];
 }): readonly string[] =>
   Object.values(request.targets).filter(
-    (target) => linkTargetOf({ target, paths: request.paths }) === "dead",
+    (target) => mapPathToLinkTarget({ target, paths: request.paths }) === "dead",
   );
 
 const mapPageToProse = (request: { readonly text: string }): string =>
@@ -144,10 +144,10 @@ export const listDeadLinks = (request: {
     .filter((file) => file.path.endsWith(PAGE_SUFFIX))
     .flatMap((file) =>
       [...mapPageToProse({ text: file.text }).matchAll(RELATIVE_LINK)]
-        .map((match) => match[1])
+        .flatMap(([, link]) => (link === undefined ? [] : [link]))
         .filter((link) => !NOT_RELATIVE.test(link))
-        .map((link) => resolvedLink({ page: file.path, link }))
-        .filter((target) => linkTargetOf({ target, paths: request.paths }) === "dead")
+        .map((link) => mapLinkToPath({ page: file.path, link }))
+        .filter((target) => mapPathToLinkTarget({ target, paths: request.paths }) === "dead")
         .map((target) => ({ page: file.path, target })),
     );
 

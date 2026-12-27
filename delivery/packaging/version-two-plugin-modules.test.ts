@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import { isCatalogueName } from "../../src/domain/language-layer/catalogue-name.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { createNamespacePluginStatements } from "../../src/infrastructure/engines/eslint/runner/config-roots/projection-steps.ts";
 import {
   createNamespaceImports,
@@ -795,26 +794,24 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
   ])(
     "maps $versionOneText onto the packaged modules of its namespace",
     ({ versionOneText, rules, namespaces, versionTwoText }) => {
-      const roots = everyOk({
-        entries: ["/repo/node_modules/@hailstails/hone", "/repo/packages/a"] as const,
-        resolve: createAbsoluteRoot,
-      });
-      assert(roots.outcome === "ok");
-      const [installRoot, adopterFolder] = roots.value;
+      const installRoot = createAbsoluteRoot("/repo/node_modules/@hailstails/hone");
+      assert(installRoot.outcome === "ok");
+      const adopterFolder = createAbsoluteRoot("/repo/packages/a");
+      assert(adopterFolder.outcome === "ok");
       const origin: SliceOrigin = {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
-        repoRoot: adopterFolder,
-        installRoot,
-        install: { form: "package", root: installRoot, name: "@hailstails/hone" },
+        repoRoot: adopterFolder.value,
+        installRoot: installRoot.value,
+        install: { form: "package", root: installRoot.value, name: "@hailstails/hone" },
       };
 
       const imports = createNamespaceImports({
         rules,
-        importingDirectory: adopterFolder,
+        importingDirectory: adopterFolder.value,
         origin,
       });
       const namespacePluginSpecifier = createNamespacePluginSpecifier({
-        importingDirectory: adopterFolder,
+        importingDirectory: adopterFolder.value,
         origin,
       });
       assert(imports.outcome === "ok");

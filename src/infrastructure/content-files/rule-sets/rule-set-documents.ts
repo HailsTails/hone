@@ -149,9 +149,9 @@ export const isSourceCaseSchemaEqual: Equal<
 > = true;
 
 const clauseSettingDeclarationSchema = z.strictObject({
-  kind: z.enum(CHECK_SETTING_KINDS).optional(),
+  kind: z.enum(CHECK_SETTING_KINDS).exactOptional(),
   default: z.json(),
-  choices: z.array(z.json()).min(1).optional(),
+  choices: z.array(z.json()).min(1).exactOptional(),
 });
 
 export const clauseSettingDeclarationsSchema = z

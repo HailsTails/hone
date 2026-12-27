@@ -44,7 +44,6 @@ import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import type { BoundCheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   createVersionTwoCheck,
@@ -502,13 +501,12 @@ const runCheckCommand = async (request: {
   };
 };
 
-const DEBT_TEXTS = [FILE_A, DEBT_PLACE] as const;
-
 const createDebtStages = (request: {
   readonly reportCatalogue: SymptomCatalogue;
-  readonly files: readonly RepoPath[];
+  readonly file: RepoPath;
+  readonly place: RepoPath;
 }): RepositoryStages => {
-  const [file, place] = request.files;
+  const { file, place } = request;
   return createStubStages({
     reportCatalogue: request.reportCatalogue,
     records: () => ({
@@ -774,8 +772,10 @@ describe("versionTwoCheckCommandOf", () => {
       outcome: "ok",
       value: mergeBaseCommit.value,
     });
-    const debtFiles = everyOk({ entries: DEBT_TEXTS, resolve: createRepoPath });
-    assert(debtFiles.outcome === "ok");
+    const debtFile = createRepoPath(FILE_A);
+    assert(debtFile.outcome === "ok");
+    const debtPlace = createRepoPath(DEBT_PLACE);
+    assert(debtPlace.outcome === "ok");
     const invoked = createCommandHandler({
       tool: check,
       ports: {
@@ -787,7 +787,8 @@ describe("versionTwoCheckCommandOf", () => {
         directory: { list: vi.fn(), create: vi.fn() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => createDebtStages({ reportCatalogue, files: debtFiles.value }),
+        stagesOver: () =>
+          createDebtStages({ reportCatalogue, file: debtFile.value, place: debtPlace.value }),
       },
     });
 
@@ -840,8 +841,10 @@ verdict: fail
       outcome: "ok",
       value: givenCommit.value,
     });
-    const debtFiles = everyOk({ entries: DEBT_TEXTS, resolve: createRepoPath });
-    assert(debtFiles.outcome === "ok");
+    const debtFile = createRepoPath(FILE_A);
+    assert(debtFile.outcome === "ok");
+    const debtPlace = createRepoPath(DEBT_PLACE);
+    assert(debtPlace.outcome === "ok");
     const invoked = createCommandHandler({
       tool: check,
       ports: {
@@ -853,7 +856,8 @@ verdict: fail
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver: () => createDebtStages({ reportCatalogue, files: debtFiles.value }),
+        stagesOver: () =>
+          createDebtStages({ reportCatalogue, file: debtFile.value, place: debtPlace.value }),
       },
     });
 
@@ -1110,7 +1114,9 @@ verdict: fail
       stagesOver,
     });
 
-    const [[handed]] = stagesOver.mock.calls;
+    const handedCall = stagesOver.mock.calls[0];
+    assert.isDefined(handedCall);
+    const [handed] = handedCall;
 
     expect(handed.locations).toEqual({
       repoRoot: "/repo",
@@ -1321,9 +1327,10 @@ const EMPTY_RUN_REPORT: RunReport = {
 describe("mapCheckRunToReportRequest", () => {
   it("hands the printed report the run's report, content, engines and output, and the check's commands", () => {
     const reportCatalogue = createReportCatalogue();
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
     });
@@ -1342,7 +1349,7 @@ describe("mapCheckRunToReportRequest", () => {
         },
       },
       produced: {
-        located: { repoRoot, installRoot },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
         commands: {
           projectCommand: "npm exec --no -- hone project --repo .",
           pruneCommand: "npm exec --no -- hone prune-debt --repo .",
@@ -1380,9 +1387,10 @@ describe("mapCheckRunToReportRequest", () => {
   });
 
   it("hands the printed report a page formatter relative to the repository", () => {
-    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
 
     const { showPage } = mapCheckRunToReportRequest({
       ports: {
@@ -1397,7 +1405,7 @@ describe("mapCheckRunToReportRequest", () => {
         },
       },
       produced: {
-        located: { repoRoot, installRoot },
+        located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
         commands: { projectCommand: "project", pruneCommand: "prune" },
         run: {
           report: EMPTY_RUN_REPORT,

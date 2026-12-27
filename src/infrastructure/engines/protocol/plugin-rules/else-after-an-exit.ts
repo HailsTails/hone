@@ -55,27 +55,30 @@ const exitDisposition = (request: {
     return request.reach === "break-exits" ? "exits" : "continues";
   }
   if (statement.type === "BlockStatement") {
-    return exitDisposition({ statement: readNodes(statement.body).at(-1), reach: request.reach });
+    return exitDisposition({
+      statement: readNodes(statement["body"]).at(-1),
+      reach: request.reach,
+    });
   }
   if (statement.type === "IfStatement") {
     return bothBranchesExit({
-      consequent: readNode(statement.consequent),
-      alternate: readNode(statement.alternate),
+      consequent: readNode(statement["consequent"]),
+      alternate: readNode(statement["alternate"]),
       reach: request.reach,
     });
   }
   return statement.type === "SwitchStatement"
     ? everyCaseExits({
-        cases: readNodes(statement.cases).map((entry) => ({
-          consequent: readNodes(entry.consequent),
+        cases: readNodes(statement["cases"]).map((entry) => ({
+          consequent: readNodes(entry["consequent"]),
         })),
       })
     : "continues";
 };
 
 const chainPosition = (request: { readonly node: IfSite }): "chain-head" | "else-if" => {
-  const parent = readNode(request.node.parent);
-  return parent?.type === "IfStatement" && parent.alternate === request.node
+  const parent = readNode(request.node["parent"]);
+  return parent?.type === "IfStatement" && parent["alternate"] === request.node
     ? "else-if"
     : "chain-head";
 };
@@ -94,8 +97,8 @@ const reportedElses = (request: {
     ? [
         request.alternate,
         ...reportedElses({
-          consequent: readNode(request.alternate.consequent),
-          alternate: readNode(request.alternate.alternate),
+          consequent: readNode(request.alternate["consequent"]),
+          alternate: readNode(request.alternate["alternate"]),
         }),
       ]
     : [request.alternate];

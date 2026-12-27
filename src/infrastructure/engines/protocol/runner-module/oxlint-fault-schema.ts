@@ -42,6 +42,7 @@ export const oxlintFaultSchema = z.discriminatedUnion("kind", [
     kind: z.literal("oxlint-disable-unrequested"),
     files: z.array(z.string()).readonly(),
   }),
+  z.strictObject({ kind: z.literal("oxlint-finding-unrequested") }),
   z.strictObject({ kind: z.literal("oxlint-request-unmeasured") }),
   z.strictObject({ kind: z.literal("oxlint-listed-files-unlinted") }),
   z.strictObject({ kind: z.literal("oxlint-selected-rules-unmeasured") }),

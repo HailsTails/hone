@@ -557,18 +557,19 @@ describe("holdsAt, deviations", () => {
   });
 
   it("does not hold a deviation at another file", () => {
-    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [adapter, otherFile] = built.value;
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const site = {
       check: DOUBLE_CHECK,
-      file: otherFile,
+      file: otherFile.value,
       specifics: {},
       recipes: [STUB_WITH_VIFN],
     };
 
     const holding = holdsAt({
-      record: createDeviation({ adapter }),
+      record: createDeviation({ adapter: adapter.value }),
       site,
       content: CONTENT,
     });
@@ -751,18 +752,19 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   });
 
   it("does not hold over an import of its party in another file", () => {
-    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [adapter, otherFile] = built.value;
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const site = {
       check: IMPORT_CHECK,
-      file: otherFile,
+      file: otherFile.value,
       specifics: { "outside-party": "zod" },
       recipes: [ADAPTER_PER_OUTSIDE_PARTY],
     };
 
     const holding = holdsAt({
-      record: createImportLocation({ adapter }),
+      record: createImportLocation({ adapter: adapter.value }),
       site,
       content: CONTENT,
     });
@@ -1332,9 +1334,12 @@ describe("holdsAt, a pattern's location when copies elsewhere come and go", () =
       more: 40,
     },
   ] as const)("holds at a site whose finding names $name", ({ others, more }) => {
-    const paths = everyOk({ entries: [ADAPTER, ...others] as const, resolve: createRepoPath });
+    const adapterPath = createRepoPath(ADAPTER);
+    assert(adapterPath.outcome === "ok");
+    const adapter = adapterPath.value;
+    const paths = everyOk({ entries: others, resolve: createRepoPath });
     assert(paths.outcome === "ok");
-    const [adapter, first, ...rest] = paths.value;
+    const [first, ...rest] = paths.value;
     assert(first !== undefined);
     const patternSymptom: Symptom = {
       ...CLAIMED_TYPE_SYMPTOM,
@@ -1464,13 +1469,14 @@ describe("mapSiteToUnreportedSpecifics", () => {
   );
 
   it("names nothing for a location in another file", () => {
-    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [adapter, otherFile] = built.value;
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const check: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
-    const site = { check, file: otherFile, specifics: {}, recipes: [] };
+    const site = { check, file: otherFile.value, specifics: {}, recipes: [] };
     const record: AuthorisedLocation = {
-      ...createCastLocation({ adapter }),
+      ...createCastLocation({ adapter: adapter.value }),
       holding: { ...CARRIED_HOLDING, binding: { "target-type": "RowShape" } },
     };
 
@@ -1505,18 +1511,19 @@ describe("mapSiteToLackingSpecifics", () => {
   });
 
   it("names nothing for a location in another file", () => {
-    const built = everyOk({ entries: [ADAPTER, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(built.outcome === "ok");
-    const [adapter, otherFile] = built.value;
+    const adapter = createRepoPath(ADAPTER);
+    assert(adapter.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const site = {
       check: CAST_CHECK,
-      file: otherFile,
+      file: otherFile.value,
       specifics: { "target-type": "RowShape" },
       recipes: [],
     };
 
     const lacking = mapSiteToLackingSpecifics({
-      record: createCastLocation({ adapter }),
+      record: createCastLocation({ adapter: adapter.value }),
       site,
       content: CONTENT,
     });

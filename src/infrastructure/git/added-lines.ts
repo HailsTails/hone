@@ -12,9 +12,9 @@ export const mapPatchToAddedLines = (request: {
   const lines = request.stdout.split(LINE_BREAK);
   const hunks = lines.flatMap((line, index) => {
     const header = HUNK_HEADER.exec(line)?.groups;
-    return header?.start === undefined
+    return header?.["start"] === undefined
       ? []
-      : [{ index, start: Number(header.start), added: Number(header.added ?? "1") }];
+      : [{ index, start: Number(header["start"]), added: Number(header["added"] ?? "1") }];
   });
   return hunks.flatMap(({ index, start, added }, order) =>
     lines

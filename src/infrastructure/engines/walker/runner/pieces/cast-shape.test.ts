@@ -208,8 +208,8 @@ describe("cast shapes", () => {
       text: "<const>(<unknown>candidate)",
       shape: "through-unknown",
     },
-  ] as const)("reads $name as $shape", ({ source, nodeAt, text, shape }) => {
-    const { tree, node } = located({ source, nodeAt });
+  ] as const)("reads $name as $shape", (example) => {
+    const { tree, node } = located(example);
     const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
     assert(assertion !== undefined);
 
@@ -218,7 +218,7 @@ describe("cast shapes", () => {
       shape: castShapeOf({ assertion, syntaxApi: SYNTAX_API }),
     };
 
-    expect(read).toEqual({ text, shape });
+    expect(read).toEqual({ text: example.text, shape: example.shape });
   });
 });
 

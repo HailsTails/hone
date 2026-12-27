@@ -65,9 +65,9 @@ const referenceSchema = z.object({
   identifier: z.custom<Identifier>(
     (node) =>
       isSyntaxNode(node) &&
-      typeof node.name === "string" &&
+      typeof node["name"] === "string" &&
       node.range !== undefined &&
-      isSyntaxNode(node.parent),
+      isSyntaxNode(node["parent"]),
   ),
 });
 
@@ -113,8 +113,8 @@ const valueUse = (request: {
   const { parent } = identifier;
   if (
     (parent.type === "UpdateExpression" ||
-      (parent.type === "AssignmentExpression" && parent.left === identifier)) &&
-    readNode(parent.parent)?.type === "ExpressionStatement"
+      (parent.type === "AssignmentExpression" && parent["left"] === identifier)) &&
+    readNode(parent["parent"])?.type === "ExpressionStatement"
   )
     return "unread";
   return sourceCode
@@ -136,23 +136,23 @@ const bindingReach = (request: {
 const restDisposition = (identifier: Identifier): "excluded" | "included" => {
   const parent = identifier.parent;
   const entry =
-    parent.type === "AssignmentPattern" && parent.left === identifier ? parent : identifier;
-  const containing = readNode(entry.parent);
-  if (containing?.type === "Property" && containing.value === entry) {
-    const pattern = readNode(containing.parent);
+    parent.type === "AssignmentPattern" && parent["left"] === identifier ? parent : identifier;
+  const containing = readNode(entry["parent"]);
+  if (containing?.type === "Property" && containing["value"] === entry) {
+    const pattern = readNode(containing["parent"]);
     return pattern?.type === "ObjectPattern" &&
-      readNodes(pattern.properties).some((property) => property.type === "RestElement")
+      readNodes(pattern["properties"]).some((property) => property.type === "RestElement")
       ? "excluded"
       : "included";
   }
   return containing?.type === "ArrayPattern" &&
-    readNodes(containing.elements).some((element) => element.type === "RestElement")
+    readNodes(containing["elements"]).some((element) => element.type === "RestElement")
     ? "excluded"
     : "included";
 };
 
 const bindingKindOf = (parameter: FunctionSite["params"][number]): "destructured" | "slot" => {
-  const binding = parameter.type === "AssignmentPattern" ? readNode(parameter.left) : parameter;
+  const binding = parameter.type === "AssignmentPattern" ? readNode(parameter["left"]) : parameter;
   return binding?.type === "ArrayPattern" || binding?.type === "ObjectPattern"
     ? "destructured"
     : "slot";
@@ -191,30 +191,55 @@ const parameterBindingsOf = (request: {
 
 const mapClassToOwnership = (classSite: SyntaxNode | undefined): "owned" | "shared" =>
   classSite !== undefined &&
-  readNode(classSite.superClass) === undefined &&
-  readNodes(classSite.implements).length === 0
+  readNode(classSite["superClass"]) === undefined &&
+  readNodes(classSite["implements"]).length === 0
     ? "owned"
     : "shared";
 
-const mapReferenceToHandOver = (reference: Reference): "argument" | "other" => {
-  const { identifier } = reference;
-  const call = identifier.parent;
-  return (call.type === "CallExpression" || call.type === "NewExpression") &&
-    readNodes(call.arguments).includes(identifier)
-    ? "argument"
-    : "other";
+const KEEPING_USES: readonly { readonly holder: string; readonly position: string }[] = [
+  { holder: "CallExpression", position: "callee" },
+  { holder: "NewExpression", position: "callee" },
+  { holder: "MemberExpression", position: "object" },
+  { holder: "MemberExpression", position: "property" },
+  { holder: "UnaryExpression", position: "argument" },
+  { holder: "BinaryExpression", position: "left" },
+  { holder: "BinaryExpression", position: "right" },
+  { holder: "JSXMemberExpression", position: "object" },
+  { holder: "ExportSpecifier", position: "local" },
+  { holder: "ExportDefaultDeclaration", position: "declaration" },
+  { holder: "TSExportAssignment", position: "expression" },
+];
+
+const mapMemberToBinding = (holder: SyntaxNode): "bound" | "other" => {
+  const property = readNode(holder["property"]);
+  const name = holder["computed"] === true ? property?.["value"] : property?.["name"];
+  return name === "bind" ? "bound" : "other";
+};
+
+const mapIdentifierToUse = (identifier: Identifier): "handed-over" | "kept" => {
+  const { parent } = identifier;
+  const isKept =
+    parent["key"] === identifier ||
+    KEEPING_USES.some(
+      ({ holder, position }) => parent.type === holder && parent[position] === identifier,
+    );
+  return isKept && mapMemberToBinding(parent) === "other" ? "kept" : "handed-over";
 };
 
 const mapBindingToOwnership = (request: {
-  readonly holder: SyntaxNode;
+  readonly holders: readonly SyntaxNode[];
   readonly sourceCode: SourceCode;
 }): "owned" | "shared" =>
-  request.sourceCode
-    .getDeclaredVariables(request.holder)
+  request.holders
+    .flatMap((holder) => request.sourceCode.getDeclaredVariables(holder))
     .some(
       ({ defs, references }) =>
         defs.every(({ type }) => type !== "Parameter") &&
-        references.some((reference) => mapReferenceToHandOver(reference) === "argument"),
+        references.some(
+          (reference) =>
+            valueUse({ reference, sourceCode: request.sourceCode }) === "read" &&
+            mapIdentifierToUse(reference.identifier) === "handed-over",
+        ),
     )
     ? "shared"
     : "owned";
@@ -226,12 +251,12 @@ const mapSiteToOwnership = (request: {
   const { site, sourceCode } = request;
   const { parent } = site;
   if (site.type === "FunctionDeclaration")
-    return mapBindingToOwnership({ holder: site, sourceCode });
+    return mapBindingToOwnership({ holders: [site], sourceCode });
   if (parent.type === "MethodDefinition")
-    return mapClassToOwnership(readNode(readNode(parent.parent)?.parent));
+    return mapClassToOwnership(readNode(readNode(parent["parent"])?.["parent"]));
   if (parent.type !== "VariableDeclarator") return "shared";
-  return readNode(readNode(parent.id)?.typeAnnotation) === undefined
-    ? mapBindingToOwnership({ holder: parent, sourceCode })
+  return readNode(readNode(parent["id"])?.["typeAnnotation"]) === undefined
+    ? mapBindingToOwnership({ holders: [parent, site], sourceCode })
     : "shared";
 };
 
@@ -241,7 +266,10 @@ const observeParameters = (request: {
 }): void => {
   const { context, site } = request;
   const parent = site.parent;
-  if ((parent.type === "MethodDefinition" || parent.type === "Property") && parent.kind === "set")
+  if (
+    (parent.type === "MethodDefinition" || parent.type === "Property") &&
+    parent["kind"] === "set"
+  )
     return;
   if (
     site.type !== "ArrowFunctionExpression" &&

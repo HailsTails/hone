@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { RepoPath } from "../../../src/domain/repository/repo-path-types.ts";
-import { createRepoPath, isRepoPath } from "../../../src/domain/repository/repo-path.ts";
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../src/domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
-import { isEveryValue } from "../../../src/domain/settings/every-value.ts";
 import { DEFAULT_TEST_FILES } from "../../../src/domain/settings/test-files.ts";
 import { editionSchema } from "../../../src/infrastructure/content-files/edition.ts";
 import {
@@ -192,7 +192,7 @@ describe.each(ESLINT_LINES)(
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
         const pluginUse = `import type { ESLint, Linter } from "eslint";
 import hone from "${PLUGIN_SPECIFIER}";
 export const plugin: ESLint.Plugin = hone;
@@ -240,7 +240,7 @@ export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -271,7 +271,7 @@ export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -405,7 +405,9 @@ describe("a ts kind projection holding a check bound at edition 3", () => {
         namespacePluginImport: "@hailstails/hone/namespace-plugin",
         checks: [
           {
-            ...CHECKS[0],
+            ruleSet: TOOL_RULE_SET,
+            reported: [],
+            options: [{ maximum: 3 }],
             symptom: "name-off-its-casing",
             check: "naming-convention",
             ruleId: "hone/name-off-its-casing#naming-convention",

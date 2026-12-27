@@ -9,13 +9,6 @@ import { mentionsInText, versionOneMentionsOf } from "./version-one-mentions.ts"
 
 const CI = ".github/workflows/ci.yml";
 
-const TRACKED = [
-  "package.json",
-  ".claude/agents/reviewer.md",
-  "disciplines.json",
-  "vendor-sub",
-] as const;
-
 describe("mentionsInText", () => {
   it("names each line that holds a version 1 file name, once, by its line number", () => {
     const ci = createRepoPath(CI);
@@ -80,13 +73,19 @@ describe("mentionsInText", () => {
 
 describe("versionOneMentionsOf", () => {
   it("reads each tracked file, dot-folders included, drops a file the upgrade removed without reading it, and names a file it cannot read", () => {
-    const roots = everyOk({
-      entries: ["/repo", "/repo/disciplines.json"] as const,
-      resolve: createAbsoluteRoot,
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
+    assert(disciplinesJson.outcome === "ok");
+    const tracked = everyOk({
+      entries: [
+        "package.json",
+        ".claude/agents/reviewer.md",
+        "disciplines.json",
+        "vendor-sub",
+      ] as const,
+      resolve: createRepoPath,
     });
-    assert(roots.outcome === "ok");
-    const [repoRoot, disciplinesJson] = roots.value;
-    const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
     assert(tracked.outcome === "ok");
     const read = vi
       .fn<FileTextPort["read"]>()
@@ -109,8 +108,8 @@ describe("versionOneMentionsOf", () => {
 
     const mentions = versionOneMentionsOf({
       tracked: tracked.value,
-      removed: [disciplinesJson],
-      repoRoot,
+      removed: [disciplinesJson.value],
+      repoRoot: repoRoot.value,
       fileText: { read },
       path: { join },
     });

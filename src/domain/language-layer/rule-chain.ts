@@ -184,35 +184,32 @@ const mapCatalogueToNamedChains = (request: {
   ];
 };
 
-type DistanceStep = { readonly character: string; readonly index: number };
+type DistanceRow = {
+  readonly start: number;
+  readonly last: number;
+  readonly cells: readonly { readonly character: string; readonly distance: number }[];
+};
 
-const mapTextToSteps = (request: { readonly text: string }): readonly DistanceStep[] =>
-  [...request.text].map((character, index) => ({ character, index }));
-
-const mapRowToNextRow = (request: {
-  readonly previous: readonly number[];
-  readonly left: DistanceStep;
-  readonly right: readonly DistanceStep[];
-}): readonly number[] =>
-  request.right.reduce<readonly number[]>(
-    (row, right) => [
-      ...row,
-      Math.min(
-        request.previous[right.index + 1] + 1,
-        row[right.index] + 1,
-        request.previous[right.index] + (request.left.character === right.character ? 0 : 1),
-      ),
-    ],
-    [request.left.index + 1],
-  );
+const mapRowToNextRow = (previous: DistanceRow, character: string): DistanceRow => {
+  const start = previous.start + 1;
+  let diagonal = previous.start;
+  let last = start;
+  const cells = previous.cells.map((above) => {
+    const substitution = diagonal + (character === above.character ? 0 : 1);
+    last = Math.min(above.distance + 1, last + 1, substitution);
+    diagonal = above.distance;
+    return { character: above.character, distance: last };
+  });
+  return { start, last, cells };
+};
 
 const mapNamesToDistance = (request: { readonly left: string; readonly right: string }): number => {
-  const right = mapTextToSteps({ text: request.right });
-  const last = mapTextToSteps({ text: request.left }).reduce<readonly number[]>(
-    (previous, left) => mapRowToNextRow({ previous, left, right }),
-    Array.from({ length: right.length + 1 }, (_, index) => index),
-  );
-  return last[right.length];
+  const cells = [...request.right].map((character, index) => ({ character, distance: index + 1 }));
+  return [...request.left].reduce<DistanceRow>(mapRowToNextRow, {
+    start: 0,
+    last: cells.length,
+    cells,
+  }).last;
 };
 
 const mapNameToClosestNames = (request: {

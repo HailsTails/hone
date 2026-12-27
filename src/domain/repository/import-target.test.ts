@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { everyOk } from "../settings/every-ok.ts";
 import {
   type ImportReach,
   mapImportToRepoPath,
@@ -8,6 +7,7 @@ import {
   type ResolvedModule,
 } from "./import-target.ts";
 import { createRepoPath } from "./repo-path.ts";
+import { areRepoPaths } from "./repo-paths.ts";
 
 describe("mapImportToRepoPath", () => {
   it.each([
@@ -155,17 +155,14 @@ describe("mapImportToRepoPath", () => {
   ] as const)(
     "names, at the declared reach, $name",
     ({ specifier, files, resolved, target, holding }) => {
-      const paths = everyOk({
-        entries: [
-          "src/domain/order.ts",
-          "packages/core/package.json",
-          "packages/package.json",
-          resolved,
-        ] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [importer, coreManifest, packagesManifest, resolvedFile] = paths.value;
+      const paths = {
+        importer: "src/domain/order.ts",
+        coreManifest: "packages/core/package.json",
+        packagesManifest: "packages/package.json",
+        resolvedFile: resolved,
+      };
+      assert(areRepoPaths(paths));
+      const { importer, coreManifest, packagesManifest, resolvedFile } = paths;
 
       const named = mapImportToRepoPath({
         importer,
@@ -220,18 +217,15 @@ describe("mapImportToRepoPath", () => {
   ] as const)(
     "names, at the declared reach with no file resolved, $name",
     ({ specifier, resolved, target }) => {
-      const paths = everyOk({
-        entries: [
-          "src/domain/order.ts",
-          "packages/core/package.json",
-          "test/fixtures/app/package.json",
-          "twins/a/package.json",
-          "twins/b/package.json",
-        ] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [importer, coreManifest, fixtureManifest, firstTwin, secondTwin] = paths.value;
+      const paths = {
+        importer: "src/domain/order.ts",
+        coreManifest: "packages/core/package.json",
+        fixtureManifest: "test/fixtures/app/package.json",
+        firstTwin: "twins/a/package.json",
+        secondTwin: "twins/b/package.json",
+      };
+      assert(areRepoPaths(paths));
+      const { importer, coreManifest, fixtureManifest, firstTwin, secondTwin } = paths;
 
       const named = mapImportToRepoPath({
         importer,
@@ -255,12 +249,9 @@ describe("mapImportToRepoPath", () => {
   );
 
   it("reads neither the packages nor the resolver for a relative import, and no packages for a tracked file", () => {
-    const paths = everyOk({
-      entries: ["src/domain/order.ts", "src/orders/orders.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [importer, orders] = paths.value;
+    const paths = { importer: "src/domain/order.ts", orders: "src/orders/orders.ts" };
+    assert(areRepoPaths(paths));
+    const { importer, orders } = paths;
     const readOwnPackages = vi.fn<() => readonly OwnPackage[]>().mockReturnValue([]);
     const readResolvedModule = vi
       .fn<() => ResolvedModule>()

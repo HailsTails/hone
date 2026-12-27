@@ -13,32 +13,12 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/domain/repository/checked-tree.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/protocol/plugin-rules/implicit-any-let.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.ts",
       "findings": 1
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-target.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.ts",
       "findings": 1
     },
     {

@@ -114,7 +114,7 @@ const teamEngineFileRefusal = (request: {
   readonly file: string;
   readonly segments: readonly string[];
 }): PieceLocations => {
-  const [engineText, folder] = request.segments;
+  const [engineText = "", folder] = request.segments;
   if (!engineIdSchema.safeParse(engineText).success) {
     return {
       outcome: "failed",
@@ -416,7 +416,7 @@ const mapFileToImportRefusals = (
       mapImportsToPieceRefusals({
         ...request,
         piece,
-        typePackages: request.packages[piece.mechanism],
+        typePackages: request.packages[piece.mechanism] ?? [],
       }).map((refusal) => ({
         file: request.file,
         ...refusal,

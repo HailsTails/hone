@@ -1,13 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../../application/ports/host/path-port.ts";
-import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import { absolutePathSchema } from "../content-files/absolute-path.ts";
 import { mapRuleSetToRoot } from "./rule-set-root.ts";
@@ -36,12 +35,9 @@ describe("mapRuleSetToRoot", () => {
   it("roots the tool's own rule set at the install root", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
     const teamFolder = createRepoPath(TEAM_FOLDER);
     assert(teamFolder.outcome === "ok");
 
@@ -62,12 +58,9 @@ describe("mapRuleSetToRoot", () => {
   it("roots a rule set declared at the repository root at the repository root", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
 
     const root = mapRuleSetToRoot({
       ruleSet: { name: team.value },
@@ -86,12 +79,9 @@ describe("mapRuleSetToRoot", () => {
   it("roots a rule set declared in a folder at that folder resolved", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
     const teamFolder = createRepoPath(TEAM_FOLDER);
     assert(teamFolder.outcome === "ok");
 
@@ -114,12 +104,9 @@ describe("mapRuleSetToRoot", () => {
     assert(ghost.outcome === "ok");
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
     const teamFolder = createRepoPath(TEAM_FOLDER);
     assert(teamFolder.outcome === "ok");
 
@@ -147,12 +134,9 @@ describe("mapRuleSetToRoot", () => {
     };
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const roots = everyOk({
-      entries: [REPO_ROOT, INSTALL_ROOT] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
+    const { repoRoot, installRoot } = roots;
     const teamFolder = createRepoPath(TEAM_FOLDER);
     assert(teamFolder.outcome === "ok");
 

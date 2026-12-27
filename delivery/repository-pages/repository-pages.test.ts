@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../src/application/ports/file-system/file-
 import type { GitPort } from "../../src/application/ports/git-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { everyOk } from "../../src/domain/settings/every-ok.ts";
+import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { readRepositoryPages } from "./repository-pages.ts";
 
@@ -14,12 +14,9 @@ describe("readRepositoryPages", () => {
   it("reads the text of each page Git tracks and lists every tracked path", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const tracked = everyOk({
-      entries: ["README.md", "src/hone.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(tracked.outcome === "ok");
-    const [readme, source] = tracked.value;
+    const tracked = { readme: "README.md", source: "src/hone.ts" };
+    assert(areRepoPaths(tracked));
+    const { readme, source } = tracked;
     const trackedEntries = vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
       outcome: "ok",
       value: [

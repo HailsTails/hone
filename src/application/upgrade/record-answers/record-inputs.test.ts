@@ -8,7 +8,6 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileCarveOutRecord } from "../../ports/upgrade/record-answer-oracle.ts";
 import { recordInputsOf } from "./record-inputs.ts";
 
@@ -199,13 +198,17 @@ describe("recordInputsOf", () => {
   it("keeps every record in the order it came", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const files = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [carveOutFile, authorisedFile] = files.value;
-    const carveOutFixtures = createCarveOutFixtures({ loops: loops.value, file: carveOutFile });
+    const carveOutFile = createRepoPath("src/a.ts");
+    assert(carveOutFile.outcome === "ok");
+    const authorisedFile = createRepoPath("src/b.ts");
+    assert(authorisedFile.outcome === "ok");
+    const carveOutFixtures = createCarveOutFixtures({
+      loops: loops.value,
+      file: carveOutFile.value,
+    });
     const authorisedFixtures = createAuthorisedFixtures({
       loops: loops.value,
-      file: authorisedFile,
+      file: authorisedFile.value,
     });
     const { carveOut, carveOutHead } = carveOutFixtures;
     const { authorised, authorisedHead } = authorisedFixtures;

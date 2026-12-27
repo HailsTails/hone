@@ -98,7 +98,8 @@ const mapNodeToDeclaredName = (request: {
   if (syntaxApi.isVariableDeclaration(node) || syntaxApi.isParameter(node)) {
     return { role: "scope-owner", name: node.name };
   }
-  if (syntaxApi.isFunctionDeclaration(node)) return { role: "function", name: node.name };
+  if (syntaxApi.isFunctionDeclaration(node))
+    return node.name === undefined ? { role: "function" } : { role: "function", name: node.name };
   if (syntaxApi.isBindingElement(node)) return { role: "binding-element", name: node.name };
   return { role: "unnamed" };
 };

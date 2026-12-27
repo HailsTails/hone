@@ -8,16 +8,16 @@ import type {
 import type { ProjectionRequest } from "../../../application/ports/engine/runner-module.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import { createRepoPath, isRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
-import { isEveryValue } from "../../../domain/settings/every-value.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { mapProjectionStepsToVersionOnePort } from "./version-one-eslint-projection.ts";
 
@@ -126,9 +126,9 @@ const createClauseWideCarveOut = (request: {
 
 describe("mapProjectionStepsToVersionOnePort", () => {
   it("hands the steps the selected rule inputs, the settings file and the projection file", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
-    assert(isEveryValue(PATHS, isRepoPath));
+    assert(areRepoPaths(PATHS));
     const { declaredRoot, trackedPath } = PATHS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
@@ -178,7 +178,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("gives the planned files with the rule id of each clause by its address", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const classAddress = createClauseAddress("CD-14#class-syntax");
     assert(classAddress.outcome === "ok");
@@ -237,7 +237,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("fails inspecting a clause that fails selection for settings outside the schema without calling the steps", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
@@ -288,7 +288,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("fails inspecting a clause that fails selection for a namespace its rule set does not own without calling the steps", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("acme/ACME-2#scratch-files");
     assert(address.outcome === "ok");
@@ -335,7 +335,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("fails preparing a clause that fails selection without calling the steps", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("acme/ACME-2#scratch-files");
     assert(address.outcome === "ok");
@@ -382,7 +382,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("passes on a step's failure when inspecting", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
@@ -424,7 +424,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("hands write the file-record off block built from the records", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
@@ -485,7 +485,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     ]);
   });
   it("returns the writes of the step", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
@@ -521,9 +521,9 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("hands write the clause-wide off block for every file", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
-    assert(isEveryValue(PATHS, isRepoPath));
+    assert(areRepoPaths(PATHS));
     const { declaredRoot, trackedPath } = PATHS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
@@ -581,7 +581,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("returns a projection with no version 1 plugin import as it was, calling no step", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
@@ -617,9 +617,9 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("asks for the plugin of each version 1 import in the file, with the selected rule inputs", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
-    assert(isEveryValue(PATHS, isRepoPath));
+    assert(areRepoPaths(PATHS));
     const { declaredRoot, trackedPath } = PATHS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
@@ -675,7 +675,7 @@ describe("mapProjectionStepsToVersionOnePort", () => {
   });
 
   it("rewrites the text with the statements the step returns", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
+    assert(areAbsolutePaths(ROOTS));
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");

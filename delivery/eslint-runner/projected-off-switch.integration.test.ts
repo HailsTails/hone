@@ -106,8 +106,6 @@ export default [...hone];
 
 const KEPT_CLASS = "export class Kept {}\n";
 
-const ROUTE_PATHS = ["route/[id].ts", "route/i.ts"] as const;
-
 const KEPT_CLASS_HITS = [
   {
     file: "route/[id].ts",
@@ -233,21 +231,23 @@ describe.each([
     const projectionFiles = createEslintProjectionFiles();
     const routeRunner = createRouteRunner({ eslint, projectionFiles });
     const bindings = createClassBindings(firstEdition.value);
-    const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
-    assert(paths.outcome === "ok");
-    const [routeFile] = paths.value;
+    const routeFile = createRepoPath("route/[id].ts");
+    assert(routeFile.outcome === "ok");
+    const literalFile = createRepoPath("route/i.ts");
+    assert(literalFile.outcome === "ok");
+    const files = [routeFile.value, literalFile.value];
     const classAnswer = {
       ruleSet: TOOL_RULE_SET,
       symptom: "authored-class-or-this",
       check: "class-keyword",
-      file: routeFile,
+      file: routeFile.value,
     } as const;
 
     const outcome = await routeRunner.run({
       ...RUN,
       repoRoot: repo,
-      files: paths.value,
-      trackedPaths: paths.value,
+      files,
+      trackedPaths: files,
       bindings,
       answered: [classAnswer],
     });
@@ -277,7 +277,10 @@ describe.each([
     const projectionFiles = createEslintProjectionFiles();
     const routeRunner = createRouteRunner({ eslint, projectionFiles });
     const bindings = createClassBindings(firstEdition.value);
-    const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: ["route/[id].ts", "route/i.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
 
     const outcome = await routeRunner.run({

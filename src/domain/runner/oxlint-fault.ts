@@ -26,6 +26,7 @@ type OxlintOutputFault =
       readonly message: ParserText<"oxlint">;
     }
   | { readonly kind: "oxlint-directive-unknown"; readonly file: string }
+  | { readonly kind: "oxlint-finding-unrequested" }
   | { readonly kind: "oxlint-disable-unrequested"; readonly files: readonly string[] };
 
 type OxlintMeasurementFault =

@@ -5,7 +5,6 @@ import type { ReplyPort } from "../../../../application/ports/host/reply-port.ts
 import type { RequestPort } from "../../../../application/ports/host/request-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import {
   createMeasurementArguments,
   createMeasurementInput,
@@ -16,13 +15,14 @@ import {
 
 describe("createMeasurementArguments", () => {
   it("passes the install root and the repository root", () => {
-    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
 
     const measured = createMeasurementArguments({
-      installRoot,
-      repoRoot,
+      installRoot: installRoot.value,
+      repoRoot: repoRoot.value,
     });
 
     expect(measured).toEqual(["/install", "/repo"]);
@@ -64,27 +64,26 @@ const NOTHING_FOUND = {
 
 describe("runEnginesMeasurement", () => {
   it("measures over the roots and tree it was given, files the repository does not track included, replying with each engine's run", async () => {
-    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
-    const paths = everyOk({
-      entries: ["src/a.ts", "hone.eslint.d.mts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, declarations] = paths.value;
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const declarations = createRepoPath("hone.eslint.d.mts");
+    assert(declarations.outcome === "ok");
     const check = "claimed-type#non-null-assertions";
     const measuredRun: NamedEngineRun = {
       mechanism: "eslint",
       coverableKinds: ["inline-disable"],
       projection: "current",
       ...NOTHING_FOUND,
-      nativeExceptions: [{ ruleSet: "hone", kind: "config-override", check, file: source }],
-      measured: [{ check, file: source, ruleSet: "hone" }],
+      nativeExceptions: [{ ruleSet: "hone", kind: "config-override", check, file: source.value }],
+      measured: [{ check, file: source.value, ruleSet: "hone" }],
       coverage: {
         kind: "scoped",
-        candidateFiles: [source, declarations],
-        inapplicable: [{ check, file: declarations, ruleSet: "hone" }],
+        candidateFiles: [source.value, declarations.value],
+        inapplicable: [{ check, file: declarations.value, ruleSet: "hone" }],
       },
     };
     const measure = vi
@@ -106,8 +105,8 @@ describe("runEnginesMeasurement", () => {
       measuring: [
         [
           {
-            installRoot,
-            repoRoot,
+            installRoot: installRoot.value,
+            repoRoot: repoRoot.value,
             tree: {
               tracked: ["src/a.ts", "hone.eslint.d.mts"],
               unchecked: [],

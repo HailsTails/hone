@@ -22,6 +22,7 @@ describe("mapIdentifierToRole", () => {
       true,
     );
     const [statement] = sourceFile.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isExpressionStatement(statement));
     assert(syntaxApi.isPropertyAccessExpression(statement.expression));
     const { expression: holder, name: member } = statement.expression;
@@ -47,6 +48,7 @@ describe("mapIdentifierToRole", () => {
       true,
     );
     const [statement] = sourceFile.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isVariableStatement(statement));
     const [declaration] = statement.declarationList.declarations;
     assert.isDefined(declaration);
@@ -78,6 +80,7 @@ describe("mapIdentifierToRole", () => {
       true,
     );
     const [statement] = sourceFile.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isVariableStatement(statement));
     const [declaration] = statement.declarationList.declarations;
     assert.isDefined(declaration);

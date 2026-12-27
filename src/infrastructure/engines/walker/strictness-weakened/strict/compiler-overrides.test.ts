@@ -7,7 +7,6 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { JsoncParsePort } from "../../../../kernel/jsonc-parse.ts";
@@ -1545,19 +1544,17 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
 
 describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   it("finds a weakened option in a referenced config, naming the root that reached it", () => {
-    const paths = everyOk({
-      entries: ["tsconfig.app.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigApp, tsconfigPath] = paths.value;
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const readReferences = vi
       .fn<CompilerOptionsResolution["readReferences"]>()
-      .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp }])
+      .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp.value }])
       .mockReturnValueOnce([]);
     const resolve = vi.fn<CompilerOptionsResolution["resolve"]>();
     const prepared = createCompilerOverridesCheck({
@@ -1568,7 +1565,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
-        files: [tsconfigPath, tsconfigApp],
+        files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
@@ -1579,7 +1576,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     assert(prepared.outcome === "ok");
 
     const judged = prepared.value.createFileCheck({
-      file: tsconfigApp,
+      file: tsconfigApp.value,
       readText: () => ({ outcome: "ok", value: '{ "compilerOptions": { "strict": false } }' }),
     });
 
@@ -1604,12 +1601,10 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("passes a referenced config whose base turns every option on", () => {
-    const paths = everyOk({
-      entries: ["tsconfig.app.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigApp, tsconfigPath] = paths.value;
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -1622,13 +1617,13 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValue({ kind: "resolved", effective: ALL_ON, bases: [] }),
         readReferences: vi
           .fn<CompilerOptionsResolution["readReferences"]>()
-          .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp }])
+          .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp.value }])
           .mockReturnValueOnce([]),
       }),
     }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
-        files: [tsconfigPath, tsconfigApp],
+        files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
@@ -1639,7 +1634,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     assert(prepared.outcome === "ok");
 
     const judged = prepared.value.createFileCheck({
-      file: tsconfigApp,
+      file: tsconfigApp.value,
       readText: () => ({ outcome: "ok", value: '{ "extends": "./tsconfig.base.json" }' }),
     });
 
@@ -1746,28 +1741,33 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       },
     };
 
+    const root = prepared.value.createFileCheck({
+      file: tsconfigPath.value,
+      readText: () => ({ outcome: "ok", value: '{ "files": [] }' }),
+    });
     const referenced = prepared.value.createFileCheck({
       file: tsconfigApp.value,
       readText: () => ({ outcome: "ok", value: '{ "files": [] }' }),
     });
 
-    expect(referenced).toEqual({ outcome: "ok", value: { kind: "complete", hits: [cycleHit] } });
+    expect({ root, referenced }).toEqual({
+      root: { outcome: "ok", value: { kind: "complete", hits: [] } },
+      referenced: { outcome: "ok", value: { kind: "complete", hits: [cycleHit] } },
+    });
   });
 
   it("skips a referenced config outside the checked set, without judging it or following it", () => {
-    const paths = everyOk({
-      entries: ["excluded/tsconfig.app.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [excludedTsconfigApp, tsconfigPath] = paths.value;
+    const excludedTsconfigApp = createRepoPath("excluded/tsconfig.app.json");
+    assert(excludedTsconfigApp.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
     const readReferences = vi
       .fn<CompilerOptionsResolution["readReferences"]>()
-      .mockReturnValueOnce([{ kind: "repository", file: excludedTsconfigApp }]);
+      .mockReturnValueOnce([{ kind: "repository", file: excludedTsconfigApp.value }]);
     const prepared = createCompilerOverridesCheck({
       jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
@@ -1779,7 +1779,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
-        files: [tsconfigPath],
+        files: [tsconfigPath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
@@ -1790,12 +1790,12 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     assert(prepared.outcome === "ok");
 
     const root = prepared.value.createFileCheck({
-      file: tsconfigPath,
+      file: tsconfigPath.value,
       readText: () => ({ outcome: "ok", value: '{ "files": [] }' }),
     });
 
     const excluded = prepared.value.createFileCheck({
-      file: excludedTsconfigApp,
+      file: excludedTsconfigApp.value,
       readText: () => ({ outcome: "ok", value: '{ "compilerOptions": { "strict": false } }' }),
     });
 
@@ -1807,12 +1807,10 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
   });
 
   it("reads no references and leaves a referenced config unjudged under edition 2", () => {
-    const paths = everyOk({
-      entries: ["tsconfig.json", "tsconfig.app.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigPath, tsconfigApp] = paths.value;
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
@@ -1827,7 +1825,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: secondEdition.value }],
       repository: {
-        files: [tsconfigPath, tsconfigApp],
+        files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
@@ -1838,7 +1836,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     assert(prepared.outcome === "ok");
 
     const referenced = prepared.value.createFileCheck({
-      file: tsconfigApp,
+      file: tsconfigApp.value,
       readText: () => ({ outcome: "ok", value: '{ "compilerOptions": { "strict": false } }' }),
     });
 

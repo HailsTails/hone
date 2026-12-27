@@ -30,12 +30,12 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { OverrideStanding } from "../../../domain/report/run-report.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { UnresolvedReference } from "../../../domain/runner/runner-result-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapAnsweredToLine,
   mapCheckToLine,
@@ -419,12 +419,11 @@ describe("mapFindingToLine", () => {
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
     });
+    const { sourceFile, ...heldSymptom } = DATE_USED_DIRECTLY;
     const engines = createCheckEngines({
       catalogues: [
         {
-          checks: [
-            { ...CLOCK_CHECK, heldSymptom: { ...DATE_USED_DIRECTLY, sourceFile: undefined } },
-          ],
+          checks: [{ ...CLOCK_CHECK, heldSymptom }],
         },
       ],
     });
@@ -481,12 +480,13 @@ describe("mapFindingToLine", () => {
     "names after its specifics the other files a finding says also write it: $name",
     ({ more, written }) => {
       const { content, engines } = REPORT_CONTENT;
-      const paths = everyOk({
-        entries: [ORDER_FILE, "src/export/rows.ts", "src/sync/rows.ts"] as const,
-        resolve: createRepoPath,
-      });
-      assert(paths.outcome === "ok");
-      const [orderFile, exportFile, syncFile] = paths.value;
+      const paths = {
+        orderFile: ORDER_FILE,
+        exportFile: "src/export/rows.ts",
+        syncFile: "src/sync/rows.ts",
+      };
+      assert(areRepoPaths(paths));
+      const { orderFile, exportFile, syncFile } = paths;
       const restatedFinding: CheckFinding = {
         ...CLOCK_FINDING,
         file: orderFile,
@@ -849,23 +849,25 @@ describe("mapFindingToLine", () => {
 describe("mapAnsweredToLine", () => {
   it("names each record that answers the finding, by its kind, after the finding's place and snippet, and names no correct use", () => {
     const { content, engines } = REPORT_CONTENT;
-    const paths = everyOk({
-      entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, webhookFile, debtFile, clockLocationFile] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const clockLocationFile = createRepoPath(CLOCK_LOCATION_FILE);
+    assert(clockLocationFile.outcome === "ok");
     const debt: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhookFile },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile.value },
     };
     const clockLocation: PlacedRecord = {
-      place: { file: clockLocationFile, index: 0 },
+      place: { file: clockLocationFile.value, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
         reach: { reaches: "one-check", check: CLOCK_CHECK },
-        file: orderFile,
+        file: orderFile.value,
         holding: {
           binding: {},
           held: "carried",
@@ -880,7 +882,7 @@ describe("mapAnsweredToLine", () => {
       content,
       engines,
       showPage: ({ target }) => target,
-      answered: { finding: { ...CLOCK_FINDING, file: orderFile }, by: [debt, clockLocation] },
+      answered: { finding: { ...CLOCK_FINDING, file: orderFile.value }, by: [debt, clockLocation] },
     });
 
     expect(line).toBe(
@@ -890,24 +892,24 @@ describe("mapAnsweredToLine", () => {
 
   it("names the form and the fix before the records when any answering record is a debt and the check names one, and names no indications", () => {
     const { content, engines } = REPORT_CONTENT;
-    const paths = everyOk({
-      entries: [TEST_FILE, "hone-records/debt/branch-in-a-test.json", NOTED_LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [testFile, debtFile, locationFile] = paths.value;
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
+    const debtFile = createRepoPath("hone-records/debt/branch-in-a-test.json");
+    assert(debtFile.outcome === "ok");
+    const locationFile = createRepoPath(NOTED_LOCATION_FILE);
+    assert(locationFile.outcome === "ok");
     const notedLocation: PlacedRecord = {
-      place: { file: locationFile, index: 0 },
-      record: { ...NOTED_TEST_BODY_LOCATION_RECORD, file: testFile },
+      place: { file: locationFile.value, index: 0 },
+      record: { ...NOTED_TEST_BODY_LOCATION_RECORD, file: testFile.value },
     };
     const testBodyDebt: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
+      place: { file: debtFile.value, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
         reach: WHOLE_SYMPTOM,
         holding: { held: "stated" },
-        file: testFile,
+        file: testFile.value,
       },
     };
 
@@ -916,7 +918,7 @@ describe("mapAnsweredToLine", () => {
       engines,
       showPage: ({ target }) => target,
       answered: {
-        finding: { ...BRANCH_FINDING, file: testFile },
+        finding: { ...BRANCH_FINDING, file: testFile.value },
         by: [notedLocation, testBodyDebt],
       },
     });
@@ -928,22 +930,20 @@ describe("mapAnsweredToLine", () => {
 
   it("names no fix when no debt answers the finding", () => {
     const { content, engines } = REPORT_CONTENT;
-    const paths = everyOk({
-      entries: [TEST_FILE, NOTED_LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [testFile, locationFile] = paths.value;
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
+    const locationFile = createRepoPath(NOTED_LOCATION_FILE);
+    assert(locationFile.outcome === "ok");
     const notedLocation: PlacedRecord = {
-      place: { file: locationFile, index: 0 },
-      record: { ...NOTED_TEST_BODY_LOCATION_RECORD, file: testFile },
+      place: { file: locationFile.value, index: 0 },
+      record: { ...NOTED_TEST_BODY_LOCATION_RECORD, file: testFile.value },
     };
 
     const line = mapAnsweredToLine({
       content,
       engines,
       showPage: ({ target }) => target,
-      answered: { finding: { ...BRANCH_FINDING, file: testFile }, by: [notedLocation] },
+      answered: { finding: { ...BRANCH_FINDING, file: testFile.value }, by: [notedLocation] },
     });
 
     expect(line).toBe(
@@ -954,23 +954,25 @@ describe("mapAnsweredToLine", () => {
 
 describe("mapHeldExceptionToLine", () => {
   it("prints a held inline disable that names its rule by its check, place and text without fix advice, then names each record that holds it, by its kind", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, webhookFile, debtFile, clockLocationFile] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const clockLocationFile = createRepoPath(CLOCK_LOCATION_FILE);
+    assert(clockLocationFile.outcome === "ok");
     const debt: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhookFile },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile.value },
     };
     const clockLocation: PlacedRecord = {
-      place: { file: clockLocationFile, index: 0 },
+      place: { file: clockLocationFile.value, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
         reach: { reaches: "one-check", check: CLOCK_CHECK },
-        file: orderFile,
+        file: orderFile.value,
         holding: {
           binding: {},
           held: "carried",
@@ -988,7 +990,7 @@ describe("mapHeldExceptionToLine", () => {
           ruleSet: "hone",
           kind: "inline-disable",
           check: "claimed-type#cast-expressions",
-          file: webhookFile,
+          file: webhookFile.value,
           line: 8,
           text: "// eslint-disable-next-line @typescript-eslint/consistent-type-assertions",
           reach: "one-check",
@@ -1005,23 +1007,25 @@ describe("mapHeldExceptionToLine", () => {
   });
 
   it("notes that a held inline disable naming no rule escapes every selected check", () => {
-    const paths = everyOk({
-      entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [orderFile, webhookFile, debtFile, clockLocationFile] = paths.value;
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const clockLocationFile = createRepoPath(CLOCK_LOCATION_FILE);
+    assert(clockLocationFile.outcome === "ok");
     const debt: PlacedRecord = {
-      place: { file: debtFile, index: 0 },
-      record: { ...DEBT_RECORD, file: webhookFile },
+      place: { file: debtFile.value, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile.value },
     };
     const clockLocation: PlacedRecord = {
-      place: { file: clockLocationFile, index: 0 },
+      place: { file: clockLocationFile.value, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
         reach: { reaches: "one-check", check: CLOCK_CHECK },
-        file: orderFile,
+        file: orderFile.value,
         holding: {
           binding: {},
           held: "carried",
@@ -1039,7 +1043,7 @@ describe("mapHeldExceptionToLine", () => {
           ruleSet: "hone",
           kind: "inline-disable",
           check: "claimed-type#cast-expressions",
-          file: webhookFile,
+          file: webhookFile.value,
           line: 8,
           text: "// eslint-disable-next-line",
           reach: "every-selected-check",
@@ -1220,12 +1224,10 @@ describe("mapExceptionToUnrecordedLine", () => {
   });
 
   it("prints a suppression entry by its check, the file it suppresses and the suppressions file", () => {
-    const paths = everyOk({
-      entries: [WEBHOOK_FILE, "eslint-suppressions.json"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [webhookFile, suppressionsFile] = paths.value;
+    const webhookFile = createRepoPath(WEBHOOK_FILE);
+    assert(webhookFile.outcome === "ok");
+    const suppressionsFile = createRepoPath("eslint-suppressions.json");
+    assert(suppressionsFile.outcome === "ok");
 
     const line = mapExceptionToUnrecordedLine({
       engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
@@ -1233,8 +1235,8 @@ describe("mapExceptionToUnrecordedLine", () => {
         ruleSet: "hone",
         kind: "suppression-entry",
         check: "claimed-type#cast-expressions",
-        file: webhookFile,
-        location: suppressionsFile,
+        file: webhookFile.value,
+        location: suppressionsFile.value,
         mechanism: ESLINT,
       },
     });
@@ -1514,17 +1516,14 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
   });
 
   it("prints every file a reference matches by case, and every config of a cycle", () => {
-    const paths = everyOk({
-      entries: [
-        "tsconfig.json",
-        "TSConfig.App.json",
-        "tsconfig.app.json",
-        "TSCONFIG.APP.JSON",
-      ] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [rootConfig, spelt, lower, upper] = paths.value;
+    const paths = {
+      rootConfig: "tsconfig.json",
+      spelt: "TSConfig.App.json",
+      lower: "tsconfig.app.json",
+      upper: "TSCONFIG.APP.JSON",
+    };
+    assert(areRepoPaths(paths));
+    const { rootConfig, spelt, lower, upper } = paths;
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: STRICTNESS_CATALOGUE }],
     });

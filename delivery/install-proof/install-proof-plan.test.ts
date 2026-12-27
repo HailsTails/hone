@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import {
   consumerSettingsOf,
@@ -93,6 +93,7 @@ describe("mapUnavailablePeersToLines", () => {
       peers: [{ ...eslint, found: { state: "installed", version: "9.39.5" } }],
     });
 
+    assert.isDefined(installed);
     const expectation = { exitCode: 2, output: missing };
     const run = { outcome: "exited", exitCode: 2, output: `${installed.text}\n` } as const;
 
@@ -104,14 +105,12 @@ describe("mapUnavailablePeersToLines", () => {
 
 describe("judgedStep", () => {
   it("passes on the expected exit and exactly the expected output", () => {
+    const failingReport =
+      "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Recipe: Kept recipe. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n";
+
     const judged = judgeStep({
       expectation: FAILING,
-      run: {
-        outcome: "exited",
-        exitCode: 1,
-        output:
-          "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Recipe: Kept recipe. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n",
-      },
+      run: { outcome: "exited", exitCode: 1, output: failingReport },
     });
 
     expect(judged).toEqual({ outcome: "ok", value: null });
@@ -251,8 +250,11 @@ describe("mapOutputToPackagePages", () => {
 
 describe("readToolchainPins, over this package's own package.json read as a build-time raw module", () => {
   it("pins only typescript, at its floor, for a TypeScript floor consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = readToolchainPins({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "typescript-floor",
     });
 
@@ -263,8 +265,11 @@ describe("readToolchainPins, over this package's own package.json read as a buil
   });
 
   it("pins every peer at the development version this package is built with for a current consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = readToolchainPins({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "current",
     });
 
@@ -280,8 +285,11 @@ describe("readToolchainPins, over this package's own package.json read as a buil
   });
 
   it("pins TypeScript and typescript-eslint at their floors, ESLint at the latest 9, for an ESLint 9 consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = readToolchainPins({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "eslint-9",
     });
 
@@ -297,8 +305,11 @@ describe("readToolchainPins, over this package's own package.json read as a buil
   });
 
   it("pins Oxlint and the typescript-eslint floor for an Oxlint floor consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = readToolchainPins({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "oxlint-floor",
     });
 
@@ -315,8 +326,11 @@ describe("readToolchainPins, over this package's own package.json read as a buil
   });
 
   it("pins every peer and the jiti config loader at the development versions for a TypeScript config consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const pins = readToolchainPins({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "typescript-config",
     });
 
@@ -333,8 +347,11 @@ describe("readToolchainPins, over this package's own package.json read as a buil
   });
 
   it("pins every peer but the typescript-eslint plugin at the development versions for a consumer without that plugin", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const pins = readToolchainPins({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "without-typescript-eslint-plugin",
     });
 
@@ -465,8 +482,11 @@ describe("the proof cases", () => {
 
 describe("the pnpm a consumer installs with", () => {
   it("is the exact pnpm release this package pins", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const packageManagerPin = readPackageManagerPin({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
     });
 
     expect(packageManagerPin).toEqual({
@@ -486,8 +506,11 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("waits the release age this repository's own pnpm settings set", () => {
+    const workspaceSettings = packageFiles["../../pnpm-workspace.yaml"];
+    assert.isDefined(workspaceSettings);
+
     const minimumReleaseAge = readMinimumReleaseAge({
-      workspaceSettings: packageFiles["../../pnpm-workspace.yaml"],
+      workspaceSettings,
     });
 
     expect(minimumReleaseAge).toEqual({ outcome: "ok", value: 4320 });

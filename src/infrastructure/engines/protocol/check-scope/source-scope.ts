@@ -1,7 +1,11 @@
+import {
+  TYPESCRIPT_EXTENSIONS,
+  TYPESCRIPT_FILE,
+} from "../../../../domain/repository/checked-tree.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 
-export const TYPESCRIPT_EXTENSIONS: readonly string[] = ["ts", "tsx", "mts", "cts"];
+export { TYPESCRIPT_EXTENSIONS };
 
 const JAVASCRIPT_EXTENSIONS: readonly string[] = ["js", "jsx", "mjs", "cjs"];
 
@@ -76,17 +80,12 @@ export const testFileEligibility = (request: TestFilesRequest): "eligible" | "sk
 const mapExtensionsToAlternatives = (extensions: readonly string[]): string =>
   `(?:${extensions.join("|")})`;
 
-const TYPESCRIPT_FILE = new RegExp(
-  `\\.${mapExtensionsToAlternatives(TYPESCRIPT_EXTENSIONS)}$`,
-  "u",
-);
-
 const SCRIPT_FILE = new RegExp(
   `\\.${mapExtensionsToAlternatives([...TYPESCRIPT_EXTENSIONS, ...JAVASCRIPT_EXTENSIONS])}$`,
   "u",
 );
 
-const DECLARATION_FILE = new RegExp(
+export const DECLARATION_FILE = new RegExp(
   `\\.d\\.${mapExtensionsToAlternatives(DECLARATION_EXTENSIONS)}$`,
   "u",
 );

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { createDefaultPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import { createEsbuildBundlerPort } from "./esbuild-bundler-port.ts";
@@ -65,6 +65,18 @@ describe("createEsbuildBundlerPort bundle", () => {
         packageRoots: [],
       },
     });
+  });
+
+  it("names the installed package whose code the bundle carries when it isn't external", async () => {
+    const bundled = await bundler.bundle({
+      sourceRoot: SOURCE_ROOT,
+      entryPoints: ["src/infrastructure/node/process/execution-port.ts"],
+      external: [],
+      target: "node22",
+    });
+
+    assert(bundled.outcome === "ok");
+    expect(bundled.value.packageRoots).toEqual([expect.stringMatching(/node_modules\/zod$/u)]);
   });
 
   it("returns bundle-failed when an entry cannot be bundled", async () => {

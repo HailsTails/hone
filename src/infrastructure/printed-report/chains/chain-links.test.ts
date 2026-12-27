@@ -64,6 +64,9 @@ const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
   todaysFormat: "authorised-location",
 };
 
+const { sourceFile: caseFile, ...currentTime } = NEEDS_THE_CURRENT_TIME;
+const { sourceFile: ruleFile, ...ports } = PORTS_DECLARED_INSIDE;
+const { sourceFile: recipeFile, ...worldValues } = WORLD_VALUES;
 const DATE_USED_DIRECTLY: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "date-used-directly",
@@ -72,8 +75,8 @@ const DATE_USED_DIRECTLY: Symptom = {
   seen: "Any use of Date.",
   mayIndicate: [
     {
-      case: { ...NEEDS_THE_CURRENT_TIME, sourceFile: undefined },
-      points: [{ kind: "rule", rule: { ...PORTS_DECLARED_INSIDE, sourceFile: undefined } }],
+      case: currentTime,
+      points: [{ kind: "rule", rule: ports }],
     },
     {
       case: NEEDS_THE_CURRENT_TIME,
@@ -85,7 +88,7 @@ const DATE_USED_DIRECTLY: Symptom = {
     },
   ],
   breachUsuallySits: "in the unit",
-  recipes: [{ ...WORLD_VALUES, sourceFile: undefined }],
+  recipes: [worldValues],
   correctUses: [
     {
       situation: "correct use",

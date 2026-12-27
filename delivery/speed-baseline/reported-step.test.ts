@@ -17,14 +17,12 @@ describe("runReportedStep", () => {
       run,
     });
 
-    const [ran] = run.mock.invocationCallOrder;
-    const [wrote] = writeError.mock.invocationCallOrder;
-    expect({ stepped, written: writeError.mock.calls, ranFirst: ran < wrote }).toEqual({
+    expect({ stepped, written: writeError.mock.calls }).toEqual({
       stepped: "measured",
       written: [
         [{ text: expect.stringMatching(/^speed-baseline: head sample 1 of 5 \D*180\.2 s\n$/u) }],
       ],
-      ranFirst: true,
     });
+    expect(run).toHaveBeenCalledBefore(writeError);
   });
 });

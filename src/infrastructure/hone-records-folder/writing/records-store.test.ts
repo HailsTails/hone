@@ -6,7 +6,6 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { debtWireSchema, recordsDocumentSchema } from "../records-wire.ts";
@@ -66,15 +65,15 @@ describe("the store that writes and removes the files of hone-records", () => {
   it("writes a debt record the editor repointed as text that reads back through the wire as the same record", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const keptSource = "src/kept.ts";
-    const files = everyOk({ entries: [DEBT_FILE, keptSource] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, keptFile] = files.value;
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const keptFile = createRepoPath("src/kept.ts");
+    assert(keptFile.outcome === "ok");
     const { write, ports } = createPorts({ repoRoot: repoRoot.value });
     const repointed = documentsWithRepointed({
       documents: [
         {
-          file: debtFile,
+          file: debtFile.value,
           document: {
             version: 2,
             records: [
@@ -83,7 +82,7 @@ describe("the store that writes and removes the files of hone-records", () => {
           },
         },
       ],
-      repointings: [{ place: { file: debtFile, index: 0 }, file: keptFile }],
+      repointings: [{ place: { file: debtFile.value, index: 0 }, file: keptFile.value }],
     });
     assert(repointed.outcome === "ok", "the editor repoints the record");
     createRecordsStore(ports).apply({ edit: { write: repointed.value, remove: [] } });
@@ -105,13 +104,14 @@ describe("the store that writes and removes the files of hone-records", () => {
   it("removes each file it is told to remove", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const files = everyOk({ entries: [DEBT_FILE, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, otherFile] = files.value;
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const { remove, ports } = createPorts({ repoRoot: repoRoot.value });
 
     const applied = createRecordsStore(ports).apply({
-      edit: { write: [], remove: [debtFile, otherFile] },
+      edit: { write: [], remove: [debtFile.value, otherFile.value] },
     });
 
     expect(applied).toEqual(OK);
@@ -124,9 +124,10 @@ describe("the store that writes and removes the files of hone-records", () => {
   it("stops at the first file it cannot write, and says which", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
-    const files = everyOk({ entries: [DEBT_FILE, OTHER_FILE] as const, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [debtFile, otherFile] = files.value;
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const otherFile = createRepoPath(OTHER_FILE);
+    assert(otherFile.outcome === "ok");
     const { write, ports } = createPorts({ repoRoot: repoRoot.value });
     write.mockReturnValue({
       outcome: "failed",
@@ -140,8 +141,8 @@ describe("the store that writes and removes the files of hone-records", () => {
     const applied = createRecordsStore(ports).apply({
       edit: {
         write: [
-          { file: debtFile, document: { version: 2, records: [] } },
-          { file: otherFile, document: { version: 2, records: [] } },
+          { file: debtFile.value, document: { version: 2, records: [] } },
+          { file: otherFile.value, document: { version: 2, records: [] } },
         ],
         remove: [],
       },
@@ -159,20 +160,18 @@ describe("the store that writes and removes the files of hone-records", () => {
   });
 
   it("says which folder it could not make", () => {
-    const roots = everyOk({
-      entries: [REPO_ROOT, "/work/shop/hone-records/debt"] as const,
-      resolve: createAbsoluteRoot,
-    });
-    assert(roots.outcome === "ok");
-    const [repoRoot, debtFolder] = roots.value;
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const debtFolder = createAbsoluteRoot("/work/shop/hone-records/debt");
+    assert(debtFolder.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
-    const { create, ports } = createPorts({ repoRoot });
+    const { create, ports } = createPorts({ repoRoot: repoRoot.value });
     create.mockReturnValue({
       outcome: "failed",
       error: {
         kind: "directory-uncreatable",
-        path: debtFolder,
+        path: debtFolder.value,
         detail: "EROFS",
       },
     });

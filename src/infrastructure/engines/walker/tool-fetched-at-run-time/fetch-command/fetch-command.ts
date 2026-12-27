@@ -32,16 +32,16 @@ const YAML_FLOW_ITEM = /(?:^|,)\s*(?<item>"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,]+
 
 const yamlScalarOf = (source: string): string => {
   const quoted = YAML_STRING.exec(source)?.groups;
-  if (quoted?.double !== undefined) return quoted.double.replaceAll('\\"', '"');
-  if (quoted?.single !== undefined) return quoted.single.replaceAll("''", "'");
+  if (quoted?.["double"] !== undefined) return quoted["double"].replaceAll('\\"', '"');
+  if (quoted?.["single"] !== undefined) return quoted["single"].replaceAll("''", "'");
   return source;
 };
 
 const yamlCommandOf = (source: string): string => {
-  const flowItems = YAML_FLOW_LIST.exec(source)?.groups?.items;
+  const flowItems = YAML_FLOW_LIST.exec(source)?.groups?.["items"];
   if (flowItems === undefined) return yamlScalarOf(source);
   return Array.from(flowItems.matchAll(YAML_FLOW_ITEM), (match) =>
-    yamlScalarOf(match.groups?.item ?? ""),
+    yamlScalarOf(match.groups?.["item"] ?? ""),
   ).join("; ");
 };
 
@@ -110,7 +110,7 @@ const gitlabCommandsOf = (source: string): readonly Command[] => {
   });
   const aliases = new Set(
     scripts.flatMap(({ text }) => {
-      const name = YAML_ALIAS.exec(text)?.groups?.name;
+      const name = YAML_ALIAS.exec(text)?.groups?.["name"];
       return name === undefined ? [] : [name];
     }),
   );
@@ -119,8 +119,8 @@ const gitlabCommandsOf = (source: string): readonly Command[] => {
     lines,
     headerValueOf: (snippet) => {
       const definition = YAML_ANCHOR.exec(snippet)?.groups;
-      return definition?.anchor !== undefined && aliases.has(definition.anchor)
-        ? (definition.command ?? "")
+      return definition?.["anchor"] !== undefined && aliases.has(definition["anchor"])
+        ? (definition["command"] ?? "")
         : undefined;
     },
   });
@@ -170,7 +170,7 @@ const manifestCommandsOf = (file: WalkerFile): Commands => {
 const commandFileOf = (file: WalkerFile["file"]): CommandFile => {
   const workflow = WORKFLOW.exec(file);
   if (workflow === null) return "shell";
-  return workflow.groups?.gitlab === undefined ? "workflow" : "gitlab";
+  return workflow.groups?.["gitlab"] === undefined ? "workflow" : "gitlab";
 };
 
 const fileCommandsOf = (file: WalkerFile & { readonly kind: CommandFile }): Commands => {
