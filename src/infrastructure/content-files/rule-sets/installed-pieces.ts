@@ -13,6 +13,7 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
+  locateVersionOneNames,
   mapClauseToNamedChecks,
   readVersionOneNames,
   VERSION_ONE_NAMES_SEGMENTS,
@@ -26,6 +27,8 @@ type InstallFiles = {
   readonly path: Pick<PathPort, "join">;
   readonly installRoot: AbsolutePath;
 };
+
+type PieceFiles = InstallFiles & { readonly ruleSetRoot: AbsolutePath };
 
 type InstalledPiece = {
   readonly check: CheckAddressText;
@@ -49,10 +52,9 @@ export const readInstalledNames = (
   });
 
 const installedPieceOf = (
-  request: InstallFiles & CheckNames & { readonly mechanism: EngineId },
+  request: PieceFiles & CheckNames & { readonly mechanism: EngineId },
 ): InstallPieceRead => {
-  const location = { ...request, ruleSetRoot: request.installRoot };
-  const piece = readNamedPiece(location);
+  const piece = readNamedPiece(request);
   if (piece.outcome === "failed") {
     const { error } = piece;
     return error.kind === "check-missing"
@@ -71,7 +73,7 @@ const installedPieceOf = (
 };
 
 const firstPieceFrom = (
-  request: InstallFiles & {
+  request: PieceFiles & {
     readonly checks: readonly CheckNames[];
     readonly mechanism: EngineId;
   },
@@ -87,7 +89,7 @@ const firstPieceFrom = (
 };
 
 export const firstInstalledPieceFor = (
-  request: InstallFiles & {
+  request: PieceFiles & {
     readonly names: Pick<VersionOneNames, "namedClauses">;
     readonly clause: ClauseAddress;
     readonly mechanism: EngineId;
@@ -103,7 +105,8 @@ export const installedPiecesFor = (
 ): Result<readonly InstalledPiece[], CatalogueReadFailure> => {
   const held = everyOk({
     entries: request.mechanisms,
-    resolve: (mechanism) => firstInstalledPieceFor({ ...request, mechanism }),
+    resolve: (mechanism) =>
+      firstInstalledPieceFor({ ...request, ruleSetRoot: request.installRoot, mechanism }),
   });
   return held.outcome === "failed"
     ? held
@@ -111,7 +114,7 @@ export const installedPiecesFor = (
 };
 
 const refuseUnpointedForm = (
-  request: InstallFiles & {
+  request: PieceFiles & {
     readonly form: string;
     readonly check: CheckNames;
     readonly implementation: CheckNames;
@@ -143,7 +146,7 @@ const refuseUnpointedForm = (
 };
 
 export const readCheckForms = (
-  request: InstallFiles & { readonly check: CheckNames },
+  request: PieceFiles & { readonly check: CheckNames },
 ): Result<readonly string[], CatalogueReadFailure> => {
   const installed = installedPieceOf({ ...request, ...request.check, mechanism: "walker" });
   if (installed.outcome === "failed") {
@@ -159,7 +162,7 @@ export const readCheckForms = (
 };
 
 export const readPieceSights = (
-  request: InstallFiles & {
+  request: PieceFiles & {
     readonly names: Pick<VersionOneNames, "clauses" | "claimsPieceForms" | "namedClauses">;
   },
 ): Result<CatalogueFile["clauses"], CatalogueReadFailure> => {
@@ -176,7 +179,9 @@ export const readPieceSights = (
           outcome: "failed",
           error: {
             kind: "rule-set-invalid",
-            path: installedNamesPathOf(request),
+            path: request.path.join({
+              segments: [request.ruleSetRoot, ...locateVersionOneNames(request)],
+            }),
             fault: { kind: "clause-without-forms", clause },
           },
         };

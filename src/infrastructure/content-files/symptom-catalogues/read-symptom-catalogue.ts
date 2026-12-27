@@ -84,18 +84,13 @@ const readSymptomCatalogue = (
   if (names.outcome === "failed") {
     return names;
   }
-  const sights = readPieceSights({
-    ...request,
-    installRoot: request.ruleSetRoot,
-    names: names.value,
-  });
+  const sights = readPieceSights({ ...request, names: names.value });
   if (sights.outcome === "failed") {
     return sights;
   }
   const beside = {
     clauses: sights.value,
-    readCheckForms: (check: CheckNames) =>
-      readCheckForms({ ...request, installRoot: request.ruleSetRoot, check }),
+    readCheckForms: (check: CheckNames) => readCheckForms({ ...request, check }),
     clauseOfCheck: names.value.clauseOfCheck,
     formatsOfToday: names.value.formatsOfToday,
   };

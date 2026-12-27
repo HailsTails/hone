@@ -50,8 +50,10 @@ export const createPublishedPackagePorts = (request: {
         installRoot: root,
       }),
       clauses: {
-        read: ({ names }) => readPieceSights({ fileText, path, installRoot: root, names }),
-        readCheckForms: (check) => readCheckForms({ fileText, path, installRoot: root, check }),
+        read: ({ names }) =>
+          readPieceSights({ fileText, path, installRoot: root, ruleSetRoot: root, names }),
+        readCheckForms: (check) =>
+          readCheckForms({ fileText, path, installRoot: root, ruleSetRoot: root, check }),
       },
     }),
   };

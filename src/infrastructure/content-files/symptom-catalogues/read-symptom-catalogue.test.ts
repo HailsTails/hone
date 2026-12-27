@@ -702,6 +702,28 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     });
   });
 
+  it("reads the walker piece of a team's check from the team's engines folder", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const ruleSetRoot = createAbsoluteRoot(TEAM_ROOT);
+    assert(ruleSetRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const { fileText, directory } = createTeamClausePorts();
+
+    readTeamCatalogue({
+      team: { name: team.value },
+      fileText,
+      directory,
+      ruleSetRoot: ruleSetRoot.value,
+      installRoot: installRoot.value,
+    });
+
+    expect(fileText.read).toHaveBeenLastCalledWith({
+      path: "/repo/team-rules/engines/walker/rebinding/reassigned/piece.json",
+    });
+  });
+
   it("fails file-malformed at the team's version 1 names when they are malformed", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
