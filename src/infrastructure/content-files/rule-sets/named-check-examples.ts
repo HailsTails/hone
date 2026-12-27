@@ -21,7 +21,10 @@ import {
 } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { CheckExamplesFault } from "../../../domain/rule-set/check-examples-fault.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import type { ConventionKey } from "../../../domain/settings/conventions.ts";
+import {
+  type ConventionKey,
+  mapEditionToConventions,
+} from "../../../domain/settings/conventions.ts";
 import {
   mapNamedPieceToCheckPiece,
   readNamedPiece,
@@ -137,7 +140,11 @@ const mapExampleToFaults = (request: {
   readonly piece: NamedPiece;
 }): readonly CheckExamplesFault[] => {
   const { name: example, edition } = request.example;
-  const { conventions, editions } = request.piece;
+  const { editions } = request.piece;
+  const conventions = mapEditionToConventions({
+    edition: edition ?? editions.default,
+    conventions: request.piece.conventions,
+  });
   const unread = EXAMPLE_CONVENTIONS.filter(
     (convention) => request.example[convention] !== undefined && !conventions.includes(convention),
   ).map((convention): CheckExamplesFault => ({

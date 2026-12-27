@@ -33,7 +33,7 @@ import {
   type CheckSettingDeclarations,
 } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
 import type { SettingDeclarationRefused } from "../../domain/settings/clause-settings/check-setting-refusal.ts";
-import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
+import { CONVENTION_KEYS, type ConventionReading } from "../../domain/settings/conventions.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
 import {
   clauseEditionsSchema,
@@ -69,7 +69,7 @@ export const namedPieceImplementationSchema = z.strictObject({
 export type NamedPiece = PieceClause & {
   readonly settings: PieceSettings;
   readonly forms: Readonly<Record<string, CheckNames>>;
-  readonly conventions: readonly ConventionKey[];
+  readonly conventions: readonly ConventionReading[];
   readonly scope?: CheckScope | undefined;
   readonly findingSpecificsFrom?: SpecificEditions | undefined;
   readonly declarationPath: string;
@@ -88,7 +88,14 @@ const implementationSchema = z.strictObject({
   ...checkDeclaration,
   anchor: anchorKindSchema,
   moduleScope: namedPieceModuleScopeSchema,
-  conventions: z.array(z.enum(CONVENTION_KEYS)).default([]),
+  conventions: z
+    .array(
+      z.union([
+        z.enum(CONVENTION_KEYS),
+        z.strictObject({ key: z.enum(CONVENTION_KEYS), from: editionSchema }),
+      ]),
+    )
+    .default([]),
   scope: checkScopeSchema.optional(),
   settings: z.record(z.string(), z.json()),
   forms: z.record(z.string(), namedPieceImplementationSchema).default({}),

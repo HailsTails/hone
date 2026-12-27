@@ -256,7 +256,7 @@ const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
 
 const TWO_EDITIONS = { declared: ["1", "2"], default: "1", latest: "2" };
 
-const THREE_EDITIONS = { declared: ["1", "2", "3"], default: "1", latest: "3" };
+const FOUR_EDITIONS = { declared: ["1", "2", "3", "4"], default: "1", latest: "4" };
 
 const TEST_BODY_EDITIONS = { declared: ["1", "2", "3", "4", "5"], default: "1", latest: "5" };
 
@@ -331,7 +331,7 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["uuid"] } },
     },
-    editions: THREE_EDITIONS,
+    editions: FOUR_EDITIONS,
   },
   {
     position: 5,
@@ -593,7 +593,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       editions: [
         { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
         { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
-        { address: IMPORT_BOUNDARIES, mechanism: "walker", edition: "1", latest: "3" },
+        { address: IMPORT_BOUNDARIES, mechanism: "walker", edition: "1", latest: "4" },
         { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "5" },
       ],
     });

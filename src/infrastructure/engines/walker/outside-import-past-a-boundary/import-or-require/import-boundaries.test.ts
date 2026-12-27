@@ -830,3 +830,74 @@ describe("edition 2 reads every form of import", () => {
     expect(hits).toEqual([]);
   });
 });
+
+it.each([
+  {
+    role: "domain",
+    expected: [
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "outside import: zod/v4 — use its adapter",
+        specifics: { "outside-party": { dependency: "zod" } },
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "outside import: node:fs — use its adapter",
+        specifics: { "outside-party": { dependency: "fs" } },
+      },
+    ],
+  },
+  { role: "adapters", expected: [] },
+] as const)(
+  "judges outside imports in a $role test by its layer, leaving its harness and internal targets alone",
+  ({ role, expected }) => {
+    const folder = repoPathSchema.parse("src");
+    const paths = ["src/model.ts", "tsconfig.json", "package.json", "packages/prices/package.json"];
+    const texts = {
+      "src/model.ts": "export const order = 1;",
+      "package.json": '{"workspaces":["packages/*"]}',
+      "packages/prices/package.json": '{"name":"@team/prices"}',
+      "tsconfig.json": '{"compilerOptions":{"paths":{"#orders/*":["./src/*"]}}}',
+    };
+    const file = repoPathSchema.parse("src/order.test.ts");
+    const edition = createEdition("4");
+    assert(edition.outcome === "ok");
+    const source =
+      'import { expect as check } from "tester";\nimport { z } from "zod/v4";\nimport { order } from "#orders/model";\nimport { price } from "@team/prices";\nimport { readFile } from "node:fs";\nimport { Order } from "./model";';
+    const binding = {
+      ...CLAUSE_WITH_NO_SETTINGS,
+      edition: edition.value,
+      settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
+    } satisfies CheckBinding;
+    const prepared = check.createPreparedCheck({
+      bindings: [binding],
+      repository: {
+        files: repoPathSchema.array().parse([file, ...paths]),
+        readPresence: () => "present",
+        disk: textsDisk({ root: "/repo", texts }),
+        testFiles: DEFAULT_TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      layers: [{ name: role, role, folders: [folder], reaches: [] }],
+      syntaxApi: SYNTAX_API,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({ file, readText: createUnreadableText(file) });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const sourceFile = parseSource(source);
+    const observers = selected.value.createObservers({
+      sourceFile,
+      createAnchor: createAnchorAt(),
+    });
+    const { readNode } = observers;
+    assert.isDefined(readNode);
+
+    sourceFile.forEachChild((node) => readNode({ node }));
+    const hits = observers.readHits();
+
+    expect(hits).toEqual(expected);
+  },
+);

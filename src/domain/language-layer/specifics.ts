@@ -18,7 +18,17 @@ export const SPECIFICS: Specifics = [
   "referenced-from",
 ];
 
-export type ReportedSpecifics = { readonly [Reported in Specific]?: string };
+export type ReportedParty = string | { readonly dependency: string };
+
+export type ReportedValues = {
+  readonly "outside-party": ReportedParty;
+  readonly "target-type": string;
+  readonly "flagged-name": string;
+  readonly pattern: string;
+  readonly "referenced-from": string;
+};
+
+export type ReportedSpecifics = Partial<Pick<ReportedValues, Specific>>;
 
 export type SpecificEditions = { readonly [Reported in Specific]?: Edition };
 
@@ -29,5 +39,7 @@ export const mapSpecificsToReported = (request: {
 }): readonly ReportedSpecific[] =>
   SPECIFICS.flatMap((specific) => {
     const reported = request.specifics[specific];
-    return reported === undefined ? [] : [{ specific, reported }];
+    return reported === undefined
+      ? []
+      : [{ specific, reported: typeof reported === "string" ? reported : reported.dependency }];
   });

@@ -432,7 +432,7 @@ describe("runNamedEngines", () => {
     });
   });
 
-  it("omits the paths every engine writes or removes from all runs", async () => {
+  it("leaves projection outputs unmeasured and keeps tracked writes visible to Walker imports", async () => {
     const absolutePaths = ENGINE_ROOTS;
     assert(areAbsolutePaths(absolutePaths));
     const { repo, install } = absolutePaths;
@@ -490,7 +490,7 @@ describe("runNamedEngines", () => {
       tree: { unchecked: [], tracked: [typescript, added, gone], declaredConfigRoots: [] },
     });
 
-    expect(run.mock.calls).toEqual([[judged], [judged]]);
+    expect(run.mock.calls).toEqual([[{ ...judged, uncheckedPaths: [added] }], [judged]]);
   });
 
   it("returns a failed projection without running any engine", async () => {

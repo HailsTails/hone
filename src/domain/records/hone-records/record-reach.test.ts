@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRuleContent, type HeldCheck } from "../../language-layer/rule-content.ts";
+import type { ReportedParty } from "../../language-layer/specifics.ts";
 import type {
   Case,
   Check,
@@ -286,7 +287,7 @@ const createAdapterDeviation = (paths: { readonly adapter: RepoPath }): HoneReco
   recipe: ADAPTER_PER_OUTSIDE_PARTY,
 });
 
-type PartyRow = { readonly party: OutsideParty; readonly specifier: string };
+type PartyRow = { readonly party: OutsideParty; readonly specifier: ReportedParty };
 
 type HoldingRow = {
   readonly specifier: string;
@@ -676,6 +677,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
     { party: { kind: "package", dependency: "@scope/name" }, specifier: "@scope/name/client" },
     { party: { kind: "scheme", scheme: "node:" }, specifier: "node:fs" },
     { party: { kind: "scheme-module", specifier: "node:fs" }, specifier: "node:fs" },
+    { party: { kind: "scheme-module", specifier: "node:fs" }, specifier: { dependency: "fs" } },
     { party: { kind: "package", dependency: "lodash" }, specifier: "lodash/fp" },
   ])(
     "holds one bound to a $party.kind party over an import of $specifier at its check and file",
@@ -705,6 +707,7 @@ describe("holdsAt, an authorised location bound to an outside party", () => {
   it.each<PartyRow>([
     { party: { kind: "package", dependency: "zod" }, specifier: "zod-extra" },
     { party: { kind: "scheme", scheme: "node:" }, specifier: "lodash" },
+    { party: { kind: "scheme-module", specifier: "node:fs" }, specifier: "fs" },
     { party: { kind: "scheme-module", specifier: "node:fs" }, specifier: "node:path" },
     { party: { kind: "scheme-module", specifier: "node:fs" }, specifier: "node:fs/promises" },
   ])(

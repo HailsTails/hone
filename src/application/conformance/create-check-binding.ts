@@ -4,6 +4,7 @@ import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/rule-set-identity-types.ts";
 import { bindCheck, type CheckBinding } from "../../domain/runner/check-binding.ts";
 import { createDefaultCheckSettings } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
+import { mapEditionToConventions } from "../../domain/settings/conventions.ts";
 import type { CheckPiece } from "../ports/settings-sources.ts";
 
 export const createCheckBinding = (request: {
@@ -22,7 +23,10 @@ export const createCheckBinding = (request: {
     pieceRoot: piece.pieceRoot,
     settings: piece.settings,
     forms: piece.forms,
-    conventions: piece.conventions,
+    conventions: mapEditionToConventions({
+      conventions: piece.conventions,
+      edition: request.edition,
+    }),
     scope: piece.scope,
     ...(piece.typeNeed === undefined ? {} : { typeNeed: piece.typeNeed }),
     findingSpecificsFrom: piece.findingSpecificsFrom,

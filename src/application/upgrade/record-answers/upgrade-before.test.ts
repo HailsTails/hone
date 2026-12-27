@@ -111,6 +111,7 @@ const createPiece = (edition: Edition) =>
     settings: {},
     declarations: {},
     forms: {},
+    conventions: [],
     editions: { declared: [edition], default: edition, latest: edition },
   }) as const;
 

@@ -454,7 +454,7 @@ describe("createNamedVersionOneEnginePass", () => {
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
-  it("leaves out of the run the files the loaded engines' projection would write", async () => {
+  it("keeps a tracked projected declaration available for import resolution without measuring it", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const { input, catalogueHeld, upgradeCatalogue } = createPassFixtures({ loops: loops.value });
@@ -506,6 +506,7 @@ describe("createNamedVersionOneEnginePass", () => {
       installRoot: installRoot.value,
       files: [source.value],
       trackedPaths: [source.value],
+      uncheckedPaths: [declaration.value],
       bindings: [{ ...LOOP_BINDING, edition: firstEdition.value }],
       checks: [WALKER_JUDGED_LOOP],
     });
