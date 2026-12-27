@@ -12,8 +12,8 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../../walker/runner/toolchain/typescript-toolchain.ts";
+import { createEslintPort } from "../../runner/eslint-port/surface-port.ts";
 import { eslintPluginModuleSchema } from "../../runner/pieces/eslint-plugin-schema.ts";
-import { createEslintPort } from "../../runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,

@@ -3,8 +3,8 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
+import { createEslintPort } from "../../eslint/runner/eslint-port/surface-port.ts";
 import { eslintPluginModuleSchema } from "../../eslint/runner/pieces/eslint-plugin-schema.ts";
-import { createEslintPort } from "../../eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
@@ -101,20 +101,21 @@ describe("useless-else rule through the ESLint runner's lintSourceCases", () => 
     async ({ fileName, ...sourceCase }) => {
       const path = createRepoPath(fileName);
       assert(path.outcome === "ok");
-      const plugin = eslintPluginModuleSchema.parse({ default: elseAfterAnExitPlugin }).default;
       const peers = defaultEslintToolchainPeers({
         installRoot: `${import.meta.dirname}/../../../../..`,
         installForm: "source",
       });
       const loadedToolchain = await loadEslintToolchain({ peers });
       assert(loadedToolchain.outcome === "ok");
+      const pieceRoot = absolutePathSchema.parse(`${import.meta.dirname}/..`);
+      const plugin = eslintPluginModuleSchema.parse({ default: elseAfterAnExitPlugin }).default;
       const eslint = createEslintPort({
         toolchain: loadedToolchain.value,
         reusedRuleSources: createReusedRuleSourcesPort(peers),
       });
 
       const findings = await eslint.lintSourceCases({
-        cwd: absolutePathSchema.parse(`${import.meta.dirname}/..`),
+        cwd: pieceRoot,
         plugin,
         pluginNamespace: "hone-work-inside-a-condition",
         rule: "useless-else",

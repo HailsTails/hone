@@ -28,6 +28,8 @@ import {
   runNamedConfiguration,
 } from "./checks-runner/checks-runner.ts";
 import { createProjectionSteps } from "./config-roots/projection-steps.ts";
+import { type EslintToolchain } from "./eslint-port/eslint-surface.ts";
+import { createEslintPort } from "./eslint-port/surface-port.ts";
 import { createEslintBindings } from "./pieces/eslint-binding.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
 import {
@@ -36,7 +38,6 @@ import {
   mapProjectionFailureToRunnerFailure,
 } from "./projection/projected-checks.ts";
 import type { EslintProjectionFiles } from "./projection/projection-kinds.ts";
-import { createEslintPort, type EslintToolchain } from "./toolchain/eslint-instance.ts";
 
 export type EslintRunnerModule = {
   readonly namedChecksRunner: NamedChecksRunner<NamedEslintRunRequest> & {

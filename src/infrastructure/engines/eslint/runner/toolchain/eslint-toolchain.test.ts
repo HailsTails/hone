@@ -1,5 +1,6 @@
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
+import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import { loadEslintBoundary } from "./eslint-boundary-load.ts";
@@ -73,7 +74,6 @@ describe("loadEslintToolchain over the development install", () => {
     { line: "eslint-9", modules: eslint9ToolchainModules },
   ])("loads the $line toolchain and names the ESLint version it loaded", async ({ modules }) => {
     const { ESLint } = await modules.eslint();
-    const typescriptParser = await modules.typescriptParser();
     const boundary = await loadEslintBoundary({ version: ESLint.version });
     assert(boundary.outcome === "ok");
 
@@ -87,10 +87,37 @@ describe("loadEslintToolchain over the development install", () => {
         eslintVersion: ESLint.version,
         boundary: boundary.value,
         createEslint: expect.any(Function),
-        typescriptParser,
       },
     });
   });
+
+  it.each([
+    { line: "eslint-10", modules: DEVELOPMENT_PEERS.modules },
+    { line: "eslint-9", modules: eslint9ToolchainModules },
+  ])(
+    "builds the $line surface so a block Hone writes reads TypeScript with the loaded parser",
+    async ({ modules }) => {
+      const toolchain = await loadEslintToolchain({
+        peers: { location: DEVELOPMENT_PEERS.location, modules },
+      });
+      assert(toolchain.outcome === "ok");
+      const cwd = absolutePathSchema.parse(import.meta.dirname);
+      const filePath = absolutePathSchema.parse(`${import.meta.dirname}/a.ts`);
+
+      const linted = await toolchain.value
+        .createEslint({
+          options: {
+            cwd,
+            overrideConfigFile: true,
+            ignore: false,
+            overrideConfig: { files: ["**/*.ts"], plugins: {}, rules: {} },
+          },
+        })
+        .lintText({ code: "const a: number = 1;\ninterface B {}\n", filePath });
+
+      expect(linted).toEqual([{ filePath, messages: [] }]);
+    },
+  );
 
   it("asks where eslint and the parser resolve, and never typescript, which the parser bounds, nor the plugin, which only reusing checks need", async () => {
     const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue(REPOSITORY_LOCATION);
