@@ -6,6 +6,7 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../../../domain/repository/vendored-changes.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -116,6 +117,7 @@ describe("class-syntax walker check over TypeScript's own parse", () => {
       generated: [],
       fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     });
 
     expect(measured).toEqual({

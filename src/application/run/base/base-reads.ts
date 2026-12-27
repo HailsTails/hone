@@ -9,6 +9,10 @@ import { readRecordsAtBase } from "../../records/read-hone-records.ts";
 import { readBaseComparability } from "../touched-set/base-comparability.ts";
 import { readDiffSinceCommit } from "../touched-set/read-diff-since-commit.ts";
 import { readRenamedSinceBase } from "../touched-set/renamed-since-base.ts";
+import {
+  type MapSettingsTextToVendored,
+  readVendoredChanges,
+} from "../touched-set/vendored-changes.ts";
 
 export const createBaseReads = (request: {
   readonly base: ResolvedBase;
@@ -16,6 +20,7 @@ export const createBaseReads = (request: {
   readonly settingsFile: RepoPath;
   readonly git: Pick<GitPort, "changedSince" | "renamedSince" | "textInBase">;
   readonly directives: LandingDirectivesPort;
+  readonly mapSettingsTextToVendored: MapSettingsTextToVendored;
 }): BaseReads => {
   const { base, repoRoot, settingsFile, git, directives } = request;
   if (base.measured === "no") {
@@ -24,6 +29,7 @@ export const createBaseReads = (request: {
       records: () => ({ outcome: "ok", value: unmeasured }),
       renamed: () => unmeasured,
       changedFiles: () => unmeasured,
+      vendoredChanges: () => unmeasured,
       changes: () => unmeasured,
       comparability: () => ({ comparable: "no", touched: unmeasured }),
       landing: ({ pairs }) =>
@@ -35,10 +41,24 @@ export const createBaseReads = (request: {
   const changedFiles = createHeldRead({
     read: () => readDiffSinceCommit({ repoRoot, since: base.commit, git }),
   });
+  const renamed = createHeldRead({
+    read: () => readRenamedSinceBase({ repoRoot, since: base.commit, git }),
+  });
   return {
     records: ({ source }) => readRecordsAtBase({ source, recordsAt: base.commit }),
-    renamed: () => readRenamedSinceBase({ repoRoot, since: base.commit, git }),
+    renamed,
     changedFiles,
+    vendoredChanges: (vendored) =>
+      readVendoredChanges({
+        ...vendored,
+        repoRoot,
+        commit: base.commit,
+        settingsFile,
+        git,
+        mapSettingsTextToVendored: request.mapSettingsTextToVendored,
+        changedFiles,
+        renamed,
+      }),
     changes: () => {
       const changed = changedFiles();
       return changed.measured === "no"

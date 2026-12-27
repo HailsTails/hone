@@ -3,9 +3,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { LandingDirectivesPort } from "../../ports/engine/landing-directives-port.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import type { RecordsSource } from "../../ports/records/records-source.ts";
+import type { MapSettingsTextToVendored } from "../touched-set/vendored-changes.ts";
 import { createBaseReads } from "./base-reads.ts";
 
 describe("createBaseReads", () => {
@@ -30,6 +32,7 @@ describe("createBaseReads", () => {
       settingsFile: settingsFile.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     expect({ changed: changedSince.mock.calls, renamed: renamedSince.mock.calls }).toEqual({
@@ -64,12 +67,14 @@ describe("createBaseReads", () => {
       settingsFile: settingsFile.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     const read = {
       records: reads.records({ source: { readAt } }),
       renamed: reads.renamed(),
       changedFiles: reads.changedFiles(),
+      vendoredChanges: reads.vendoredChanges({ vendored: [], excluded: [] }),
       changes: reads.changes(),
     };
 
@@ -83,6 +88,7 @@ describe("createBaseReads", () => {
         records: { outcome: "ok", value: unmeasured },
         renamed: unmeasured,
         changedFiles: unmeasured,
+        vendoredChanges: unmeasured,
         changes: unmeasured,
       },
       readAt: [],
@@ -116,6 +122,7 @@ describe("createBaseReads", () => {
       settingsFile: settingsFile.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     const read = {
@@ -169,6 +176,7 @@ describe("createBaseReads", () => {
         textInBase: vi.fn<GitPort["textInBase"]>(),
       },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     const read = [reads.changedFiles(), reads.changes(), reads.changedFiles()];
@@ -214,6 +222,7 @@ describe("createBaseReads", () => {
         textInBase: vi.fn<GitPort["textInBase"]>(),
       },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     const changes = reads.changes();
@@ -253,6 +262,7 @@ describe("createBaseReads", () => {
         textInBase,
       },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     const comparability = reads.comparability();
@@ -288,6 +298,7 @@ describe("createBaseReads", () => {
         textInBase,
       },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     const comparability = reads.comparability();
@@ -333,6 +344,7 @@ describe("createBaseReads, the landing directives", () => {
         textInBase: vi.fn<GitPort["textInBase"]>(),
       },
       directives: { read },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });
@@ -352,6 +364,57 @@ describe("createBaseReads, the landing directives", () => {
           },
         ],
       ],
+    });
+  });
+
+  it("reads the vendored changes from the base's settings file, asking git for each path list once", () => {
+    const paths = {
+      settingsFile: "hone.config.json",
+      folder: "vendor/acme",
+      file: "vendor/acme/a.ts",
+      excluded: "vendor/acme/docs.ts",
+    };
+    assert(areRepoPaths(paths));
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const changedSince = vi
+      .fn<GitPort["changedSince"]>()
+      .mockReturnValue({ outcome: "ok", value: [paths.file, paths.excluded] });
+    const renamedSince = vi
+      .fn<GitPort["renamedSince"]>()
+      .mockReturnValue({ outcome: "ok", value: new Map() });
+    const textInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: "base" } });
+    const acme = { folder: paths.folder, outsideParty: "acme", version: "1.4.0" };
+    const reads = createBaseReads({
+      base: { measured: "yes", commit: commit.value, provenance: "in-history" },
+      repoRoot: repoRoot.value,
+      settingsFile: paths.settingsFile,
+      git: { changedSince, renamedSince, textInBase },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>().mockReturnValue([acme]),
+    });
+    reads.changedFiles();
+    reads.renamed();
+
+    const changes = reads.vendoredChanges({ vendored: [acme], excluded: [paths.excluded] });
+
+    expect({
+      changes,
+      settingsAsked: textInBase.mock.calls,
+      changedAsked: changedSince.mock.calls.length,
+      renamedAsked: renamedSince.mock.calls.length,
+    }).toEqual({
+      changes: {
+        measured: "yes",
+        folders: [{ ...acme, since: "same-version", files: [paths.file] }],
+      },
+      settingsAsked: [[{ repoRoot: "/repo", commit: commit.value, file: paths.settingsFile }]],
+      changedAsked: 1,
+      renamedAsked: 1,
     });
   });
 
@@ -379,6 +442,7 @@ describe("createBaseReads, the landing directives", () => {
         textInBase: vi.fn<GitPort["textInBase"]>(),
       },
       directives: { read },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
     });
 
     const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });

@@ -1,8 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { NamedEngineLocation } from "../../../../application/ports/engine/engine-port.ts";
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
-import type { RunnerModuleOf } from "../../../../application/ports/engine/runner-location.ts";
+import type {
+  RunnerLocation,
+  RunnerModuleOf,
+} from "../../../../application/ports/engine/runner-location.ts";
 import type { RunnerCall } from "../../../../application/ports/engine/runner-module.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
@@ -12,6 +14,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/change
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../../domain/repository/vendored-changes.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../node/path-port.ts";
@@ -37,7 +40,9 @@ const LOCATION = {
   moduleExtension: ".ts",
   path: POSIX_PATH,
   modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-} satisfies Omit<NamedEngineLocation, "installRoot">;
+} satisfies Omit<RunnerLocation, "installRoot">;
+const READ_VENDORED_CHANGES = () => VENDORED_CHANGES_WITHOUT_BASE;
+const WALKER_LOCATION = { ...LOCATION, readVendoredChanges: READ_VENDORED_CHANGES };
 
 describe("createRunnerLoader", () => {
   it("loads a named runner through the runner module it is given, at the selected engine’s location", async () => {
@@ -208,7 +213,7 @@ describe("createNamedEnginePort", () => {
     });
     const engine = createNamedEnginePort({ runnerModuleOf });
 
-    const loaded = await engine.load({ ...LOCATION, installRoot: installRoot.value });
+    const loaded = await engine.load({ ...WALKER_LOCATION, installRoot: installRoot.value });
 
     expect(loaded).toEqual({
       outcome: "failed",
@@ -248,7 +253,7 @@ describe("createNamedEnginePort", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
-      ...LOCATION,
+      ...WALKER_LOCATION,
       installRoot: roots.installRoot,
     });
     assert(engine.outcome === "ok");
@@ -274,7 +279,11 @@ describe("createNamedEnginePort", () => {
       ...LOCATION,
       installRoot: roots.installRoot,
     });
-    expect(run).toHaveBeenCalledExactlyOnceWith({ ...request, bindings: [binding] });
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      ...request,
+      bindings: [binding],
+      readVendoredChanges: READ_VENDORED_CHANGES,
+    });
   });
 
   it("honors the runner's TypeScript scope even when the engine is walker", async () => {
@@ -312,7 +321,7 @@ describe("createNamedEnginePort", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
-      ...LOCATION,
+      ...WALKER_LOCATION,
       installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
@@ -429,7 +438,7 @@ describe("createNamedEnginePort", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
-      ...LOCATION,
+      ...WALKER_LOCATION,
       installRoot: roots.installRoot,
     });
     assert(engine.outcome === "ok");
@@ -491,7 +500,7 @@ describe("createNamedEnginePort", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
-      ...LOCATION,
+      ...WALKER_LOCATION,
       installRoot: roots.installRoot,
     });
     assert(engine.outcome === "ok");
@@ -551,7 +560,7 @@ describe("createNamedEnginePort", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
-      ...LOCATION,
+      ...WALKER_LOCATION,
       installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
@@ -611,7 +620,7 @@ describe("createNamedEnginePort", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
-      ...LOCATION,
+      ...WALKER_LOCATION,
       installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
@@ -664,7 +673,7 @@ describe("createNamedEnginePort", () => {
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
-      ...LOCATION,
+      ...WALKER_LOCATION,
       installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");
@@ -676,7 +685,11 @@ describe("createNamedEnginePort", () => {
       ...LOCATION,
       installRoot: installRoot.value,
     });
-    expect(project).toHaveBeenCalledExactlyOnceWith({ ...request, bindings: [binding] });
+    expect(project).toHaveBeenCalledExactlyOnceWith({
+      ...request,
+      bindings: [binding],
+      readVendoredChanges: READ_VENDORED_CHANGES,
+    });
   });
 
   it("keeps the declared ESLint scope when no check is inapplicable", async () => {
@@ -735,6 +748,37 @@ describe("createNamedEnginePort", () => {
         coverage: { kind: "scoped", candidateFiles: [FILE_A, CONFIG], inapplicable: [] },
         comparedOutputs: [],
       },
+    });
+  });
+
+  it("hands the reader of the vendored changes it was loaded with to the walker's run", async () => {
+    const absolutePaths = { repoRoot: REPO, installRoot: INSTALL };
+    assert(areAbsolutePaths(absolutePaths));
+    const paths = { file: FILE_A, config: CONFIG };
+    assert(areRepoPaths(paths));
+    const run = vi.fn<RunnerCall>().mockResolvedValue({
+      outcome: "ok",
+      value: { ...MEASURED_REPORT, measured: [], inapplicable: [] },
+    });
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: { namedChecksRunner: { ...namedRunner(), run } },
+    });
+    const engine = await createNamedEnginePort({ runnerModuleOf }).load({
+      ...WALKER_LOCATION,
+      installRoot: absolutePaths.installRoot,
+    });
+    assert(engine.outcome === "ok");
+    const request: NamedEngineRunRequest = {
+      ...createRequest({ ...absolutePaths, ...paths }),
+      bindings: [],
+    };
+
+    await engine.value.run(request);
+
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      ...request,
+      readVendoredChanges: READ_VENDORED_CHANGES,
     });
   });
 
@@ -815,7 +859,7 @@ describe("createNamedEnginePort", () => {
       value: { namedChecksRunner: { ...namedRunner(), project } },
     });
     const engine = await createNamedEnginePort({ runnerModuleOf }).load({
-      ...LOCATION,
+      ...WALKER_LOCATION,
       installRoot: installRoot.value,
     });
     assert(engine.outcome === "ok");

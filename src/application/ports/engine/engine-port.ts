@@ -6,7 +6,7 @@ import type { CheckConformanceFailure } from "../../../domain/runner/conformance
 import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionKind } from "../settings/settings-file-format.ts";
-import type { NamedEngineRun, NamedEngineRunRequest } from "./engine-run.ts";
+import type { NamedEngineRun, NamedEngineRunRequest, NamedWalkerRunRequest } from "./engine-run.ts";
 import type { RunnerLocation } from "./runner-location.ts";
 import type { RunnerCall } from "./runner-module.ts";
 
@@ -37,8 +37,12 @@ export type LoadedEngine = {
 
 export type NamedEngineLocation = Omit<RunnerLocation, "engine"> &
   (
-    | { readonly engine: Exclude<RunnerLocation["engine"], "eslint"> }
+    | { readonly engine: Exclude<RunnerLocation["engine"], "eslint" | "walker"> }
     | { readonly engine: "eslint"; readonly projectionKind: ProjectionKind }
+    | {
+        readonly engine: "walker";
+        readonly readVendoredChanges: NamedWalkerRunRequest["readVendoredChanges"];
+      }
   );
 
 export type NamedEnginePort = {

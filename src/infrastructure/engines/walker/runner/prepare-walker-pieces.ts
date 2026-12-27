@@ -5,6 +5,7 @@ import type {
   ModuleLoaderPort,
 } from "../../../../application/ports/host/module-loader-port.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import type { VendoredChanges } from "../../../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
@@ -122,6 +123,7 @@ export const createConventionsByReaders =
     readonly uncheckedFiles: readonly RepoPath[];
     readonly generated: readonly GeneratedFiles[];
     readonly fixtures: readonly FolderFixtures[];
+    readonly readVendoredChanges: () => VendoredChanges;
   }): MapBindingsToConventions =>
   ({ bindings }) => {
     const read = new Set(bindings.flatMap((binding) => binding.conventions ?? []));
@@ -130,6 +132,7 @@ export const createConventionsByReaders =
       ...(read.has("layers") ? { layers: options.layers } : {}),
       ...(read.has("generated") ? { generated: options.generated } : {}),
       ...(read.has("fixtures") ? { fixtures: options.fixtures } : {}),
+      ...(read.has("vendored") ? { readVendoredChanges: options.readVendoredChanges } : {}),
     };
   };
 

@@ -482,6 +482,7 @@ const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
   renamed: vi.fn<BaseReads["renamed"]>(),
   changedFiles: vi.fn<BaseReads["changedFiles"]>(),
+  vendoredChanges: vi.fn<BaseReads["vendoredChanges"]>(),
   changes: vi.fn<BaseReads["changes"]>(),
   comparability: vi.fn<BaseReads["comparability"]>(),
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
@@ -959,6 +960,40 @@ describe("runVersionTwo", () => {
     });
   });
 
+  it("reports the vendored changes a check needs as unmeasured when git could not read the base", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const base = { state: "without-merge-base", revision: "origin/main" } as const;
+    const settings = createSettings({ edition: firstEdition.value });
+    const [selected] = settings.selection.selected;
+    assert.isDefined(selected);
+    const readsVendored = {
+      ...selected,
+      binding: { ...selected.binding, conventions: ["vendored"] },
+    } as const;
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      baseCommit: baseCommit.value,
+      settings: () => ({
+        outcome: "ok",
+        value: { ...settings, selection: { ...settings.selection, selected: [readsVendored] } },
+      }),
+      reads: () => ({ ...BASE_READS, vendoredChanges: () => ({ measured: "no", base }) }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    assert(run.outcome === "ok");
+    expect(run.value.report).toEqual({
+      ...EMPTY_REPORT,
+      unmeasured: [{ kind: "vendored-changes-unmeasured", base }],
+    });
+  });
+
   it("lists the declared fixture and vendored folders the tree found files in, debt on one stale as file-fixture, and notes each fixtures name the tree found unmatched", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
@@ -1130,6 +1165,7 @@ describe("runVersionTwo", () => {
       tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
       readChangedFiles: BASE_READS.changedFiles,
+      readVendoredChanges: expect.any(Function),
     });
   });
 
@@ -1231,6 +1267,7 @@ describe("runVersionTwo", () => {
             tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
             checks: STAGE_CHECKS,
             readChangedFiles: BASE_READS.changedFiles,
+            readVendoredChanges: expect.any(Function),
           },
         ],
       ],
@@ -1616,6 +1653,68 @@ describe("runVersionTwo", () => {
     expect(enginesCalls).toEqual([]);
   });
 
+  it("asks the base what changed in the settings' vendored folders, once for the engines and the report", async () => {
+    const paths = {
+      folder: "vendor/acme",
+      excluded: "vendor/acme/docs",
+      nested: "vendor/acme/app",
+    };
+    assert(areRepoPaths(paths));
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const changes = { measured: "yes", folders: [] } as const;
+    const vendoredChanges = vi.fn<BaseReads["vendoredChanges"]>().mockReturnValue(changes);
+    const stages = createStubStages({
+      baseCommit: baseCommit.value,
+      edition: firstEdition.value,
+      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({ ...BASE_READS, vendoredChanges }),
+      tree: () => ({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+          nestedRepositories: [paths.nested],
+          unmatchedExcludes: [],
+          unmatchedFixtures: [],
+          fixtureFiles: [],
+          vendoredFiles: [],
+        },
+      }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+    const { settings } = inputs.value;
+    const vendored = [{ folder: paths.folder, outsideParty: "acme", version: "1.4.0" }];
+
+    const measured = await measureEngines({
+      stages,
+      inputs: {
+        ...inputs.value,
+        settings: {
+          ...settings,
+          selection: { ...settings.selection, excluded: [paths.excluded] },
+          conventions: { ...settings.conventions, vendored },
+        },
+      },
+    });
+    assert(measured.outcome === "ok");
+    const [engineCall] = vi.mocked(stages.engines).mock.calls;
+    assert.isDefined(engineCall);
+    const askedBefore = vendoredChanges.mock.calls.length;
+    const readByEngine = engineCall[0].readVendoredChanges();
+    const readForReport = measured.value.readVendoredChanges();
+
+    expect({ askedBefore, readByEngine, readForReport, asked: vendoredChanges.mock.calls }).toEqual(
+      {
+        askedBefore: 0,
+        readByEngine: changes,
+        readForReport: changes,
+        asked: [[{ vendored, excluded: [paths.excluded, paths.nested] }]],
+      },
+    );
+  });
+
   it("fails with the engines' failure", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
@@ -1694,6 +1793,7 @@ describe("measureEngines", () => {
         records: RECORDS,
         tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
         ...noPaths,
+        readVendoredChanges: expect.any(Function),
         checks: STAGE_CHECKS,
         engines: {
           checks: [

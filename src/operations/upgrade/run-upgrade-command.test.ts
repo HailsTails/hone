@@ -294,6 +294,7 @@ const EMPTY_TREE_REACH = {
       changes: vi.fn(),
       comparability: vi.fn(),
       changedFiles: vi.fn(),
+      vendoredChanges: vi.fn(),
       landing: vi.fn(),
     }),
     records: () => ({

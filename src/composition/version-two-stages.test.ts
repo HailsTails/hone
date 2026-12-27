@@ -37,6 +37,7 @@ import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../domain/repository/repo-paths.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../domain/repository/vendored-changes.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
@@ -447,6 +448,7 @@ describe("mapEngineStageToEnginesRequest", () => {
       answered: [{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: clockFile.value }],
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
       checks: [
         {
           name: "clock-sources",
@@ -632,6 +634,7 @@ describe("createVersionTwoStages", () => {
       answered: [],
       tree: { tracked: [clockFile], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
       checks: [check],
     });
     const [first, ...otherRuns] = run.mock.calls;
@@ -1518,6 +1521,48 @@ describe("createVersionTwoStages", () => {
       ],
     });
   });
+
+  it("reads the folder versions the settings file at the base declares", () => {
+    const paths = {
+      settingsFile: "hone.config.json",
+      recordsFolder: RECORDS_FOLDER,
+      folder: "vendor/acme",
+      file: "vendor/acme/a.ts",
+    };
+    assert(areRepoPaths(paths));
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const git = createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() });
+    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [paths.file] });
+    vi.mocked(git.textInBase).mockReturnValue({
+      outcome: "ok",
+      value: {
+        presence: "present-in-base",
+        text: '{"vendored":[{"folder":"vendor/acme","outsideParty":"acme","version":"1.4.0"}]}',
+      },
+    });
+    const stages = createStages({
+      ...paths,
+      git,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+    });
+    const acme = { folder: paths.folder, outsideParty: "acme", version: "1.4.0" };
+    const reads = stages.reads({
+      base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" },
+    });
+
+    const changes = reads.vendoredChanges({ vendored: [acme], excluded: [] });
+
+    expect(changes).toEqual({
+      measured: "yes",
+      folders: [{ ...acme, since: "same-version", files: [paths.file] }],
+    });
+  });
 });
 
 describe("createChildMeasuredStagesOver", () => {
@@ -1564,6 +1609,7 @@ describe("createChildMeasuredStagesOver", () => {
       answered: [],
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
       checks: [],
     });
 

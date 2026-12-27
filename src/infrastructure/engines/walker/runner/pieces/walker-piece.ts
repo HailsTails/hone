@@ -1,6 +1,7 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { ChangedFiles } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import type { VendoredChanges } from "../../../../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CheckHit } from "../../../../../domain/runner/check-observations.ts";
@@ -89,5 +90,6 @@ export type WalkerPiece = {
     readonly uncheckedFiles?: readonly RepoPath[];
     readonly generated?: readonly GeneratedFiles[];
     readonly fixtures?: readonly FolderFixtures[];
+    readonly readVendoredChanges?: () => VendoredChanges;
   }) => Result<PreparedWalkerCheck, PieceFailure>;
 };

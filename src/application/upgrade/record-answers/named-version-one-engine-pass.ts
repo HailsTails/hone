@@ -1,6 +1,7 @@
 import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
 import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type {
@@ -28,7 +29,7 @@ import {
 
 export type NamedVersionOnePassRequest = Omit<
   NamedEnginesRequest,
-  "settings" | "checks" | "answered" | "readChangedFiles"
+  "settings" | "checks" | "answered" | "readChangedFiles" | "readVendoredChanges"
 > &
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece" | "ruleContent"> & {
     readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
@@ -106,6 +107,7 @@ const readVersionOneFindings = async (
     settings: settings.value,
     answered: mapRecordsToVersionOneAnsweredFiles({ names: names.value, records: request.records }),
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     runEngine: (loaded) =>
       loaded.name === "eslint" && projection !== undefined
         ? request.measureVersionOne({ run: loaded.run, projection })

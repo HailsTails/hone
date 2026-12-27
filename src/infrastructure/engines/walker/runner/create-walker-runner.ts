@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
+import type { NamedWalkerRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { EntryKindPort } from "../../../../application/ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
@@ -8,6 +8,7 @@ import type { PathPort } from "../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../../../domain/gathered-outcomes.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../../domain/repository/vendored-changes.ts";
 import type { AlongsideFile, SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
@@ -293,7 +294,7 @@ const repositoryFile = (request: {
 
 const runOverRepository = (request: {
   readonly ports: WalkerPorts;
-  readonly run: NamedEngineRunRequest;
+  readonly run: NamedWalkerRunRequest;
 }): Promise<RunnerOutcome<WalkerRunReport>> => {
   const repository: WalkerRepository = {
     files: request.run.trackedPaths,
@@ -319,6 +320,7 @@ const runOverRepository = (request: {
       uncheckedFiles: request.run.uncheckedPaths,
       generated: request.run.generated,
       fixtures: request.run.fixtures,
+      readVendoredChanges: request.run.readVendoredChanges,
     }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
@@ -350,6 +352,17 @@ const mapCaseToFiles = (request: {
   ...(request.sourceCase.alongside ?? []),
 ];
 
+const createCaseConventions = (request: {
+  readonly sourceCase: SourceCase;
+}): MapBindingsToConventions =>
+  createConventionsByReaders({
+    layers: request.sourceCase.layers ?? [],
+    uncheckedFiles: [],
+    generated: [],
+    fixtures: [{ folders: ["."], names: USUAL_FIXTURE_FOLDERS }],
+    readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
+  });
+
 const createCaseVerdicts = (request: {
   readonly ports: WalkerPorts;
   readonly bindings: readonly CheckBinding[];
@@ -371,12 +384,7 @@ const createCaseVerdicts = (request: {
     ports: request.ports,
     bindings: request.bindings,
     repository,
-    mapBindingsToConventions: createConventionsByReaders({
-      layers: request.sourceCase.layers ?? [],
-      uncheckedFiles: [],
-      generated: [],
-      fixtures: [{ folders: ["."], names: USUAL_FIXTURE_FOLDERS }],
-    }),
+    mapBindingsToConventions: createCaseConventions(request),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;
     const files = caseFiles.map(({ fileName, source }): WalkerFile => ({
@@ -437,7 +445,9 @@ const conformCases = (request: {
     Promise.resolve({ outcome: "ok", value: [] }),
   );
 
-export const createWalkerRunner = (ports: WalkerPorts): NamedChecksRunner => ({
+export const createWalkerRunner = (
+  ports: WalkerPorts,
+): NamedChecksRunner<NamedWalkerRunRequest> => ({
   run: async (request) => {
     const walked = await runOverRepository({ ports, run: request });
     if (walked.outcome === "failed") return mapFailureToFailures(walked);

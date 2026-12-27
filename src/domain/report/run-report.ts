@@ -20,6 +20,7 @@ import type {
   RefusedRecord,
 } from "../records/hone-records/hone-record.ts";
 import type { RecordsUnmeasured } from "../records/measurement/records-unmeasured.ts";
+import type { BaseRevisionAvailability } from "../repository/base-revision-availability.ts";
 import type { GitFailure } from "../repository/git-failure.ts";
 import type { ListedEntry } from "../repository/listed-entry.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
@@ -79,7 +80,16 @@ export type TypesNotRead = BoundFilesWithoutTypes & {
   readonly engine: Engine;
 };
 
-export type RunUnmeasured = RecordsUnmeasured | EngineNotRun | TypesNotRead;
+export type VendoredChangesUnmeasured = {
+  readonly kind: "vendored-changes-unmeasured";
+  readonly base: Exclude<BaseRevisionAvailability, { readonly state: "not-given" }>;
+};
+
+export type RunUnmeasured =
+  | RecordsUnmeasured
+  | VendoredChangesUnmeasured
+  | EngineNotRun
+  | TypesNotRead;
 
 export type RunProjectionProblem =
   | {
@@ -114,10 +124,17 @@ export type TypedChecksElsewhere = {
   readonly checks: readonly CheckAddress[];
 };
 
+export type VendoredChangesElsewhere = {
+  readonly concern: "vendored-changes";
+  readonly assessedBy: "elsewhere";
+  readonly checks: readonly CheckAddress[];
+};
+
 export type AssessmentLeftElsewhere =
   | ForfeitureElsewhere
   | CarriedStandingElsewhere
-  | TypedChecksElsewhere;
+  | TypedChecksElsewhere
+  | VendoredChangesElsewhere;
 
 export type ForfeitureAtLaterChange = {
   readonly concern: "forfeiture";

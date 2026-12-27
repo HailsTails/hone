@@ -24,6 +24,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.t
 import { createCommit } from "../domain/repository/commit.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../domain/repository/repo-paths.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../domain/repository/vendored-changes.ts";
 import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
@@ -709,6 +710,7 @@ describe("createToolPorts", () => {
       answered: [],
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
       checks: [],
     };
 

@@ -7,6 +7,7 @@ import type { LandingDirectivesPort } from "../ports/engine/landing-directives-p
 import type { GitCommitPort } from "../ports/git-commit-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import { createBaseStage, createReadsStage } from "./base-stages.ts";
+import type { MapSettingsTextToVendored } from "./touched-set/vendored-changes.ts";
 
 describe("createBaseStage", () => {
   it("resolves a target through the commit port, under the repository root", () => {
@@ -69,6 +70,7 @@ describe("createReadsStage", () => {
         textInBase: vi.fn<GitPort["textInBase"]>(),
       },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
       repoRoot: repoRoot.value,
       settingsFile: settingsFile.value,
     });
@@ -109,6 +111,7 @@ describe("createReadsStage", () => {
         textInBase,
       },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      mapSettingsTextToVendored: vi.fn<MapSettingsTextToVendored>(),
       repoRoot: repoRoot.value,
       settingsFile: settingsFile.value,
     });

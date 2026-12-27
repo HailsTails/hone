@@ -1,4 +1,5 @@
 import type { NamedGovernedRun } from "../../domain/finding/governance.ts";
+import { createHeldRead } from "../../domain/held-read.ts";
 import {
   createCheckEngines,
   mapChecksToHeldChecks,
@@ -32,6 +33,7 @@ import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/ren
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
+import type { VendoredChanges } from "../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AnsweredFile, ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import type { LandingEscape } from "../../domain/runner/landing-escape.ts";
@@ -73,10 +75,14 @@ export type EngineStageRequest = {
   readonly tree: CheckedTree;
   readonly checks: readonly EngineCheck[];
   readonly readChangedFiles: BaseReads["changedFiles"];
+  readonly readVendoredChanges: () => VendoredChanges;
   readonly typedChecks?: AssessingRun | undefined;
 };
 
-export type ProjectionStageRequest = Omit<EngineStageRequest, "readChangedFiles" | "typedChecks">;
+export type ProjectionStageRequest = Omit<
+  EngineStageRequest,
+  "readChangedFiles" | "readVendoredChanges" | "typedChecks"
+>;
 
 export type VersionTwoStages = {
   readonly catalogue: () => Result<ToolRuleContent, RunLoadFailure>;
@@ -157,7 +163,12 @@ type ReadStageInputs = {
 
 type Inputs = Omit<
   EngineStageRequest,
-  "answered" | "tree" | "readChangedFiles" | "typedChecks" | keyof ReadStageInputs
+  | "answered"
+  | "tree"
+  | "readChangedFiles"
+  | "readVendoredChanges"
+  | "typedChecks"
+  | keyof ReadStageInputs
 > &
   ReadStageInputs & {
     readonly engines: CheckEngines<HeldCheck>;
@@ -239,6 +250,7 @@ type MeasuredEngines = Inputs & {
   readonly nestedRepositories: readonly RepoPath[];
   readonly fixtureFiles: readonly RepoPath[];
   readonly vendoredFiles: readonly RepoPath[];
+  readonly readVendoredChanges: () => VendoredChanges;
   readonly runs: readonly NamedEngineRun[];
 };
 
@@ -252,12 +264,21 @@ export const measureEngines = async (request: {
   if (tree.outcome === "failed") {
     return tree;
   }
+  const { selection, conventions } = stageInputs.settings;
+  const readVendoredChanges = createHeldRead({
+    read: () =>
+      reads.vendoredChanges({
+        vendored: conventions.vendored,
+        excluded: [...selection.excluded, ...tree.value.nestedRepositories],
+      }),
+  });
   const measuring: EngineStageRequest = {
     settings: stageInputs.settings,
     checks: stageInputs.checks,
     answered: answeredFilesOf({ records: stageInputs.records.records }),
     tree: tree.value.tree,
     readChangedFiles: reads.changedFiles,
+    readVendoredChanges,
     typedChecks: request.plan?.typedChecks,
   };
   const runs = await request.stages.engines(measuring);
@@ -273,6 +294,7 @@ export const measureEngines = async (request: {
           nestedRepositories: tree.value.nestedRepositories,
           fixtureFiles: tree.value.fixtureFiles,
           vendoredFiles: tree.value.vendoredFiles,
+          readVendoredChanges,
           engines,
           request: baseRequest,
           base,
@@ -370,6 +392,7 @@ const createAssessedReport = (request: {
     answer: request.answer,
     landing: request.landing,
     typedChecks: request.typedChecks,
+    readVendoredChanges: measured.readVendoredChanges,
   });
 };
 

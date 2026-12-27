@@ -8,6 +8,7 @@ import type {
   RunProjectionProblem,
   RunUnmeasured,
   TypesNotRead,
+  VendoredChangesUnmeasured,
 } from "../../domain/report/run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
@@ -33,7 +34,9 @@ type BaseNeeds = {
   readonly needs: string;
 };
 
-const BASE_NEEDS: Readonly<Record<RecordsUnmeasured["kind"], BaseNeeds>> = {
+type BaseUnmeasured = RecordsUnmeasured | VendoredChangesUnmeasured;
+
+const BASE_NEEDS: Readonly<Record<BaseUnmeasured["kind"], BaseNeeds>> = {
   "forfeiture-unmeasured": {
     unchecked: "debt cannot be checked for forfeiture",
     nextStep: `${PASS_A_BASE}, or ${LEAVE_FORFEITURE_ELSEWHERE}`,
@@ -46,11 +49,15 @@ const BASE_NEEDS: Readonly<Record<RecordsUnmeasured["kind"], BaseNeeds>> = {
     gitAttempt: `read ${RECORDS_FOLDER} at that revision`,
     needs: `Hone needs ${RECORDS_FOLDER} as it was at that revision`,
   },
+  "vendored-changes-unmeasured": {
+    unchecked: "changes in vendored folders cannot be checked",
+    nextStep: PASS_A_BASE,
+    gitAttempt: "read what changed in vendored folders since that revision",
+    needs: "Hone needs that revision and the history back to where this branch left it",
+  },
 };
 
-const createRecordsUnmeasuredLine = (request: {
-  readonly unmeasured: RecordsUnmeasured;
-}): string => {
+const createBaseUnmeasuredLine = (request: { readonly unmeasured: BaseUnmeasured }): string => {
   const { kind, base } = request.unmeasured;
   const needs = BASE_NEEDS[kind];
   switch (base.state) {
@@ -119,7 +126,8 @@ export const createUnmeasuredLine = (
   switch (unmeasured.kind) {
     case "forfeiture-unmeasured":
     case "import-unmeasured":
-      return createRecordsUnmeasuredLine({ unmeasured });
+    case "vendored-changes-unmeasured":
+      return createBaseUnmeasuredLine({ unmeasured });
     case "engine-not-run":
       return mapEngineNotRunToLine({ ...request, unmeasured });
     case "types-not-read":
@@ -149,6 +157,8 @@ export const createAssessmentLine = (request: { readonly partial: RunAssessment 
       return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run; a run given a base revision checks them`;
     case "typed-checks":
       return `typed-checks ${partial.assessedBy}: ${counted({ count: partial.checks.length, noun: "check" })} that read types not run in this run: ${partial.checks.map((check) => mapCheckToLine({ check })).join(", ")}; a run without ${TYPED_CHECKS_OPTION.name} ${partial.assessedBy} runs them`;
+    case "vendored-changes":
+      return `vendored changes ${partial.assessedBy}: ${counted({ count: partial.checks.length, noun: "check" })} that read vendored folders found nothing to compare in this run: ${partial.checks.map((check) => mapCheckToLine({ check })).join(", ")}; a run given a base revision checks what changed in them`;
   }
 };
 

@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckFinding } from "../../domain/finding/governance.ts";
 import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
@@ -504,6 +504,7 @@ const createReportFixtures = () => {
     vendored: [],
     fixtureFiles: [],
     vendoredFiles: [],
+    readVendoredChanges: vi.fn<RunReportRequest["readVendoredChanges"]>(),
     notInGit: [],
     generated: [],
     notes: [],
@@ -2920,6 +2921,106 @@ it("names the check that needs types as left to another run, asking no findings 
     ],
   });
 });
+
+it.each([
+  {
+    conventions: ["vendored"],
+    changes: { measured: "no", base: { state: "not-given" } },
+    assessment: [
+      {
+        concern: "vendored-changes",
+        assessedBy: "elsewhere",
+        checks: [{ name: "cast-expressions", symptom: CAST_CHECK.symptom }],
+      },
+    ],
+  },
+  { conventions: ["vendored"], changes: { measured: "yes", folders: [] }, assessment: [] },
+  {
+    conventions: ["layers"],
+    changes: { measured: "no", base: { state: "not-given" } },
+    assessment: [],
+  },
+] as const)(
+  "answers $assessment for a check that reads $conventions when the vendored changes are $changes",
+  ({ conventions, changes, assessment }) => {
+    const repoPaths = { fileA: "src/a.ts", projectionFile: "hone.oxlint.json" };
+    assert(areRepoPaths(repoPaths));
+    const { fileA, projectionFile } = repoPaths;
+    const { runRequest } = createReportFixtures();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selection = createCastSelection({ edition: firstEdition.value });
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      tracked: [fileA],
+      runs: [
+        {
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
+          measured: [{ check: CAST_HIT.check, ruleSet: CAST_HIT.ruleSet, file: fileA }],
+        },
+      ],
+      readVendoredChanges: () => changes,
+      selection: {
+        ...createSelectsCast({ edition: firstEdition.value }),
+        selected: [{ ...selection, binding: { ...selection.binding, conventions } }],
+      },
+    });
+
+    expect(report).toEqual({ ...EMPTY_REPORT, assessment });
+  },
+);
+
+it.each([
+  {
+    conventions: ["vendored"],
+    base: {
+      state: "git-failed",
+      revision: "origin/main",
+      failure: {
+        kind: "git-failed",
+        command: "git show",
+        fault: { kind: "parser-text", parser: "git", text: "bad object" },
+      },
+    },
+  },
+  {
+    conventions: ["vendored"],
+    base: { state: "without-merge-base", revision: "origin/main" },
+  },
+] as const)(
+  "reports the vendored changes unmeasured, not left elsewhere, when the base is $base.state",
+  ({ conventions, base }) => {
+    const repoPaths = { fileA: "src/a.ts", projectionFile: "hone.oxlint.json" };
+    assert(areRepoPaths(repoPaths));
+    const { fileA, projectionFile } = repoPaths;
+    const { runRequest } = createReportFixtures();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const selection = createCastSelection({ edition: firstEdition.value });
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      tracked: [fileA],
+      runs: [
+        {
+          ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
+          measured: [{ check: CAST_HIT.check, ruleSet: CAST_HIT.ruleSet, file: fileA }],
+        },
+      ],
+      readVendoredChanges: () => ({ measured: "no", base }),
+      selection: {
+        ...createSelectsCast({ edition: firstEdition.value }),
+        selected: [{ ...selection, binding: { ...selection.binding, conventions } }],
+      },
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      unmeasured: [{ kind: "vendored-changes-unmeasured", base }],
+    });
+  },
+);
 
 it("calls debt on a check left to another run unjudged for its file, not stale", () => {
   const repoPaths = {

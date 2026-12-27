@@ -3,6 +3,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import {
+  VENDORED_CHANGES_WITHOUT_BASE,
+  type VendoredChanges,
+} from "../../../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
@@ -1024,6 +1028,7 @@ describe("createConventionsByReaders", () => {
       uncheckedFiles: [proof.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -1042,6 +1047,7 @@ describe("createConventionsByReaders", () => {
       uncheckedFiles: [],
       generated,
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -1064,6 +1070,7 @@ describe("createConventionsByReaders", () => {
       uncheckedFiles: [proof.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -1071,6 +1078,26 @@ describe("createConventionsByReaders", () => {
     });
 
     expect(pieceConventions).toEqual({ uncheckedFiles: [proof.value] });
+  });
+
+  it("gives the changes in the vendored folders for bindings that read them", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const readVendoredChanges = vi.fn<() => VendoredChanges>();
+    const mapBindingsToConventions = createConventionsByReaders({
+      layers: [],
+      uncheckedFiles: [],
+      generated: [],
+      fixtures: [],
+      readVendoredChanges,
+    });
+
+    const pieceConventions = mapBindingsToConventions({
+      bindings: [{ ...FIRST_BINDING, conventions: ["vendored"], edition: firstEdition.value }],
+    });
+
+    expect(pieceConventions).toEqual({ readVendoredChanges, uncheckedFiles: [] });
+    expect(readVendoredChanges).not.toHaveBeenCalled();
   });
 
   it("gives the declared fixture folders and the files no engine checks for bindings that read fixtures", () => {
@@ -1083,6 +1110,7 @@ describe("createConventionsByReaders", () => {
       uncheckedFiles: [orderFixture.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       fixtures: [{ folders: ["."], names: ["testdata"] }],
+      readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
     });
 
     const pieceConventions = mapBindingsToConventions({
