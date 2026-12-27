@@ -155,10 +155,8 @@ const settingsFormatWriting = (): Pick<
 
 const RECORDS_TEXT = "the records format's text";
 
-const WRITTEN_DOCUMENT = "the records format's document";
-
 const recordsFormatWriting = (): RecordsFormat => ({
-  mapUpgradedToWritten: ({ document }) => ({ file: document.file, document: WRITTEN_DOCUMENT }),
+  mapUpgradedToWritten: ({ document }) => ({ file: document.file, document: document.records }),
   mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue(RECORDS_TEXT),
 });
 
@@ -623,7 +621,7 @@ describe("createUpgradePlan", () => {
     const recordsFormat = {
       mapUpgradedToWritten: vi
         .fn<RecordsFormat["mapUpgradedToWritten"]>()
-        .mockReturnValue({ file: debtFile, document: WRITTEN_DOCUMENT }),
+        .mockReturnValue({ file: debtFile, document: "the records format's document" }),
       mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue(RECORDS_TEXT),
     };
 
@@ -645,7 +643,7 @@ describe("createUpgradePlan", () => {
 
     expect({ formatted, texted }).toEqual({
       formatted: [[{ document: LOOP_DEBT_DOCUMENT }]],
-      texted: [[{ document: WRITTEN_DOCUMENT }]],
+      texted: [[{ document: "the records format's document" }]],
     });
   });
 
@@ -707,6 +705,63 @@ describe("createUpgradePlan", () => {
     expect(recordFiles).toEqual([
       { file: "hone-records/debt/loop-keyword.json", text: "the debt text" },
       { file: "hone-records/authorised-locations/loop-keyword.json", text: "the location text" },
+    ]);
+  });
+
+  it("hands the projection each records document as written for the files, writing each once", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const repoPaths = {
+      ...PLAN_FILES,
+      debtFile: "hone-records/debt/loop-keyword.json",
+      locationFile: "hone-records/authorised-locations/loop-keyword.json",
+    };
+    assert(areRepoPaths(repoPaths));
+    const { srcA, debtFile, locationFile, ...destinations } = repoPaths;
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA,
+    });
+    const location = createKeptLocation({ loops: loops.value, file: srcA });
+    const entry = { kind: "authorised-location", clause: "CD-15#loops" };
+    const mapUpgradedToWritten = vi
+      .fn<RecordsFormat["mapUpgradedToWritten"]>()
+      .mockReturnValueOnce({ file: debtFile, document: "the debt document" })
+      .mockReturnValueOnce({ file: locationFile, document: "the location document" });
+    const projectionFilesOf = projecting(NO_PROJECTION);
+
+    await createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        ...destinations,
+        projectionFilesOf,
+        recordsFormat: { mapUpgradedToWritten, mapDocumentToText: vi.fn() },
+        reading: {
+          ...fixtures.reading,
+          heads: [fixtures.carveOutHead, { kind: "authorised-location", record: location, entry }],
+        },
+        answered: [
+          ...fixtures.planDefaults.answered,
+          { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
+        ],
+      }),
+    );
+    const [projectionCall] = projectionFilesOf.mock.calls;
+    assert.isDefined(projectionCall);
+    const [projection] = projectionCall;
+
+    expect(projection.documents).toEqual([
+      { file: debtFile, document: "the debt document" },
+      { file: locationFile, document: "the location document" },
     ]);
   });
 
@@ -929,7 +984,9 @@ describe("createUpgradePlan", () => {
     });
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings,
-      documents: [LOOP_DEBT_DOCUMENT],
+      documents: [
+        { file: "hone-records/debt/loop-keyword.json", document: LOOP_DEBT_DOCUMENT.records },
+      ],
     });
   });
 
@@ -971,7 +1028,9 @@ describe("createUpgradePlan", () => {
 
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
-      documents: [LOOP_DEBT_DOCUMENT],
+      documents: [
+        { file: "hone-records/debt/loop-keyword.json", document: LOOP_DEBT_DOCUMENT.records },
+      ],
     });
   });
 
@@ -1031,8 +1090,7 @@ describe("createUpgradePlan", () => {
       documents: [
         {
           file: "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-          version: 2,
-          records: [
+          document: [
             { ...ids, outsideParty: "uuid" },
             { ...ids, outsideParty: "zod" },
             { ...ids, outsideParty: "node:" },

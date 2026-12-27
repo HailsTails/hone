@@ -1,6 +1,5 @@
 import { answeredFilesOf } from "../../../domain/records/answering/answered-files.ts";
 import type { RecordsReading } from "../../../domain/records/hone-records/hone-record.ts";
-import type { MappedRecordsDocument } from "../../../domain/records/upgrade/records-mapping.ts";
 import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
@@ -12,9 +11,8 @@ import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandRequest } from "../../ports/command-request.ts";
 import type { NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import { moduleExtensionOf } from "../../ports/host/module-extension.ts";
-import type { RecordsFormat } from "../../ports/records/records-format.ts";
 import type { RecordsContent, RecordsReader } from "../../ports/records/records-reader.ts";
-import type { CarriedEntry, RecordsAtBase } from "../../ports/records/written-records.ts";
+import type { RecordsAtBase, WrittenRecordsDocument } from "../../ports/records/written-records.ts";
 import type { CheckPieceSourceOf, SettingsSourcesOf } from "../../ports/settings-sources.ts";
 import type {
   SettingsFileFormat,
@@ -36,7 +34,6 @@ const BASE_NOT_GIVEN: RecordsAtBase = { measured: "no", base: { state: "not-give
 
 export type PlannedProjectionPorts = {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
-  readonly recordsFormat: RecordsFormat;
   readonly boundCatalogueOf: BoundCatalogueOf;
   readonly settingsFormat: SettingsFileFormat;
   readonly settingsSourcesOf: SettingsSourcesOf;
@@ -86,14 +83,11 @@ const readPlannedSettings = (
 
 const readPlannedRecords = (request: {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
-  readonly recordsFormat: RecordsFormat;
-  readonly documents: readonly MappedRecordsDocument<CarriedEntry>[];
+  readonly documents: readonly WrittenRecordsDocument[];
   readonly content: RecordsContent;
 }): Result<RecordsReading, ProjectionFailure> => {
   const read = request.recordsReader.recordsReadingOf({
-    documents: request.documents.map((document) =>
-      request.recordsFormat.mapUpgradedToWritten({ document }),
-    ),
+    documents: request.documents,
     content: request.content,
     base: BASE_NOT_GIVEN,
   });
@@ -156,7 +150,6 @@ export const createPlannedProjection =
     }
     const records = readPlannedRecords({
       recordsReader: context.recordsReader,
-      recordsFormat: context.recordsFormat,
       documents,
       content: planned.value.content,
     });
