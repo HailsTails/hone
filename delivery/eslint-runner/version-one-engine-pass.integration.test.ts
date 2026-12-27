@@ -28,7 +28,6 @@ import { createMemberClauseIndex } from "../../src/domain/rule-set/upgrade/claus
 import { createClauseAddress } from "../../src/domain/rule-set/upgrade/create-clause-address.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/upgrade/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
@@ -45,6 +44,7 @@ import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-sy
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { mapLoadFailureToDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { exceptionEntryParser } from "../../src/infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
 import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/upgrade/version-one-settings/assessment.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";

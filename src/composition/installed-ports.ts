@@ -1,9 +1,6 @@
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import { createExceptionBaseReader } from "../infrastructure/discipline-exceptions-folder/exception-base-reader.ts";
-import { createExceptionRepositories } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
-import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -15,6 +12,9 @@ import { createRecordsFolder } from "../infrastructure/hone-records-folder/folde
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
+import { createExceptionBaseReader } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-base-reader.ts";
+import { createExceptionRepositories } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-layout.ts";
+import { exceptionEntryParser } from "../infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
 import { createVersionOneAwareRecordsSource } from "../infrastructure/upgrade/version-one-base/base-standing-records-source.ts";
 import { createFoundTreeRecordsSourceFactory } from "../infrastructure/upgrade/version-one-base/found-tree-records-source.ts";
 import { createRunnerEngines } from "./runner-engines.ts";

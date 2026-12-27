@@ -12,7 +12,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { headRecordsOf } from "../../discipline-exceptions-folder/head-records.ts";
+import { headRecordsOf } from "../discipline-exceptions-folder/head-records.ts";
 import { readVersionOneSettingsText } from "./selection-reader.ts";
 
 export type VersionOneReadRequest = {

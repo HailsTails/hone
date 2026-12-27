@@ -398,7 +398,7 @@ describe("createSymptomCatalogueRepository", () => {
     }).read();
 
     expect(fileText.read).toHaveBeenNthCalledWith(1, {
-      path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+      path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
     });
     expect(directory.list).toHaveBeenNthCalledWith(1, { path: "/install/rules" });
     expect(fileText.read).toHaveBeenLastCalledWith({

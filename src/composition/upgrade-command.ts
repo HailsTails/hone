@@ -16,11 +16,9 @@ import {
 } from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { createProofRuns } from "../infrastructure/command-line/proof-runs.ts";
 import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { readShippedCatalogue } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts";
 import { readUpgradeRuleSetCatalogues } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
-import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
@@ -33,7 +31,9 @@ import {
   mapVersionTwoUpgradeToOutcome,
   mapCarriedToUpgradeOutcome,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
+import { readRecordsOnDisk } from "../infrastructure/upgrade/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
+import { createProofRuns } from "../infrastructure/upgrade/proof/proof-runs.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";

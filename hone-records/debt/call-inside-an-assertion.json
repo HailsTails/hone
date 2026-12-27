@@ -108,7 +108,7 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/file-exception-why-chains.test.ts",
+      "file": "src/infrastructure/upgrade/version-one-settings/file-exception-why-chains.test.ts",
       "findings": 2
     },
     {

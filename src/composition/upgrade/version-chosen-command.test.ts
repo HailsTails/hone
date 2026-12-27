@@ -1,12 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
-import type { ProcessPort } from "../application/ports/host/process-port.ts";
-import type { FilePresence } from "../domain/repository/file-presence.ts";
-import { createRepoPath } from "../domain/repository/repo-path.ts";
-import { createPathPort } from "../infrastructure/node/path-port.ts";
-import type { CommandHandler } from "./composed-command.ts";
-import type { ToolInvocation } from "./tool-ports.ts";
+import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
+import type { ProcessPort } from "../../application/ports/host/process-port.ts";
+import type { FilePresence } from "../../domain/repository/file-presence.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { createPathPort } from "../../infrastructure/node/path-port.ts";
+import type { CommandHandler } from "../composed-command.ts";
+import type { ToolInvocation } from "../tool-ports.ts";
 import {
   createNamedSettingsCommand,
   createNotReadyCommand,

@@ -9,7 +9,6 @@ import type { ToolPorts } from "../../src/composition/tool-ports.ts";
 import type { Subcommand } from "../../src/domain/command-line/command-options.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { createEslintRunnerModule } from "../../src/infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import { createEslintProjectionFiles } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
@@ -23,6 +22,7 @@ import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
+import { exceptionEntryParser } from "../../src/infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
 import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 

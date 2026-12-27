@@ -22,7 +22,7 @@ import {
   VERSION_ONE_NAMES_SEGMENTS,
   type VersionOneNames,
   mapDocumentToVersionOneNames,
-} from "../../../src/infrastructure/disciplines-file/version-one-names.ts";
+} from "../../../src/infrastructure/upgrade/version-one-names/version-one-names.ts";
 import { casesPageOf } from "./cases-page.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
 import type { CataloguePageFailure } from "./catalogue-page-failure.ts";

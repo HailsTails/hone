@@ -7,7 +7,10 @@ type ShippingRow = { readonly path: string; readonly shipping: DataShipping };
 describe("mapPathToDataShipping", () => {
   it.each<ShippingRow>([
     { path: "rules/CD-14/discipline.json", shipping: "shipped" },
-    { path: "src/infrastructure/disciplines-file/version-one-names.json", shipping: "shipped" },
+    {
+      path: "src/infrastructure/upgrade/version-one-names/version-one-names.json",
+      shipping: "shipped",
+    },
     { path: "rules/typescript/symptoms/date-used-directly/clock-sources.md", shipping: "shipped" },
     {
       path: "rules/typescript/symptoms/date-used-directly/clock-sources.json",
@@ -33,7 +36,10 @@ describe("mapPathToDataShipping", () => {
       shipping: "not-shipped",
     },
     { path: "rules/typescript/symptoms.json", shipping: "not-shipped" },
-    { path: "src/infrastructure/disciplines-file/selection-file.json", shipping: "not-shipped" },
+    {
+      path: "src/infrastructure/upgrade/version-one-names/selection-file.json",
+      shipping: "not-shipped",
+    },
     { path: "rules/CD-14/symptoms.json", shipping: "not-shipped" },
     {
       path: "src/infrastructure/engines/typescript-compiler/CD-14/piece.json",

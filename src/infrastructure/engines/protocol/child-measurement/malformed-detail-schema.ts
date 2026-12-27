@@ -5,7 +5,7 @@ import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-
 import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
 import { EXCEPTION_KINDS } from "../../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { MalformedDetail } from "../../../../domain/report/malformed-detail.ts";
-import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
+import { clauseAddressObjectSchema } from "../../../upgrade/discipline-exceptions-folder/clause-address.ts";
 import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { checkExamplesFaultSchema } from "./check-examples-fault-schema.ts";

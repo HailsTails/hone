@@ -106,7 +106,7 @@ describe("readShippedCatalogue", () => {
         outcome: "failed",
         error: {
           kind: "unreadable",
-          path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+          path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
           detail: "EIO",
         },
       },
@@ -123,7 +123,7 @@ describe("readShippedCatalogue", () => {
       outcome: "failed",
       error: {
         kind: "file-unreadable",
-        path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+        path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
         detail: "EIO",
       },
     });
@@ -200,7 +200,7 @@ describe("readShippedCatalogue", () => {
         outcome: "failed",
         error: {
           kind: "unreadable",
-          path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+          path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
           detail: "EACCES",
         },
       }),
@@ -219,7 +219,7 @@ describe("readShippedCatalogue", () => {
       outcome: "failed",
       error: {
         kind: "file-unreadable",
-        path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+        path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
         detail: "EACCES",
       },
     });

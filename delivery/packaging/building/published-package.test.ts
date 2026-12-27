@@ -50,7 +50,7 @@ const SOURCE_LISTING: readonly ListedEntry[] = [
   { path: "eslint-plugin.ts", name: "eslint-plugin.ts", entryKind: "file" },
   { path: "hone.ts", name: "hone.ts", entryKind: "file" },
   {
-    path: "infrastructure/disciplines-file/version-one-names.json",
+    path: "infrastructure/upgrade/version-one-names/version-one-names.json",
     name: "version-one-names.json",
     entryKind: "file",
   },
@@ -267,10 +267,10 @@ const SHIPPED_FILES = [
   "src/eslint-plugin.d.ts",
   "src/eslint-plugin.js",
   "src/hone.js",
-  "src/infrastructure/disciplines-file/version-one-names.json",
   "src/infrastructure/engines/typescript-compiler/CD-15/loops.js",
   "src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
   "src/infrastructure/engines/typescript-compiler/runner/runner.js",
+  "src/infrastructure/upgrade/version-one-names/version-one-names.json",
   "src/namespace-plugin.d.ts",
   "src/namespace-plugin.js",
   "src/reused-eslint-rules.d.ts",
@@ -401,7 +401,7 @@ const WRITTEN_BUNDLE = [
 const WRITTEN_CONTENT = [
   [
     {
-      path: "/out/src/infrastructure/disciplines-file/version-one-names.json",
+      path: "/out/src/infrastructure/upgrade/version-one-names/version-one-names.json",
       text: VERSION_ONE_NAMES,
     },
   ],
@@ -657,7 +657,7 @@ describe("writePublishedPackage", () => {
       shipped: [
         [{ path: "/package/README.md" }],
         [{ path: "/package/LICENSE" }],
-        [{ path: "/package/src/infrastructure/disciplines-file/version-one-names.json" }],
+        [{ path: "/package/src/infrastructure/upgrade/version-one-names/version-one-names.json" }],
         [{ path: "/package/rules/CD-15/README.md" }],
         [{ path: "/package/rules/CD-15/discipline.json" }],
         [{ path: "/package/docs/why-chain-contract.md" }],

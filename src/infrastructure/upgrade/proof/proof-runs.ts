@@ -1,5 +1,5 @@
-import type { ProofRuns, ProofRunSources } from "../../application/ports/upgrade/proof-runs.ts";
-import { mapRunReportToFailingLines } from "../printed-report/run-report-text.ts";
+import type { ProofRuns, ProofRunSources } from "../../../application/ports/upgrade/proof-runs.ts";
+import { mapRunReportToFailingLines } from "../../printed-report/run-report-text.ts";
 
 export const createProofRuns = (request: ProofRunSources): ProofRuns => ({
   versionOne: request.versionOne,

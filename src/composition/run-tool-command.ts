@@ -45,7 +45,7 @@ import {
   createNotReadyCommand,
   settingsRequiringCommandOf,
   createNamedSettingsCommand,
-} from "./version-chosen-command.ts";
+} from "./upgrade/version-chosen-command.ts";
 
 const NODE_PORTS: NodePorts = {
   path: createDefaultPathPort({}),

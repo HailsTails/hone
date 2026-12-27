@@ -10,7 +10,7 @@ import { createCataloguePages } from "./catalogue-pages.ts";
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install/rules" });
 
 const NAMES = {
-  path: "src/infrastructure/disciplines-file/version-one-names.json",
+  path: "src/infrastructure/upgrade/version-one-names/version-one-names.json",
   text: '{ "version": 1, "clauses": [], "recordKinds": {} }',
 };
 
@@ -342,7 +342,7 @@ describe("createCataloguePages", () => {
       clauses: NO_CLAUSES,
       files: [
         {
-          path: "src/infrastructure/disciplines-file/version-one-names.json",
+          path: "src/infrastructure/upgrade/version-one-names/version-one-names.json",
           text: '{ "version": 1, "clauses": [{ "clause": "CD-1#first", "sight": { "kind": "outside-the-cases" }, "checks": [] }, { "clause": "CD-1#first", "sight": { "kind": "outside-the-cases" }, "checks": [] }], "recordKinds": {} }',
         },
         PRINCIPLE_PAGE,
@@ -356,7 +356,7 @@ describe("createCataloguePages", () => {
         kind: "catalogue-unloaded",
         failure: {
           kind: "file-malformed",
-          path: "src/infrastructure/disciplines-file/version-one-names.json",
+          path: "src/infrastructure/upgrade/version-one-names/version-one-names.json",
           detail: {
             kind: "version-one-names",
             faults: [
@@ -377,7 +377,7 @@ describe("createCataloguePages", () => {
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
       files: [
-        { path: "src/infrastructure/disciplines-file/version-one-names.json", text: "{" },
+        { path: "src/infrastructure/upgrade/version-one-names/version-one-names.json", text: "{" },
         PRINCIPLE_PAGE,
         PRINCIPLE_FACTS,
       ],
@@ -389,7 +389,7 @@ describe("createCataloguePages", () => {
         kind: "catalogue-unloaded",
         failure: {
           kind: "file-malformed",
-          path: "src/infrastructure/disciplines-file/version-one-names.json",
+          path: "src/infrastructure/upgrade/version-one-names/version-one-names.json",
           detail: {
             kind: "parser-text",
             parser: "json",
@@ -412,7 +412,7 @@ describe("createCataloguePages", () => {
       outcome: "failed",
       error: {
         kind: "source-missing",
-        path: "src/infrastructure/disciplines-file/version-one-names.json",
+        path: "src/infrastructure/upgrade/version-one-names/version-one-names.json",
       },
     });
   });

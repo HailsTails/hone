@@ -1,13 +1,13 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
-import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { StructuralExceptionEntry } from "../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
-import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
-import { createPathPort, type WorkingDirectory } from "../node/path-port.ts";
+import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
+import type { FileRemovalPort } from "../../../application/ports/file-system/file-removal-port.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { StructuralExceptionEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
+import { createPathPort, type WorkingDirectory } from "../../node/path-port.ts";
 import { createExceptionRepository, mapEntryToPlacement } from "./exception-layout.ts";
 
 const EXCEPTIONS_FILE = "discipline-exceptions.json";

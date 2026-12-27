@@ -1,17 +1,17 @@
 import { z } from "zod";
 
-import { createLegacyWhyChain, createWhyChain } from "../../domain/records/create-why-chain.ts";
-import type { RecordFault } from "../../domain/records/hone-records/hone-record.ts";
+import { createLegacyWhyChain, createWhyChain } from "../../../domain/records/create-why-chain.ts";
+import type { RecordFault } from "../../../domain/records/hone-records/hone-record.ts";
 import type {
   LegacyWhyChain,
   VersionOneWhyChain,
-} from "../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
-import type { Result } from "../../domain/result.ts";
-import { readDocumentFields } from "../content-files/document-fields.ts";
+} from "../../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
+import type { Result } from "../../../domain/result.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import {
   legacyWhyChainDraftSchema,
   versionOneWhyChainDraftSchema,
-} from "../hone-records-folder/why-chain.ts";
+} from "../../hone-records-folder/why-chain.ts";
 
 export const readLegacyWhyChain = (request: {
   readonly whyChain: unknown;

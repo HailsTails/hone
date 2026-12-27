@@ -3,12 +3,12 @@ import { assert, describe, expect, it, type Mock, vi } from "vitest";
 import type {
   DirectoryEntry,
   DirectoryPort,
-} from "../../application/ports/file-system/directory-port.ts";
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
+} from "../../../application/ports/file-system/directory-port.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { readRecordsOnDisk } from "./version-one-records-on-disk.ts";
 
 const listing = (entries: readonly DirectoryEntry[]): ReturnType<DirectoryPort["list"]> => ({

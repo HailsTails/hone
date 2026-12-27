@@ -206,7 +206,7 @@ describe("readVersionOneClauses", () => {
       outcome: "failed",
       error: {
         kind: "file-malformed",
-        path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+        path: "/install/src/infrastructure/upgrade/version-one-names/version-one-names.json",
         detail: {
           kind: "version-one-names",
           faults: [

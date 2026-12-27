@@ -1,5 +1,5 @@
-import { compareCodeUnits } from "../../domain/code-unit-order.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 
 export const RECORDS_FILE_EXTENSION = ".json";
 

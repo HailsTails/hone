@@ -38,7 +38,7 @@ const SOURCE_PATHS = [
   "rules/CD-14/discipline.json",
   "methods/README.md",
   "methods/lenses/naming.md",
-  "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/piece.json",
+  "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set/mechanisms/audit/PD-1/piece.json",
   "src/composition/walkthrough.integration.test.ts",
 ];
 

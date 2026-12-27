@@ -145,7 +145,7 @@ describe("what this repository's source files import", () => {
         boundary: "audit pieces",
         files: expect.arrayContaining([
           "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.ts",
-          "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
+          "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
         ]),
       },
       {
@@ -158,7 +158,7 @@ describe("what this repository's source files import", () => {
           "src/application/upgrade/record-answers/measurement.test.ts",
           "src/infrastructure/node/file-system/file-system-port.test.ts",
           "src/infrastructure/node/process/execution-port.test.ts",
-          "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.test.ts",
+          "src/infrastructure/upgrade/version-one-rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.test.ts",
         ]),
       },
       {

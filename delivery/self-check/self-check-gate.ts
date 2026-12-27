@@ -11,7 +11,7 @@ import {
 } from "../../src/composition/composed-command.ts";
 import { INSTALLED_PORTS, createToolSubcommands } from "../../src/composition/run-tool-command.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";
-import { createNamedSettingsCommand } from "../../src/composition/version-chosen-command.ts";
+import { createNamedSettingsCommand } from "../../src/composition/upgrade/version-chosen-command.ts";
 import { summariseRunFailures } from "../../src/domain/report/report-sections.ts";
 import type { CommandOutcome } from "../../src/infrastructure/command-line/outcomes/command-outcome.ts";
 import {
