@@ -54,6 +54,20 @@ describe("PIECE_FAULT_FIELDS", () => {
     },
     {
       fault: {
+        kind: "piece-declaration-refused",
+        check: "ambient-randomness#direct-call",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["settings", "reuses"],
+            refusal: { kind: "setting-held-by-implementation" },
+          },
+        ],
+      },
+      carried: /\bambient-randomness#direct-call\b[^\n]*✖ settings\.reuses\b/u,
+    },
+    {
+      fault: {
         kind: "check-on-another-engine",
         address: "symptom-a#check-b",
         engine: "oxlint",

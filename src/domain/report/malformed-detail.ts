@@ -4,6 +4,7 @@ import type { VersionTwoNamesFault } from "../language-layer/version-two-names-f
 import type { ExceptionsFileFault } from "../records/discipline-exceptions/exceptions-file-fault.ts";
 import type { CheckExamplesFault } from "../rule-set/check-examples-fault.ts";
 import type { ChecksUnrun } from "../rule-set/engine-bindings.ts";
+import type { PieceDeclarationFault } from "../rule-set/piece-declaration-fault.ts";
 import type { VersionOneNamesFault } from "../rule-set/version-one-names-fault.ts";
 import type {
   CheckSettingRefused,
@@ -37,6 +38,7 @@ export type MalformedDetail =
   | ChecksUnrun
   | FormCheckUnregistered
   | ExamplesSharedWithoutForm
+  | PieceDeclarationFault
   | { readonly kind: "check-examples"; readonly faults: readonly CheckExamplesFault[] }
   | { readonly kind: "catalogue"; readonly faults: readonly CatalogueFault[] }
   | { readonly kind: "version-two-names"; readonly faults: readonly VersionTwoNamesFault[] }

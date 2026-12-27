@@ -375,8 +375,14 @@ describe("readVersionOneTeamLayout", () => {
         kind: "rule-set-invalid",
         path: "/repo/acme/mechanisms/audit/ACME-1/piece.json",
         fault: {
-          kind: "unconverted",
-          text: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at mechanism",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["mechanism"],
+              refusal: { kind: "value-not-allowed", allowed: ["walker", "eslint", "audit"] },
+            },
+          ],
         },
       },
     });

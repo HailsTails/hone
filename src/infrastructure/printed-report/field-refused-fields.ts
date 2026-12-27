@@ -2,6 +2,7 @@ import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-te
 import type { FieldRefusal, FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
 import { CLAUSE_ADDRESS_FORM } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
+import { JSON_KIND_NAMES } from "../../domain/settings/json-values/json-kind.ts";
 import { LISTED_ADDRESS_FORM } from "../../domain/settings/listed-address.ts";
 import {
   type FailureFieldsTable,
@@ -54,6 +55,23 @@ const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
   "fits-no-form": () => ["fits none of the forms allowed"],
   "key-not-allowed": () => ["is not a key allowed here"],
   "key-renamed": ({ failure }) => ["is named", failure.to, "in version 2"],
+  "entry-out-of-order": ({ failure }) => [
+    `comes after ${failure.previous}, and each entry must rise above the one before it`,
+  ],
+  "kind-unlike-default": ({ failure }) => [
+    `must be ${JSON_KIND_NAMES[failure.expected]}, as the default is`,
+  ],
+  "default-not-a-choice": () => ["must be one of the choices"],
+  "setting-reserved-for-editions": () => [
+    "is reserved for the clause's editions; declare them under editions",
+  ],
+  "setting-held-by-implementation": () => ["belongs to the referenced declaration"],
+  "value-repeated": ({ failure }) => [`repeats entry ${failure.first}`],
+  "differs-from-folder": ({ failure }) => ["differs from its folder name", failure.folder],
+  "clause-undeclared": ({ failure }) => ["is not declared by discipline", failure.discipline],
+  "case-edition-undeclared": ({ failure }) => [
+    `lacks edition ${failure.edition}, which case ${failure.sourceCase} runs under`,
+  ],
 };
 
 export const mapFieldRefusedToFields = (request: {

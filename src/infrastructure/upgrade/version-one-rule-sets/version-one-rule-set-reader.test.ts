@@ -260,7 +260,7 @@ describe("readDisciplineFile", () => {
     });
   });
 
-  it("is file-malformed when the shape does not match", () => {
+  it("refuses a document whose shape does not match as rule-set-invalid", () => {
     const cd14 = createDisciplineId(CD_14);
     assert(cd14.outcome === "ok");
 
@@ -272,11 +272,17 @@ describe("readDisciplineFile", () => {
     expect(discipline).toEqual({
       outcome: "failed",
       error: {
-        kind: "file-malformed",
+        kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        detail: {
-          kind: "unconverted",
-          text: "✖ Invalid input: expected array, received undefined\n  → at clauses",
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses"],
+              refusal: { kind: "missing" },
+            },
+          ],
         },
       },
     });
@@ -311,7 +317,49 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        fault: { kind: "unconverted", text: "id CD-15 differs from its folder name CD-14" },
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["id"],
+              refusal: { kind: "differs-from-folder", folder: "CD-14" },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("refuses a wrong id and a repeated clause id together", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+
+    const discipline = readDiscipline({
+      text: '{"version":1,"id":"CD-15","clauses":[{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"},{"kind":"judgement","id":"class-syntax","summary":"no class syntax","enforcedBy":"review"},{"kind":"judgement","id":"library-construction","summary":"wrap libraries in factories","enforcedBy":"review"}]}',
+      discipline: cd14.value,
+    });
+
+    expect(discipline).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-invalid",
+        path: DISCIPLINE_PATH,
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["id"],
+              refusal: { kind: "differs-from-folder", folder: "CD-14" },
+            },
+            {
+              kind: "field-refused",
+              path: ["clauses", 2, "id"],
+              refusal: { kind: "value-repeated", first: 0 },
+            },
+          ],
+        },
       },
     });
   });
@@ -330,7 +378,16 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
-        fault: { kind: "unconverted", text: "✖ two clauses share an id\n  → at clauses" },
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 1, "id"],
+              refusal: { kind: "value-repeated", first: 0 },
+            },
+          ],
+        },
       },
     });
   });
@@ -350,8 +407,14 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at clauses[0].mechanisms[1]",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "mechanisms", 1],
+              refusal: { kind: "value-not-allowed", allowed: ["walker", "eslint", "audit"] },
+            },
+          ],
         },
       },
     });
@@ -372,8 +435,14 @@ describe("readDisciplineFile", () => {
         kind: "rule-set-invalid",
         path: DISCIPLINE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ a mechanical clause names no mechanism\n  → at clauses[0].mechanisms",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "mechanisms"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+          ],
         },
       },
     });
@@ -768,8 +837,14 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "unconverted",
-          text: "✖ editions must be listed in ascending order, each once\n  → at clauses[0].editions",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "editions", 1],
+              refusal: { kind: "entry-out-of-order", previous: "2" },
+            },
+          ],
         },
       },
     },
@@ -779,8 +854,14 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "unconverted",
-          text: "✖ not an edition: a whole number from 1, written as text\n  → at clauses[0].editions[1]",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "editions", 1],
+              refusal: { kind: "text-misformed", form: "edition" },
+            },
+          ],
         },
       },
     },
@@ -788,10 +869,16 @@ describe("readPieceFile", () => {
       name: "no editions",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":[]}]}',
       refusal: {
-        kind: "file-malformed",
-        detail: {
-          kind: "unconverted",
-          text: "✖ Invalid input: expected string, received undefined\n  → at clauses[0].editions[0]",
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "editions", 0],
+              refusal: { kind: "missing" },
+            },
+          ],
         },
       },
     },
@@ -841,14 +928,20 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ edition is reserved for the clause's editions; declare them under editions\n  → at clauses[0].clauseSettings",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "edition"],
+              refusal: { kind: "setting-reserved-for-editions" },
+            },
+          ],
         },
       },
     });
   });
 
-  it("refuses a case that runs under an edition the piece does not declare", () => {
+  it("refuses a flag case that runs under an edition the piece does not declare", () => {
     const cd14 = createDisciplineId(CD_14);
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
@@ -871,10 +964,8 @@ describe("readPieceFile", () => {
           cases: {
             flag: [
               {
-                name: FLAG_CASE.name,
+                ...FLAG_CASE,
                 fileName: repoPathSchema.parse(FLAG_CASE.fileName),
-                source: FLAG_CASE.source,
-                expectedLines: [1],
                 edition: secondEdition.value,
               },
             ],
@@ -899,8 +990,84 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "case class declaration of clause class-syntax runs under edition 2, which this piece does not declare; it declares 1",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "editions", "declared"],
+              refusal: {
+                kind: "case-edition-undeclared",
+                edition: "2",
+                sourceCase: FLAG_CASE.name,
+              },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("refuses an allow case that runs under an edition the piece does not declare", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [root, installRoot] = roots.value;
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const secondEditionDiscipline: DisciplineFile = {
+      version: 1,
+      id: cd14.value,
+      clauses: [
+        {
+          kind: "mechanical",
+          id: classSyntax.value,
+          mechanisms: [WALKER],
+          anchor: { kind: "keyword", keyword: "class" },
+          exceptions: "allowed",
+          cases: {
+            flag: [],
+            allow: [
+              {
+                ...ALLOW_CASE,
+                fileName: repoPathSchema.parse(ALLOW_CASE.fileName),
+                edition: secondEdition.value,
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const piece = readPieceFile({
+      fileText: fileTextReading({ text: PIECE_TEXT }),
+      path: pathJoiningTo({ joined: PIECE_PATH }),
+      ruleSetRoot: root,
+      installRoot,
+      mechanism: WALKER,
+      discipline: secondEditionDiscipline,
+    });
+
+    expect(piece).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-invalid",
+        path: PIECE_PATH,
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "editions", "declared"],
+              refusal: {
+                kind: "case-edition-undeclared",
+                edition: "2",
+                sourceCase: ALLOW_CASE.name,
+              },
+            },
+          ],
         },
       },
     });
@@ -929,8 +1096,14 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at mechanism",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["mechanism"],
+              refusal: { kind: "value-not-allowed", allowed: ["walker", "eslint", "audit"] },
+            },
+          ],
         },
       },
     });
@@ -1000,10 +1173,16 @@ describe("readPieceFile", () => {
       name: "a declaration with no default",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"choices":["camelCase"]}}}]}',
       refusal: {
-        kind: "file-malformed",
-        detail: {
-          kind: "unconverted",
-          text: "✖ Invalid input\n  → at clauses[0].clauseSettings.convention.default",
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "convention", "default"],
+              refusal: { kind: "missing" },
+            },
+          ],
         },
       },
     },
@@ -1011,10 +1190,16 @@ describe("readPieceFile", () => {
       name: "a declaration with an unknown field",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","values":[]}}}]}',
       refusal: {
-        kind: "file-malformed",
-        detail: {
-          kind: "unconverted",
-          text: '✖ Unrecognized key: "values"\n  → at clauses[0].clauseSettings.convention',
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "convention", "values"],
+              refusal: { kind: "key-not-allowed" },
+            },
+          ],
         },
       },
     },
@@ -1022,10 +1207,16 @@ describe("readPieceFile", () => {
       name: "empty choices",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":[]}}}]}',
       refusal: {
-        kind: "file-malformed",
-        detail: {
-          kind: "unconverted",
-          text: "✖ Too small: expected array to have >=1 items\n  → at clauses[0].clauseSettings.convention.choices\n✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "convention", "choices"],
+              refusal: { kind: "list-too-short", minimum: 1 },
+            },
+          ],
         },
       },
     },
@@ -1033,10 +1224,16 @@ describe("readPieceFile", () => {
       name: "an empty key",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"":{"default":[]}}}]}',
       refusal: {
-        kind: "file-malformed",
-        detail: {
-          kind: "unconverted",
-          text: "✖ Invalid key in record\n  → at clauses[0].clauseSettings.",
+        kind: "rule-set-invalid",
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", ""],
+              refusal: { kind: "key-not-allowed" },
+            },
+          ],
         },
       },
     },
@@ -1046,8 +1243,14 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "unconverted",
-          text: "✖ every choice must be a string, as the default is\n  → at clauses[0].clauseSettings.convention.choices",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "convention", "choices", 1],
+              refusal: { kind: "kind-unlike-default", expected: "string" },
+            },
+          ],
         },
       },
     },
@@ -1057,8 +1260,14 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "unconverted",
-          text: "✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "convention", "default"],
+              refusal: { kind: "default-not-a-choice" },
+            },
+          ],
         },
       },
     },
@@ -1085,7 +1294,7 @@ describe("readPieceFile", () => {
     });
   });
 
-  it("names a choice's required kind with its article", () => {
+  it("refuses every fault of every clause together", () => {
     const cd14 = createDisciplineId(CD_14);
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
@@ -1097,7 +1306,7 @@ describe("readPieceFile", () => {
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
-      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}}]}',
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}},{"clause":"class-syntax-two","settings":{"module":"class-syntax.ts"},"editions":["1","1"]}]}',
       ruleSetRoot,
       installRoot,
     });
@@ -1108,8 +1317,24 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ every choice must be an array, as the default is\n  → at clauses[0].clauseSettings.allowed.choices",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "allowed", "choices", 1],
+              refusal: { kind: "kind-unlike-default", expected: "array" },
+            },
+            {
+              kind: "field-refused",
+              path: ["clauses", 1, "editions", 1],
+              refusal: { kind: "entry-out-of-order", previous: "1" },
+            },
+            {
+              kind: "field-refused",
+              path: ["clauses", 1, "clause"],
+              refusal: { kind: "clause-undeclared", discipline: "CD-14" },
+            },
+          ],
         },
       },
     });
@@ -1163,7 +1388,7 @@ describe("readPieceFile", () => {
     });
   });
 
-  it("is file-malformed when the shape does not match", () => {
+  it("refuses a document whose shape does not match as rule-set-invalid", () => {
     const cd14 = createDisciplineId(CD_14);
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
@@ -1183,11 +1408,18 @@ describe("readPieceFile", () => {
     expect(piece).toEqual({
       outcome: "failed",
       error: {
-        kind: "file-malformed",
+        kind: "rule-set-invalid",
         path: PIECE_PATH,
-        detail: {
-          kind: "unconverted",
-          text: "✖ Invalid input: expected string, received undefined\n  → at mechanism\n✖ Invalid input: expected array, received undefined\n  → at clauses",
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            { kind: "field-refused", path: ["mechanism"], refusal: { kind: "missing" } },
+            {
+              kind: "field-refused",
+              path: ["clauses"],
+              refusal: { kind: "missing" },
+            },
+          ],
         },
       },
     });
@@ -1238,7 +1470,16 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        fault: { kind: "unconverted", text: "discipline CD-15 differs from its folder name CD-14" },
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["discipline"],
+              refusal: { kind: "differs-from-folder", folder: "CD-14" },
+            },
+          ],
+        },
       },
     });
   });
@@ -1266,8 +1507,14 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "mechanism eslint differs from its folder name walker",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["mechanism"],
+              refusal: { kind: "differs-from-folder", folder: "walker" },
+            },
+          ],
         },
       },
     });
@@ -1296,8 +1543,14 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "clause no-such-clause is not declared by discipline CD-14",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clause"],
+              refusal: { kind: "clause-undeclared", discipline: "CD-14" },
+            },
+          ],
         },
       },
     });
@@ -1325,7 +1578,57 @@ describe("readPieceFile", () => {
       error: {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
-        fault: { kind: "unconverted", text: "✖ two entries name the same clause\n  → at clauses" },
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 1, "clause"],
+              refusal: { kind: "value-repeated", first: 0 },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("refuses a wrong discipline and a repeated entry together, reading audit as the walker folder", () => {
+    const cd14 = createDisciplineId(CD_14);
+    assert(cd14.outcome === "ok");
+    const classSyntax = createClauseId("class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const roots = everyOk({ entries: [ROOT, INSTALL_ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+
+    const piece = readPiece({
+      cd14: cd14.value,
+      classSyntax: classSyntax.value,
+      text: '{"version":1,"discipline":"CD-15","mechanism":"audit","clauses":[{"clause":"class-syntax","settings":{}},{"clause":"class-syntax","settings":{}}]}',
+      ruleSetRoot,
+      installRoot,
+    });
+
+    expect(piece).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-invalid",
+        path: PIECE_PATH,
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["discipline"],
+              refusal: { kind: "differs-from-folder", folder: "CD-14" },
+            },
+            {
+              kind: "field-refused",
+              path: ["clauses", 1, "clause"],
+              refusal: { kind: "value-repeated", first: 0 },
+            },
+          ],
+        },
       },
     });
   });

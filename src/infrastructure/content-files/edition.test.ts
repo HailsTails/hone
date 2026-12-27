@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { readDocumentFields } from "./document-fields.ts";
-import { clauseEditionsSchema, editionSchema, FIRST_EDITION } from "./edition.ts";
+import {
+  clauseEditionsSchema,
+  editionSchema,
+  FIRST_EDITION,
+  mapEditionsToRefusedFields,
+} from "./edition.ts";
 
 describe("editionSchema", () => {
   it.each(["1", "2", "10"])("accepts %j", (text) => {
@@ -67,9 +72,6 @@ describe("clauseEditionsSchema", () => {
 
   it.each([
     { name: "empty", editions: [] },
-    { name: "descending", editions: ["2", "1"] },
-    { name: "repeated", editions: ["1", "1"] },
-    { name: "numerically unordered", editions: ["2", "10", "3"] },
     { name: "malformed", editions: ["1", "two"] },
   ])("refuses a $name list", ({ editions }) => {
     const parsed = clauseEditionsSchema.safeParse(editions);
@@ -90,5 +92,34 @@ describe("clauseEditionsSchema", () => {
         },
       ],
     });
+  });
+});
+
+describe("mapEditionsToRefusedFields", () => {
+  it("refuses nothing in ascending editions", () => {
+    const editions = clauseEditionsSchema.parse(["1", "2", "10"]);
+
+    const refused = mapEditionsToRefusedFields({ editions, path: ["editions"] });
+
+    expect(refused).toEqual([]);
+  });
+
+  it("refuses each edition that does not rise above its neighbour, at its own place", () => {
+    const editions = clauseEditionsSchema.parse(["2", "10", "3", "3"]);
+
+    const refused = mapEditionsToRefusedFields({ editions, path: ["clauses", 0, "editions"] });
+
+    expect(refused).toEqual([
+      {
+        kind: "field-refused",
+        path: ["clauses", 0, "editions", 2],
+        refusal: { kind: "entry-out-of-order", previous: "10" },
+      },
+      {
+        kind: "field-refused",
+        path: ["clauses", 0, "editions", 3],
+        refusal: { kind: "entry-out-of-order", previous: "3" },
+      },
+    ]);
   });
 });

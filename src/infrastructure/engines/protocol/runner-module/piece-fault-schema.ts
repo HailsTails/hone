@@ -8,6 +8,7 @@ import {
   jsonTextSchema,
   unconvertedTextSchema,
 } from "../child-measurement/passed-on-text-schema.ts";
+import { pieceDeclarationFaultSchema } from "../child-measurement/piece-declaration-fault-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 
 const unownedNamespace = {
@@ -19,6 +20,7 @@ const unownedNamespace = {
 const reusedRule = { reuses: z.string(), rule: z.string() };
 
 export const pieceFaultSchema = z.discriminatedUnion("kind", [
+  ...pieceDeclarationFaultSchema.options,
   z.strictObject({ kind: z.literal("piece-text"), text: z.string() }),
   jsonTextSchema,
   unconvertedTextSchema,

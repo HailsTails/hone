@@ -17,6 +17,7 @@ import {
   mapFailureToFields,
   mapFailureToText,
 } from "./failure-fields-table.ts";
+import { PIECE_DECLARATION_FAULT_FIELDS } from "./piece-declaration-fault-fields.ts";
 import { mapRefusedFieldsToLines, mapTextsToLines, WHOLE_FILE } from "./refused-fields-text.ts";
 import { SETTINGS_FAULT_FIELDS } from "./settings-fault-fields.ts";
 import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
@@ -121,6 +122,7 @@ const VERSION_TWO_NAMES_FAULT_FIELDS: FailureFieldsTable<VersionTwoNamesFault, u
 };
 
 const MALFORMED_DETAIL_FIELDS: FailureFieldsTable<MalformedDetail, unknown> = {
+  ...PIECE_DECLARATION_FAULT_FIELDS,
   "parser-text": ({ failure }) => [failure.text],
   unconverted: ({ failure }) => [failure.text],
   "check-setting-refused": ({ failure }) => mapCheckSettingRefusedToFields({ refused: failure }),
