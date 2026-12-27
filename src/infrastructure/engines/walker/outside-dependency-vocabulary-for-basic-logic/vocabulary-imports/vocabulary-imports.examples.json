@@ -1,0 +1,108 @@
+{
+  "flag": [
+    {
+      "name": "neverthrow's results",
+      "fileName": "src/order.ts",
+      "source": "import { ok, err } from \"neverthrow\";\n\nexport const save = (total: number) => (total > 0 ? ok(total) : err(\"empty\"));\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "ts-pattern's matching",
+      "fileName": "src/order.ts",
+      "source": "import { match } from \"ts-pattern\";\n\nexport const label = (status: \"open\" | \"paid\"): string =>\n  match(status)\n    .with(\"open\", () => \"Open\")\n    .with(\"paid\", () => \"Paid\")\n    .exhaustive();\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a subpath of fp-ts",
+      "fileName": "src/order.ts",
+      "source": "import * as Option from \"fp-ts/Option\";\n\nexport const empty = Option.none;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a type-only import of type-fest",
+      "fileName": "src/order.ts",
+      "source": "import type { Simplify } from \"type-fest\";\n\nexport type Order = Simplify<{ readonly total: number }>;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "lodash as a default import",
+      "fileName": "src/order.ts",
+      "source": "import _ from \"lodash\";\n\nexport const byStatus = (orders: readonly { readonly status: string }[]) => _.groupBy(orders, \"status\");\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a re-export",
+      "fileName": "src/index.ts",
+      "source": "export { match } from \"ts-pattern\";\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a side-effect import",
+      "fileName": "src/order.ts",
+      "source": "import \"lodash\";\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "an import() call",
+      "fileName": "src/order.ts",
+      "source": "export const loadLodash = () => import(\"lodash/groupBy\");\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "an import() type",
+      "fileName": "src/order.ts",
+      "source": "export type Outcome = import(\"neverthrow\").Result<number, string>;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "an import x = require(...)",
+      "fileName": "src/order.cts",
+      "source": "import groupBy = require(\"lodash/groupBy\");\n\nexport = groupBy;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a require in a CommonJS script",
+      "fileName": "src/order.cjs",
+      "source": "const { groupBy } = require(\"lodash\");\n\nmodule.exports = { groupBy };\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a specifier on a later line, in a test",
+      "fileName": "src/order.test.ts",
+      "source": "import {\n  match,\n} from\n  \"ts-pattern\";\n\nexport const matcher = match;\n",
+      "expectedLines": [4]
+    }
+  ],
+  "allow": [
+    {
+      "name": "our own module of the same name",
+      "fileName": "src/order.ts",
+      "source": "import { match } from \"./ts-pattern.ts\";\n\nexport const matcher = match;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a package whose name only starts the same",
+      "fileName": "src/order.ts",
+      "source": "import { createResult } from \"neverthrow-extras\";\n\nexport const result = createResult;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "an outside package that is not a vocabulary for basic logic",
+      "fileName": "src/order.ts",
+      "source": "import { z } from \"zod\";\n\nexport const total = z.number();\n",
+      "expectedLines": []
+    },
+    {
+      "name": "the language's own words",
+      "fileName": "src/order.ts",
+      "source": "export const byStatus = (orders: readonly { readonly status: string }[]) =>\n  Object.groupBy(orders, ({ status }) => status);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "an import written in a string",
+      "fileName": "src/order.ts",
+      "source": "export const line = 'import _ from \"lodash\";';\n",
+      "expectedLines": []
+    }
+  ]
+}

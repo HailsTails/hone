@@ -42,6 +42,7 @@
     "name-off-its-casing#filename-case": "eslint",
     "name-off-its-casing#naming-convention": "eslint",
     "no-lock-file#committed-lock-file": "walker",
+    "outside-dependency-vocabulary-for-basic-logic#vocabulary-imports": "walker",
     "outside-import-past-a-boundary#import-or-require": "walker",
     "part-of-a-value-asserted#test-body": "walker",
     "positional-parameters#parameter-count": "eslint",

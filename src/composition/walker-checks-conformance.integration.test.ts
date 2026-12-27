@@ -65,6 +65,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "many-spellings-of-one-concept#test-call-aliases",
   "module-or-global-patched#module-mock-call",
   "no-lock-file#committed-lock-file",
+  "outside-dependency-vocabulary-for-basic-logic#vocabulary-imports",
   "outside-import-past-a-boundary#import-or-require",
   "part-of-a-value-asserted#test-body",
   "process-global-used-in-place#debugger-statement",

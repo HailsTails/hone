@@ -172,7 +172,7 @@ Create `<repo>/hone.config.json`. List every check you adopt with the engine tha
 
 Each check can be selected on any mechanism listed on the checks page.
 
-To ban a package such as `lodash`, select `outside-import-past-a-boundary#import-or-require` on `walker`, add `lodash` to your team's `confinedOutsideDependencies` list for that check, and give it no authorised location. See the [check settings](rules/typescript/symptoms/outside-import-past-a-boundary/import-or-require.md#settings).
+To ban one package, such as `lodash`, select `outside-import-past-a-boundary#import-or-require` on `walker`, add `lodash` to your team's `confinedOutsideDependencies` list for that check, and give it no authorised location. See the [check settings](rules/typescript/symptoms/outside-import-past-a-boundary/import-or-require.md#settings). To ban `neverthrow`, `ts-pattern`, `fp-ts`, `type-fest` and `lodash` all together, select `outside-dependency-vocabulary-for-basic-logic#vocabulary-imports` on `walker` instead: it takes no setting, so leave it out if you use any of the five.
 
 Starting with a few disciplines and adding more once the run passes is easier than fixing everything at once.
 
