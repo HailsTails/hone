@@ -8,6 +8,7 @@ import type { Result } from "../../result.ts";
 import type { RuleSetIdentity } from "../../rule-set/rule-set-identity-types.ts";
 import { type OwnedName, ownedNameText } from "../../rule-set/rule-set-identity.ts";
 import type { RecordReach, RecordRefusal, SymptomReach } from "./hone-record.ts";
+import type { RecordedReach } from "./recorded-reach.ts";
 
 export type FiledSymptom = {
   readonly symptom: SymptomAddress;
@@ -27,6 +28,19 @@ export const createFiledSymptom = (request: {
         outcome: "ok",
         value: { symptom, authorisation: mapSymptomToAuthorisation({ symptom: held.value }) },
       };
+};
+
+export const mapRecordedToReach = (request: {
+  readonly content: Pick<RuleContent, "check">;
+  readonly symptom: SymptomAddress;
+  readonly recorded: RecordedReach;
+}): RecordReach => {
+  const { recorded } = request;
+  if (recorded.reaches === "whole-symptom") return { reaches: "whole-symptom" };
+  const check = { name: recorded.check, symptom: request.symptom };
+  return request.content.check(check).outcome === "failed"
+    ? { reaches: "unknown-check", check: recorded.check }
+    : { reaches: "one-check", check };
 };
 
 export const createDebtReach = (request: {

@@ -338,6 +338,25 @@ describe("createPlacedRecordsFile", () => {
     },
   );
 
+  it("places a team's deviation in its rule set's deviations folder", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const foundIn = createRepoPath("hone-records/acme/deviations/stub.json");
+    assert(foundIn.outcome === "ok");
+
+    const placedFile = createPlacedRecordsFile({
+      recordsFolder: recordsFolder.value,
+      file: foundIn.value,
+      ruleSet: { name: acme.value },
+      kind: "deviations",
+      name: "stub",
+    });
+
+    expect(placedFile).toEqual({ outcome: "ok", value: "hone-records/acme/deviations/stub.json" });
+  });
+
   it("refuses a name no records file can carry before judging where it sits", () => {
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");

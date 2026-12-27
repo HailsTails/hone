@@ -1,4 +1,7 @@
-import { mapBaseToCarriedStanding } from "../../../domain/records/hone-records/carried-standing.ts";
+import {
+  type FoundAtBase,
+  mapBaseToCarriedStanding,
+} from "../../../domain/records/hone-records/carried-standing.ts";
 import type {
   CarriedStanding,
   RecordRefusal,
@@ -66,13 +69,13 @@ type CarriedEntry = {
   readonly carried: ReadonlyJsonValue;
 };
 
-const readFoundAtBase = (
+const mapEntryToFoundAtBase = (
   request: CarriedEntry & {
     readonly entriesAtBase: readonly ReadonlyJsonValue[] | undefined;
     readonly unmapped: readonly ReadonlyJsonValue[];
     readonly mapEntry: (entry: ReadonlyJsonValue) => ReadonlyJsonValue | undefined;
   },
-): "same-entry" | "unmapped-same" | "different" => {
+): FoundAtBase => {
   if (request.entriesAtBase === undefined) {
     return mapValuesToSameness({ values: request.unmapped, value: request.carried }) === "same"
       ? "unmapped-same"
@@ -98,7 +101,7 @@ const readCarriedStanding = (
       ? base
       : {
           measured: "yes",
-          found: readFoundAtBase({
+          found: mapEntryToFoundAtBase({
             ...request,
             entriesAtBase: base.entriesByFile.get(request.file),
             unmapped: base.unmapped,

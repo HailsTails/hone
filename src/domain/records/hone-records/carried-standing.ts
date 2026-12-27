@@ -1,9 +1,11 @@
 import type { Result } from "../../result.ts";
 import type { CarriedStanding, RecordRefusal } from "./hone-record.ts";
 
+export type FoundAtBase = "same-entry" | "unmapped-same" | "different";
+
 export type CarriedAtBase =
   | { readonly measured: "no" }
-  | { readonly measured: "yes"; readonly found: "same-entry" | "unmapped-same" | "different" };
+  | { readonly measured: "yes"; readonly found: FoundAtBase };
 
 export const mapBaseToCarriedStanding = (
   atBase: CarriedAtBase,
