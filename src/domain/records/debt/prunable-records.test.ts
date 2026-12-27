@@ -41,14 +41,28 @@ describe("mapStaleToPrunableRecords", () => {
       },
     };
 
+    const secondDependencyRecord: PlacedRecord = {
+      place: { file: dependencyRecordsFile.value, index: 1 },
+      record: {
+        kind: "dependency-record",
+        dependency: "yaml",
+        nativeWay: "hand-written parsing",
+        whyNotEnough: "it repeats at each adapter",
+      },
+    };
+
     const stale: readonly StaleRecord[] = [
-      { placed: heldDebt, reason: "file-gone" },
       { placed: dependencyRecord, reason: "credited-nothing" },
+      { placed: heldDebt, reason: "file-gone" },
+      { placed: secondDependencyRecord, reason: "credited-nothing" },
     ];
 
     const staleRecords = mapStaleToPrunableRecords({ stale });
 
-    expect(staleRecords).toEqual([{ placed: dependencyRecord, reason: "credited-nothing" }]);
+    expect(staleRecords).toEqual([
+      { placed: dependencyRecord, reason: "credited-nothing" },
+      { placed: secondDependencyRecord, reason: "credited-nothing" },
+    ]);
   });
 
   it("leaves a miscounted debt record out, which prune-debt recounts instead", () => {

@@ -1945,6 +1945,49 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
     expect(apply).toHaveBeenCalledWith({ edit: { write: [], remove: [DEBT_FILE] } });
   });
 
+  it("removes the stale debt and the forfeited debt the report listed, each with its reason", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtDocument = createDebtDocument({
+      debtFile: debtFile.value,
+      entry: createClockEntry({ orderFile: orderFile.value }),
+    });
+    const staleDebt = createPaidDebt({ debtFile: debtFile.value, orderFile: orderFile.value });
+    const forfeitedDebt = { ...staleDebt, place: { file: debtFile.value, index: 1 } };
+    const { store } = storeOf();
+    const recordsEditor = createRemovingEditor({
+      edit: { write: [], remove: [debtFile.value] },
+      recounted: [],
+    });
+
+    const pruned = pruneDebt({
+      ports: { recordsEditor, source: sourceOf({ documents: [debtDocument] }), store },
+      report: {
+        paid: [],
+        stale: [{ kind: "record", record: { placed: staleDebt, reason: "credited-nothing" } }],
+        forfeited: [forfeitedDebt],
+        debtCounts: [],
+      },
+      touched: NOTHING_CHANGED,
+    });
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: {
+        debts: {
+          removed: [
+            { place: staleDebt.place, debt: staleDebt.record, reason: "credited-nothing" },
+            { place: forfeitedDebt.place, debt: forfeitedDebt.record, reason: "forfeited" },
+          ],
+          recounted: [],
+        },
+        records: [],
+      },
+    });
+  });
+
   it("removes a stale authorised location in the same edit as the debt, giving it back beside the debt", () => {
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
