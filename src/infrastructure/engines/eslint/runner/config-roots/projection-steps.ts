@@ -177,6 +177,10 @@ const createProjectionPlan = (request: {
     return selected;
   }
   const repository = createEslintRepository({ ...request.ports.platform, ...steps });
+  const lookup = repository.configLookup({ trackedPaths: steps.trackedPaths });
+  if (lookup.outcome === "failed") {
+    return lookup;
+  }
   return {
     outcome: "ok",
     value: {
@@ -190,7 +194,7 @@ const createProjectionPlan = (request: {
         settingsFile: steps.settingsFile,
         trackedPaths: steps.trackedPaths,
         declared: steps.declaredConfigRoots,
-        lookup: repository.configLookup({ trackedPaths: steps.trackedPaths }),
+        lookup: lookup.value,
       }),
       trackedPaths: steps.trackedPaths,
     },

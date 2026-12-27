@@ -5,6 +5,7 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createEslintRepository } from "./eslint-repository.ts";
 
@@ -479,6 +480,64 @@ describe("createEslintRepository, projection files", () => {
 });
 
 describe("createEslintRepository, the config lookup", () => {
+  it("fails naming a tracked package.json it cannot read while detecting the lookup", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageJson = createRepoPath(PACKAGE_JSON);
+    assert(packageJson.outcome === "ok");
+    const fileText = createFileTextPort({ outcome: "ok", value: ESLINT_9_PACKAGE });
+    fileText.read.mockReturnValueOnce({ outcome: "ok", value: ESLINT_9_PACKAGE });
+    fileText.read.mockReturnValueOnce({ outcome: "ok", value: ESLINT_9_PACKAGE });
+    fileText.read.mockReturnValueOnce(UNREADABLE);
+    const repository = createEslintRepository({
+      settingsFile: SETTINGS_FILE,
+      fileText,
+      fileRemoval: REMOVED,
+      path: posixPath,
+      repoRoot: repoRoot.value,
+    });
+
+    const lookup = repository.configLookup({ trackedPaths: [packageJson.value] });
+
+    expect(lookup).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: PACKAGE_JSON, detail: "EACCES" },
+    });
+  });
+
+  it("fails the team config lookup naming a tracked package.json that does not parse", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const packageJson = createRepoPath(PACKAGE_JSON);
+    assert(packageJson.outcome === "ok");
+    const fileText = createFileTextPort({ outcome: "ok", value: ESLINT_9_PACKAGE });
+    fileText.read.mockReturnValueOnce({ outcome: "ok", value: ESLINT_9_PACKAGE });
+    fileText.read.mockReturnValueOnce({ outcome: "ok", value: ESLINT_9_PACKAGE });
+    fileText.read.mockReturnValueOnce({ outcome: "ok", value: "{" });
+    const parserWords = mapTextToJson({ text: "{" });
+    assert(parserWords.outcome === "failed");
+    const repository = createEslintRepository({
+      settingsFile: SETTINGS_FILE,
+      fileText,
+      fileRemoval: REMOVED,
+      path: posixPath,
+      repoRoot: repoRoot.value,
+    });
+
+    const teamLookup = repository.teamConfigLookup({ trackedPaths: [packageJson.value] });
+
+    expect(teamLookup).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "package-manifest-unparseable",
+          file: PACKAGE_JSON,
+          detail: parserWords.error,
+        },
+      },
+    });
+  });
   it("decides the repository-root lookup when ESLint 9 is installed and disciplines.json declares none, reading both under the root", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -493,7 +552,7 @@ describe("createEslintRepository, the config lookup", () => {
 
     const lookup = repository.configLookup({ trackedPaths: [] });
 
-    expect(lookup).toBe("repository-root");
+    expect(lookup).toEqual({ outcome: "ok", value: "repository-root" });
     expect(fileText.read).toHaveBeenNthCalledWith(1, { path: "/repo/disciplines.json" });
     expect(fileText.read).toHaveBeenNthCalledWith(2, {
       path: "/repo/node_modules/eslint/package.json",
@@ -513,7 +572,7 @@ describe("createEslintRepository, the config lookup", () => {
 
     const lookup = repository.configLookup({ trackedPaths: [] });
 
-    expect(lookup).toBe("nearest-to-file");
+    expect(lookup).toEqual({ outcome: "ok", value: "nearest-to-file" });
   });
 
   it("takes the lookup disciplines.json declares over the one ESLint 9 would give", () => {
@@ -533,7 +592,7 @@ describe("createEslintRepository, the config lookup", () => {
 
     const lookup = repository.configLookup({ trackedPaths: [] });
 
-    expect(lookup).toBe("nearest-to-file");
+    expect(lookup).toEqual({ outcome: "ok", value: "nearest-to-file" });
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: "/repo/disciplines.json" });
   });
 
@@ -554,7 +613,7 @@ describe("createEslintRepository, the config lookup", () => {
 
     const lookup = repository.configLookup({ trackedPaths: [] });
 
-    expect(lookup).toBe("nearest-to-file");
+    expect(lookup).toEqual({ outcome: "ok", value: "nearest-to-file" });
   });
 
   it("names disciplines.json when the repository root has no config for a root-only lookup", () => {
