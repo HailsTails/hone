@@ -6,6 +6,7 @@ import {
   type HeldCheck,
 } from "../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
+import { answeredFilesOf } from "../../domain/records/answering/answered-files.ts";
 import {
   answerCountedFindings,
   createCountedChecksAnswerer,
@@ -31,7 +32,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
-import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
+import type { AnsweredFile, ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import type { LandingEscape } from "../../domain/runner/landing-escape.ts";
 import {
   type AssessingRun,
@@ -66,7 +67,7 @@ export type VersionTwoRun = {
 
 export type EngineStageRequest = {
   readonly settings: NamedEnginesRequest["settings"];
-  readonly records: Pick<RecordsReading, "records">;
+  readonly answered: readonly AnsweredFile[];
   readonly tree: CheckedTree;
   readonly checks: readonly EngineCheck[];
   readonly readChangedFiles: BaseReads["changedFiles"];
@@ -154,7 +155,7 @@ type ReadStageInputs = {
 
 type Inputs = Omit<
   EngineStageRequest,
-  "tree" | "readChangedFiles" | "typedChecks" | keyof ReadStageInputs
+  "answered" | "tree" | "readChangedFiles" | "typedChecks" | keyof ReadStageInputs
 > &
   ReadStageInputs & {
     readonly engines: CheckEngines<HeldCheck>;
@@ -249,7 +250,9 @@ export const measureEngines = async (request: {
     return tree;
   }
   const measuring: EngineStageRequest = {
-    ...stageInputs,
+    settings: stageInputs.settings,
+    checks: stageInputs.checks,
+    answered: answeredFilesOf({ records: stageInputs.records.records }),
     tree: tree.value.tree,
     readChangedFiles: reads.changedFiles,
     typedChecks: request.plan?.typedChecks,

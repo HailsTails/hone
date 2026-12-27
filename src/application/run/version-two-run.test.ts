@@ -811,7 +811,9 @@ describe("runVersionTwo", () => {
     assert(run.outcome === "ok");
     assert(engineCall !== undefined, "the engines were run");
     expect(engines).toHaveBeenCalledTimes(1);
-    expect(engineCall[0].records).toEqual(debt);
+    expect(engineCall[0].answered).toEqual([
+      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: source.value },
+    ]);
     expect(run.value.report).toEqual({
       ...EMPTY_REPORT,
       findings: [finding],
@@ -1105,7 +1107,7 @@ describe("runVersionTwo", () => {
 
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
       settings,
-      records: onDisk,
+      answered: [{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: basket.value }],
       tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
       readChangedFiles: BASE_READS.changedFiles,
@@ -1206,7 +1208,7 @@ describe("runVersionTwo", () => {
         [
           {
             settings,
-            records: RECORDS,
+            answered: [],
             tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
             checks: STAGE_CHECKS,
             readChangedFiles: BASE_READS.changedFiles,

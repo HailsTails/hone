@@ -702,7 +702,7 @@ describe("createToolPorts", () => {
         conventions: DEFAULT_CONVENTIONS,
         eslintProjectionKind: "mjs",
       },
-      records: { records: [] },
+      answered: [],
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [],

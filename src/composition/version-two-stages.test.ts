@@ -424,28 +424,14 @@ const CHANGE_PATHS = {
 };
 
 describe("mapEngineStageToEnginesRequest", () => {
-  it("hands the engines the stage's checks, with their symptoms' titles, and the files its records answer, alongside the ports and locations", () => {
+  it("hands the engines the stage's checks, with their symptoms' titles, and its answered files, alongside the ports and locations", () => {
     const roots = { repoRoot: REPO, installRoot: INSTALL };
     assert(areAbsolutePaths(roots));
-    const paths = { clockFile: CLOCK_FILE, claimedTypePlace: CLAIMED_TYPE_PLACE };
-    assert(areRepoPaths(paths));
-    const { clockFile, claimedTypePlace } = paths;
+    const clockFile = createRepoPath(CLOCK_FILE);
+    assert(clockFile.outcome === "ok");
     const stage = {
       settings: SETTINGS,
-      records: {
-        records: [
-          {
-            place: { file: claimedTypePlace, index: 0 },
-            record: {
-              kind: "debt",
-              symptom: CLAIMED_TYPE,
-              reach: WHOLE_SYMPTOM,
-              file: clockFile,
-              holding: { held: "stated" },
-            },
-          },
-        ],
-      },
+      answered: [{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: clockFile.value }],
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [
@@ -480,7 +466,6 @@ describe("mapEngineStageToEnginesRequest", () => {
       path: ports.path,
       modules: ports.modules,
       engine: ports.namedEngine,
-      answered: [{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: clockFile }],
     });
   });
 });
@@ -575,7 +560,7 @@ describe("createVersionTwoStages", () => {
         ...SETTINGS,
         selection: { selected: [{ binding: { ...clockBinding, edition: firstEdition.value } }] },
       },
-      records: { records: [] },
+      answered: [],
       tree: { tracked: [clockFile], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [check],
@@ -1379,7 +1364,7 @@ describe("createChildMeasuredStagesOver", () => {
 
     const runs = await stages.engines({
       settings: SETTINGS,
-      records: { records: [] },
+      answered: [],
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [],

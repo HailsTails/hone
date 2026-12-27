@@ -1,9 +1,9 @@
 import type { CheckArguments } from "../application/ports/command/command-arguments.ts";
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { GitPrePushPort, PrePushScope } from "../application/ports/git-port.ts";
+import { mapRunReportToExitCode } from "../application/run/run-exit-code.ts";
 import type { VersionTwoRun } from "../application/run/version-two-run.ts";
 import type { LoadFailure } from "../domain/command-line/load-failure.ts";
-import { runVerdictOf } from "../domain/report/report-sections.ts";
 import type { BaseRequest } from "../domain/repository/base-request.ts";
 import type { Result } from "../domain/result.ts";
 import {
@@ -154,7 +154,7 @@ export const VERSION_TWO_CHECK: ToolCommand<
       : runLocatedCheck({ ...request, located: located.value, fallback: { kind: "none" } });
   },
   print: ({ ports, produced }) => ({
-    code: runVerdictOf({ report: produced.run.report }) === "pass" ? 0 : 1,
+    code: mapRunReportToExitCode({ report: produced.run.report }),
     text: renderRunReportText(mapCheckRunToReportRequest({ ports, produced })),
   }),
 };
