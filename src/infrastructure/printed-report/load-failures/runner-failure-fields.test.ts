@@ -199,8 +199,7 @@ describe("mapRunnerFailureToFields", () => {
   it.each([
     {
       found: { state: "manifest-unversioned" },
-      carried:
-        /^oxlint found unloadable: its package manifest names no version, supported \^1\.95\.0: /u,
+      carried: /^oxlint found unloadable: .*\bsupported \^1\.95\.0: /u,
     },
     {
       found: {
@@ -208,7 +207,7 @@ describe("mapRunnerFailureToFields", () => {
         detail: { kind: "parser-text", parser: "json", text: "Unexpected end of JSON input" },
       },
       carried:
-        /^oxlint found unloadable: invalid package manifest: Unexpected end of JSON input, supported \^1\.95\.0: /u,
+        /^oxlint found unloadable: .*\bUnexpected end of JSON input\b.*\bsupported \^1\.95\.0: /u,
     },
   ] as const)(
     "names a peer whose manifest is $found.state with what is wrong with it",

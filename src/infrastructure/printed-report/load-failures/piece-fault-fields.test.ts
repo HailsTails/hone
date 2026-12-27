@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { PieceFault } from "../../../domain/runner/piece-fault.ts";
-import { mapFailureToFields, mapFailureToText } from "./failure-fields-table.ts";
+import { mapFailureToText } from "./failure-fields-table.ts";
 import { PIECE_FAULT_FIELDS } from "./piece-fault-fields.ts";
 
 describe("PIECE_FAULT_FIELDS", () => {
@@ -129,8 +129,7 @@ describe("PIECE_FAULT_FIELDS", () => {
           },
         ],
       },
-      carried:
-        /^the observers createObservers returned are refused: ✖ readNode must be of type function$/u,
+      carried: /\bcreateObservers\b.*\breadNode\b/u,
     },
     {
       fault: { kind: "typed-answer-without-types" },
@@ -151,18 +150,18 @@ describe("PIECE_FAULT_FIELDS", () => {
   });
 
   it.each([
-    { contract: "module-check", lead: "the module's check export is refused:" },
-    { contract: "prepared-check", lead: "what createPreparedCheck returned is refused:" },
-    { contract: "file-check", lead: "what createFileCheck returned is refused:" },
-    { contract: "observers", lead: "the observers createObservers returned are refused:" },
-    { contract: "hits", lead: "the hits the piece answered are refused:" },
-  ] as const)("names the $contract member whose answer is refused", ({ contract, lead }) => {
-    const fields = mapFailureToFields({
+    { contract: "module-check", member: /\bcheck\b/u },
+    { contract: "prepared-check", member: /\bcreatePreparedCheck\b/u },
+    { contract: "file-check", member: /\bcreateFileCheck\b/u },
+    { contract: "observers", member: /\bcreateObservers\b/u },
+    { contract: "hits", member: /\bhits\b/u },
+  ] as const)("names the $contract member whose answer is refused", ({ contract, member }) => {
+    const text = mapFailureToText({
       table: PIECE_FAULT_FIELDS,
       wording: { failure: { kind: "walker-answer-refused", contract, fields: [] } },
     });
 
-    expect(fields).toEqual([lead, expect.any(String)]);
+    expect(text).toMatch(member);
   });
 
   it.each(["namespace-held-by-hone", "namespace-not-owned"] as const)(

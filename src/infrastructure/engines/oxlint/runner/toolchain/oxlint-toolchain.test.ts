@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PackageManifestPort } from "../../../../../application/ports/host/package-manifest-port.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { createReadOxlintToolchain } from "./oxlint-toolchain.ts";
 
 describe("readOxlintToolchain", () => {
@@ -159,6 +160,8 @@ describe("readOxlintToolchain", () => {
       .fn<PackageManifestPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{" });
+    const parserWords = mapTextToJson({ text: "{" });
+    assert(parserWords.outcome === "failed");
     const readToolchain = createReadOxlintToolchain({
       text: { read },
       manifests: { read: readManifest },
@@ -181,7 +184,7 @@ describe("readOxlintToolchain", () => {
             supported: "^1.95.0",
             found: {
               state: "manifest-unparseable",
-              detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
+              detail: parserWords.error,
             },
           },
         ],

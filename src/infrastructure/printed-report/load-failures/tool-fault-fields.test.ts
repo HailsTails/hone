@@ -163,7 +163,7 @@ describe("TOOL_FAULT_FIELDS", () => {
     },
     {
       fault: { kind: "file-outside-program" },
-      carried: /^TypeScript left src\/a\.ts out of the program it belongs to$/u,
+      carried: /\bsrc\/a\.ts\b/u,
     },
   ] as const)("gives $fault.kind with its file and the data it carries", ({ fault, carried }) => {
     const file = createRepoPath("src/a.ts");

@@ -1076,6 +1076,71 @@ describe("createWalkerRunner run", () => {
       ],
     });
   });
+  it("is piece-invalid naming the refused field when readHits answers outside its contract", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const clause = clauseFor({ address: FIRST, module: "shared.ts", edition: firstEdition.value });
+    const hit = {
+      check: FIRST,
+      file: alpha.value,
+      anchor: { line: 1, column: 0 },
+      snippet: "let a = 1;",
+    };
+    const refusedPiece: WalkerPiece = {
+      createPreparedCheck: () => ({
+        outcome: "ok",
+        value: {
+          createFileCheck: () => ({ outcome: "ok", value: { kind: "skipped" } }),
+          readHits: () => ({
+            outcome: "ok",
+            value: [{ ...hit, alsoWrittenIn: { files: [alpha.value], more: -1 } }],
+          }),
+        },
+      }),
+    };
+
+    const runOutcome = await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: refusedPiece }),
+    }).run({
+      ...RUN,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value, config.value],
+      uncheckedPaths: [],
+      bindings: [clause],
+    });
+
+    expect(runOutcome).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: {
+            kind: "walker-answer-refused",
+            contract: "hits",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value", 0, "alsoWrittenIn", "more"],
+                refusal: { kind: "number-too-small", minimum: 0 },
+              },
+            ],
+          },
+        },
+      ],
+    });
+  });
   it("names every piece on version 2 names across files in one failure, each piece once", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");

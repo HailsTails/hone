@@ -24,7 +24,7 @@ import type {
   NamedChecksRunner,
   NamedChecksRunReport,
 } from "../../protocol/checks/checks-runner-types.ts";
-import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { createRunnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { createHitsInSourceOrder } from "./hit-order.ts";
 import { observeTypedFiles } from "./observe-typed-files.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
@@ -71,7 +71,7 @@ type SettledBindings = {
   readonly escapes: readonly DirectiveEscape[];
 };
 
-const finishedHitsSchema = runnerResultSchema({ value: z.array(checkHitSchema).readonly() });
+const finishedHitsSchema = createRunnerResultSchema({ value: z.array(checkHitSchema).readonly() });
 
 const createSettledBinding = (request: {
   readonly binding: CheckBinding;
@@ -181,7 +181,7 @@ const observedReport = (request: {
   };
 };
 
-const finishedPiece = (request: {
+const readFinishedHits = (request: {
   readonly piece: PreparedWalkerPiece;
 }): RunnerOutcome<readonly CheckHit[]> => {
   const pieceRoot = mapPieceToRoot(request.piece);
@@ -255,7 +255,7 @@ const mapPreparedToReport = (request: {
   const typedReport = observeTypedFiles({ ...typed, bindings, pieces: typedPieces });
   if (typedReport.outcome === "failed") return typedReport;
   const finished = gatheredOutcomes({
-    outcomes: prepared.pieces.map((piece) => finishedPiece({ piece })),
+    outcomes: prepared.pieces.map((piece) => readFinishedHits({ piece })),
   });
   if (finished.outcome === "failed") return finished;
   const { hits, nativeExceptions, measured, inapplicable } = untypedReport.value;

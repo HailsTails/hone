@@ -280,6 +280,27 @@ describe("observeTypedFiles", () => {
     });
   });
 
+  it("fails as the tool's own when building a covered program throws", () => {
+    const observed = observeTypedFiles({
+      files: [READ_FILE],
+      pieces: [TYPED],
+      bindings: [BINDING],
+      readTypeCoverage: ({ files }) => ({
+        covered: [{ files, createTypeProgram: () => assert.fail("no program") }],
+        uncovered: [],
+      }),
+      typedChecks: undefined,
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "typescript", text: "no program" },
+      },
+    });
+  });
+
   it("fails as the tool's own when a program holds no tree for a file it covers", () => {
     const program = SYNTAX_API.createProgram({ rootNames: [], options: {} });
 
