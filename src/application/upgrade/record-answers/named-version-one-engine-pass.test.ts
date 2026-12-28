@@ -429,7 +429,10 @@ describe("createNamedVersionOneEnginePass", () => {
         runs: [{ mechanism: "walker", coverableKinds: [], nativeExceptions: [] }],
       },
     });
-    expect(load).toHaveBeenCalledExactlyOnceWith(location);
+    expect(load).toHaveBeenCalledExactlyOnceWith({
+      ...location,
+      readVendoredChanges: expect.any(Function),
+    });
     expect(run).toHaveBeenCalledExactlyOnceWith({
       ...EMPTY_TREE_RUN,
       ...absolutePaths,
@@ -439,7 +442,7 @@ describe("createNamedVersionOneEnginePass", () => {
     expect(measureVersionOne).not.toHaveBeenCalled();
   });
 
-  it("runs the engines with the changed files unavailable, since an upgrade compares against no base revision", async () => {
+  it("runs the engines with the changed files and vendored changes unavailable, since an upgrade compares against no base revision", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const repoRoot = createAbsoluteRoot(REPO);
@@ -481,12 +484,18 @@ describe("createNamedVersionOneEnginePass", () => {
     });
 
     await pass.findingsFor({ records: [] });
-    const requestCall = run.mock.calls[0];
+    const [requestCall] = run.mock.calls;
+    const [loadCall] = load.mock.calls;
     assert.isDefined(requestCall);
+    assert.isDefined(loadCall);
     const [request] = requestCall;
+    const [location] = loadCall;
+    assert("readVendoredChanges" in location);
     const changed = request.readChangedFiles();
+    const vendored = location.readVendoredChanges();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
+    expect(vendored).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
   it("keeps a tracked projected declaration available for import resolution without measuring it", async () => {

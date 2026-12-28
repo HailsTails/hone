@@ -2,6 +2,7 @@ import type { Engine, Symptom } from "../../../domain/language-layer/symptom-cat
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { ChangedFiles } from "../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { VendoredChanges } from "../../../domain/repository/vendored-changes.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type {
@@ -52,6 +53,10 @@ export type NamedEngineRunRequest = {
 
 export type NamedEslintRunRequest = NamedEngineRunRequest & {
   readonly projectionKind: ProjectionKind;
+};
+
+export type NamedWalkerRunRequest = NamedEngineRunRequest & {
+  readonly readVendoredChanges: () => VendoredChanges;
 };
 
 export type NamedEngineProjection =

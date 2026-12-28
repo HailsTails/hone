@@ -1,3 +1,4 @@
+import type { NamedWalkerRunRequest } from "../../../src/application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../../src/domain/gathered-outcomes.ts";
@@ -5,6 +6,7 @@ import type { CheckAddressText } from "../../../src/domain/language-layer/check-
 import type { AbsolutePath } from "../../../src/domain/repository/absolute-path-types.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../src/domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../src/domain/repository/repo-path-types.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../src/domain/repository/vendored-changes.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { mapEditionToReach } from "../../../src/domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
@@ -23,7 +25,7 @@ import type { RecipeExampleFailure } from "./recipe-example-failure.ts";
 
 export type CreateBlockRunner = (request: {
   readonly texts: readonly DiskText[];
-}) => Pick<NamedChecksRunner, "run">;
+}) => Pick<NamedChecksRunner<NamedWalkerRunRequest>, "run">;
 
 type FlaggedFormsSource = {
   readonly createRunner: CreateBlockRunner;
@@ -80,6 +82,7 @@ const readDiskHits = async (
     generated: [],
     fixtures: [],
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
   });
   return report.outcome === "failed"
     ? {

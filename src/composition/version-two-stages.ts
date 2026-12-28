@@ -41,6 +41,7 @@ import { createLandingDirectivesPort } from "../infrastructure/engines/landing-d
 import { createLandingReaders } from "../infrastructure/engines/protocol/landing/landing-readers.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import { createCheckPieceSource } from "../infrastructure/hone-config-file/settings-sources.ts";
+import { mapSettingsTextToVendored } from "../infrastructure/hone-config-file/vendored.ts";
 import { createCatalogueReader } from "./catalogue-readers.ts";
 
 export type VersionTwoPorts = {
@@ -187,6 +188,7 @@ export const createVersionTwoStages = (
     }),
     repoRoot: request.locations.repoRoot,
     settingsFile: request.settingsFile,
+    mapSettingsTextToVendored,
   }),
   records: (stage) => createRecordsStage({ ...request, ...stage }),
   tree: (stage) => readTreeStage({ ...request, ...stage }),

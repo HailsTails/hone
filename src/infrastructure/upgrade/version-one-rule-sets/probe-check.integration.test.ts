@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { NamedEngineRunRequest } from "../../../application/ports/engine/engine-run.ts";
+import type { NamedWalkerRunRequest } from "../../../application/ports/engine/engine-run.ts";
 import type { EntryKindPort } from "../../../application/ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../application/ports/host/module-loader-port.ts";
@@ -9,6 +9,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../domain/repository/vendored-changes.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ClauseBinding } from "../../../domain/settings/upgrade/selection/selection.ts";
 import { createWalkerRunner } from "../../engines/walker/runner/create-walker-runner.ts";
@@ -120,7 +121,7 @@ const createRunRequest = (request: {
   readonly probeBinding: ClauseBinding;
   readonly exportTestSiblingBinding: ClauseBinding;
   readonly tracked: readonly RepoPath[];
-}): NamedEngineRunRequest => ({
+}): NamedWalkerRunRequest => ({
   repoRoot: request.repoRoot,
   installRoot: request.installRoot,
   files: request.tracked,
@@ -156,6 +157,7 @@ const createRunRequest = (request: {
   generated: [],
   fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+  readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
 });
 
 describe("a run selecting the probe rule set's PD-1 beside CD-23 through the audit", () => {

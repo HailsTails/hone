@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
+import type { NamedWalkerRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { EntryKindPort } from "../../../../application/ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
@@ -12,6 +12,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/change
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
@@ -70,8 +71,9 @@ const RUN = {
   fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+  readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
 } satisfies Omit<
-  NamedEngineRunRequest,
+  NamedWalkerRunRequest,
   "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
 >;
 
@@ -806,7 +808,7 @@ describe("createWalkerRunner run", () => {
       edition: firstEdition.value,
     });
     const createPreparedCheck = createSkippingCheck();
-    const readChangedFiles = vi.fn<NamedEngineRunRequest["readChangedFiles"]>();
+    const readChangedFiles = vi.fn<NamedWalkerRunRequest["readChangedFiles"]>();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
@@ -940,6 +942,47 @@ describe("createWalkerRunner run", () => {
       ],
       [{ ...ALPHA_PREPARATION, bindings: [other], uncheckedFiles: [orderFixture.value] }],
     ]);
+  });
+
+  it("hands the reader of the vendored changes, unread, only to a piece whose check reads vendored", async () => {
+    const absolutePaths = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(absolutePaths));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const reading = {
+      ...createBinding({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
+      conventions: ["vendored"],
+    } satisfies CheckBinding;
+    const other = createBinding({
+      address: SECOND,
+      module: "other.ts",
+      edition: firstEdition.value,
+    });
+    const createPreparedCheck = createSkippingCheck();
+    const readVendoredChanges = vi.fn<NamedWalkerRunRequest["readVendoredChanges"]>();
+
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+    }).run({
+      ...RUN,
+      ...absolutePaths,
+      files: [],
+      trackedPaths: [],
+      readVendoredChanges,
+      bindings: [reading, other],
+    });
+
+    const prepared = {
+      repository: { ...RUN_REPOSITORY, files: [] },
+      syntaxApi,
+      uncheckedFiles: [],
+    };
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [{ ...prepared, bindings: [reading], readVendoredChanges }],
+      [{ ...prepared, bindings: [other] }],
+    ]);
+    expect(readVendoredChanges).not.toHaveBeenCalled();
   });
 
   it("is piece-invalid without loading anything when a check's settings name a module outside its piece folder", async () => {
@@ -1954,6 +1997,33 @@ describe("createWalkerRunner conform", () => {
         },
       ],
     ]);
+  });
+
+  it("hands a case a reader with no base to compare with when its piece reads vendored", async () => {
+    const paths = { config: CONFIG };
+    assert(areRepoPaths(paths));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const reading = {
+      ...createBinding({ address: FIRST, module: "shared.ts", edition: firstEdition.value }),
+      conventions: ["vendored"],
+    } satisfies CheckBinding;
+    const createPreparedCheck = createSkippingCheck();
+
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+    }).conform({
+      bindings: [reading],
+      cases: [{ name: "config", fileName: paths.config, source: "{}", expectedLines: [] }],
+    });
+    const [checkCall] = createPreparedCheck.mock.calls;
+    assert.isDefined(checkCall);
+    const { readVendoredChanges } = checkCall[0];
+    assert.isDefined(readVendoredChanges);
+    const changes = readVendoredChanges();
+
+    expect(changes).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
   it("prepares each case with the default test files, which count only .test files", async () => {

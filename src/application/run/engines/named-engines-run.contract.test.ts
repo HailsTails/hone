@@ -7,6 +7,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../domain/repository/vendored-changes.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
@@ -135,6 +136,7 @@ const createEngineStub = () => {
 const DETECTED: NamedSettingsReading["eslintConfigLookup"] = { lookup: "detected" };
 
 const READ_CHANGED_FILES = () => CHANGED_FILES_WITHOUT_BASE;
+const READ_VENDORED_CHANGES = () => VENDORED_CHANGES_WITHOUT_BASE;
 
 const createEnginesRequest = (request: {
   readonly installRoot: AbsolutePath;
@@ -154,6 +156,7 @@ const createEnginesRequest = (request: {
   engine: request.engine,
   modules: MODULES,
   readChangedFiles: READ_CHANGED_FILES,
+  readVendoredChanges: READ_VENDORED_CHANGES,
 });
 
 const ESLINT_RUN_REQUEST = {
@@ -233,7 +236,7 @@ describe("runNamedEngines", () => {
     expect({ run, loaded: load.mock.calls }).toEqual({
       run: { outcome: "ok", value: [WALKER_RUN, ESLINT_RUN] },
       loaded: [
-        [{ ...location, engine: WALKER }],
+        [{ ...location, engine: WALKER, readVendoredChanges: READ_VENDORED_CHANGES }],
         [{ ...location, engine: ESLINT, projectionKind: "mjs" }],
       ],
     });
@@ -303,6 +306,7 @@ describe("runNamedEngines", () => {
 
     expect(load).toHaveBeenCalledExactlyOnceWith({
       engine: WALKER,
+      readVendoredChanges: READ_VENDORED_CHANGES,
       installRoot: install.value,
       moduleExtension: ".ts",
       modules: MODULES,

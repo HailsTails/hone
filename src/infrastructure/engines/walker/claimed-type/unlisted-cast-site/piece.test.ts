@@ -8,6 +8,7 @@ import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-pa
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../../../domain/repository/vendored-changes.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
@@ -83,6 +84,7 @@ const runCastFreeRepository = (request: {
     generated: [],
     fixtures: [],
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+    readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
   });
 
 const createInlineDisable = (request: {

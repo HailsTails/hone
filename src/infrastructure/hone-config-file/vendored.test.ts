@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readDocumentFields } from "../content-files/document-fields.ts";
-import { mapVendoredToFaults, vendoredWireSchema } from "./vendored.ts";
+import { mapSettingsTextToVendored, mapVendoredToFaults, vendoredWireSchema } from "./vendored.ts";
 
 describe("vendoredWireSchema", () => {
   it.each([
@@ -63,5 +63,25 @@ describe("mapVendoredToFaults", () => {
     const faults = mapVendoredToFaults(vendored);
 
     expect(faults).toEqual([{ kind: "vendored-folder-listed-twice", folder: "vendor" }]);
+  });
+});
+
+describe("mapSettingsTextToVendored", () => {
+  it("reads the vendored folders of a settings text", () => {
+    const vendored = mapSettingsTextToVendored({
+      text: `{ "checks": {}, "vendored": [{ "folder": "vendor/sdk", "outsideParty": "acme", "version": "2.1.0" }] }`,
+    });
+
+    expect(vendored).toEqual([{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0" }]);
+  });
+
+  it.each([
+    { settings: "text that isn't JSON", text: "{" },
+    { settings: "a document with no vendored key", text: `{ "checks": {} }` },
+    { settings: "a refused vendored entry", text: `{ "vendored": [{ "folder": "vendor/sdk" }] }` },
+  ])("reads no vendored folder from $settings", ({ text }) => {
+    const vendored = mapSettingsTextToVendored({ text });
+
+    expect(vendored).toEqual([]);
   });
 });

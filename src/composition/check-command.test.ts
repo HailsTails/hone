@@ -402,6 +402,7 @@ const createStubStages = ({
     changes: vi.fn<BaseReads["changes"]>(),
     comparability: vi.fn<BaseReads["comparability"]>(),
     changedFiles: vi.fn<BaseReads["changedFiles"]>(),
+    vendoredChanges: vi.fn<BaseReads["vendoredChanges"]>(),
     landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
   }),
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),

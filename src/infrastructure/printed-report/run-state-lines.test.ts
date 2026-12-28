@@ -83,6 +83,19 @@ describe("createUnmeasuredLine", () => {
       line: /^import-unmeasured base-git-failed "origin\/main".*\bhone-records\b.*"fatal: bad revision".*\bhone-records\b/u,
     },
     {
+      name: "vendored changes when git could not read the base",
+      unmeasured: { kind: "vendored-changes-unmeasured", base: GIT_FAILED },
+      line: /^vendored-changes-unmeasured base-git-failed "origin\/main".*"fatal: bad revision"/u,
+    },
+    {
+      name: "vendored changes when the base shares no history",
+      unmeasured: {
+        kind: "vendored-changes-unmeasured",
+        base: { state: "without-merge-base", revision: "origin/main" },
+      },
+      line: /^vendored-changes-unmeasured base-without-merge-base "origin\/main"/u,
+    },
+    {
       name: "carried records when the tree before the upgrade could not be read",
       unmeasured: { kind: "import-unmeasured", base: FOUND_TREE_UNREADABLE },
       line: /^import-unmeasured found-tree-unreadable: .*"file-unreadable discipline-exceptions\.json EACCES", so /u,
@@ -373,6 +386,23 @@ it("names the typed checks left to another run and the option that left them", (
 
   expect(line).toMatch(
     /^typed-checks elsewhere: 2 checks\b.*untyped-value#assigned-any, failure-shaped-as-success#floating-promise;.*--typed-checks elsewhere/u,
+  );
+});
+
+it("names the checks that read vendored folders and had no base to compare them with", () => {
+  const line = createAssessmentLine({
+    partial: {
+      concern: "vendored-changes",
+      assessedBy: "elsewhere",
+      checks: [
+        { name: "first-edit", symptom: { ruleSet: "hone", name: "edit-inside-vendored-code" } },
+        { name: "second-edit", symptom: { ruleSet: "hone", name: "edit-inside-vendored-code" } },
+      ],
+    },
+  });
+
+  expect(line).toMatch(
+    /^vendored changes elsewhere: 2 checks\b.*edit-inside-vendored-code#first-edit, edit-inside-vendored-code#second-edit;/u,
   );
 });
 

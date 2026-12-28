@@ -55,6 +55,7 @@ const createStages = (request: {
     records: vi.fn<BaseReads["records"]>(),
     renamed: vi.fn<BaseReads["renamed"]>(),
     changedFiles: vi.fn<BaseReads["changedFiles"]>(),
+    vendoredChanges: vi.fn<BaseReads["vendoredChanges"]>(),
     changes: vi.fn<BaseReads["changes"]>(),
     comparability: vi.fn<BaseReads["comparability"]>(),
     landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
