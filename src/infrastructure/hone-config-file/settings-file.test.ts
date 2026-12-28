@@ -337,6 +337,67 @@ describe("mapDocumentToSettingsFile", () => {
     });
   });
 
+  it.each([
+    {
+      key: "checks",
+      document: { version: 2, ruleSets: {}, checks: [{ folders: ["web"], engine: "eslint" }] },
+      fault: {
+        kind: "field-refused",
+        path: ["checks"],
+        refusal: { kind: "wrong-type", type: "object" },
+      },
+    },
+    {
+      key: "checkSettings",
+      document: {
+        version: 2,
+        ruleSets: {},
+        checks: {},
+        checkSettings: [{ folders: ["web"], maximum: 40 }],
+      },
+      fault: {
+        kind: "field-refused",
+        path: ["checkSettings"],
+        refusal: { kind: "wrong-type", type: "object" },
+      },
+    },
+    {
+      key: "one check's settings",
+      document: {
+        version: 2,
+        ruleSets: {},
+        checks: {},
+        checkSettings: { "long-function#function-length": [{ folders: ["web"], maximum: 40 }] },
+      },
+      fault: {
+        kind: "field-refused",
+        path: ["checkSettings", "long-function#function-length"],
+        refusal: { kind: "wrong-type", type: "object" },
+      },
+    },
+    {
+      key: "exclude",
+      document: {
+        version: 2,
+        ruleSets: {},
+        checks: {},
+        exclude: [{ folders: ["web"], paths: ["dist"] }],
+      },
+      fault: {
+        kind: "field-refused",
+        path: ["exclude", 0],
+        refusal: { kind: "wrong-type", type: "string" },
+      },
+    },
+  ])("refuses a folder-scoped value for $key, naming the key", ({ document, fault }) => {
+    const read = mapDocumentToSettingsFile({ document });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "malformed", faults: [fault] },
+    });
+  });
+
   it("reads a top-level generated key into the conventions it declares", () => {
     const read = mapDocumentToSettingsFile({
       document: {
