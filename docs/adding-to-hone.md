@@ -5,7 +5,7 @@ How to add a symptom, a check or an engine to Hone itself. A team adding checks 
 - A **symptom** is something seen in code. It points at the cases it may indicate ([how to read the rules](../rules/README.md)).
 - A **check** is one way of finding a symptom, addressed `<symptom>#<check>`.
 - A **piece** is a check's code for one engine.
-- An **engine** runs pieces over a repository: `walker`, `eslint` and `oxlint`. Each has one **runner**.
+- An **engine** runs pieces over a repository: `walker`, `eslint`, `oxlint` and `review`. Each has one **runner**. A `review` check is left to a reviewer ([the review projection](review-projection.md)).
 - A **native channel** is a way the engine's own tool lets a team exempt or weaken a rule, outside Hone's records.
 
 ## Add a symptom
@@ -69,7 +69,7 @@ The [walker runner](https://github.com/HailsTails/hone/blob/main/src/infrastruct
 
 | Member | What it is |
 |---|---|
-| `fileScope` | `tracked` for every tracked file, `typescript` for TypeScript files only |
+| `fileScope` | `tracked` for every tracked file, `typescript` for TypeScript files only, `none` for a runner that reads no file |
 | `projectedKinds` | The native exception kinds a record can cover |
 | `run` | The findings, the native exceptions, the state of the projection, and `measured`: one `{ check, file }` pair for each check it measured on each file |
 | `conform` | A verdict for each check and example, without reading the repository |

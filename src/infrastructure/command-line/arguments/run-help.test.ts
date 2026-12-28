@@ -35,7 +35,7 @@ describe("runHelpText", () => {
     const help = runHelpText({ topic: "tool" });
 
     expect(help).toMatch(
-      /^usage: hone <command> \[options\]\n\n\S.*\n\ncommands:\n {2}check {8}\S.*\bhone\.config\.json\b.*\n {2}project {6}\S.*\bhone\.<engine>\.mjs\b.*\n {2}record-debt {2}\S.*\bhone-records\b.*\n {2}prune-debt {3}\S.*\bhone-records\b.*\n {2}authorise {4}\S.*\bhone-records\b.* --repoint\b.*\n {2}explain {6}\S.*\bhone\.config\.json\b.*\n {2}upgrade {6}\S.*\n\noptions:\n {2}--help, -h {2}\S.*\n {2}--version {3}.*@hailstails\/hone\b.*\n\n.*\bhone <command> --help\b.*\n$/u,
+      /^usage: hone <command> \[options\]\n\n\S.*\n\ncommands:\n {2}check {8}\S.*\bhone\.config\.json\b.*\n {2}project {6}\S.*\bhone\.review\.json\b.*\n {2}record-debt {2}\S.*\bhone-records\b.*\n {2}prune-debt {3}\S.*\bhone-records\b.*\n {2}authorise {4}\S.*\bhone-records\b.* --repoint\b.*\n {2}explain {6}\S.*\bhone\.config\.json\b.*\n {2}upgrade {6}\S.*\n\noptions:\n {2}--help, -h {2}\S.*\n {2}--version {3}.*@hailstails\/hone\b.*\n\n.*\bhone <command> --help\b.*\n$/u,
     );
   });
 
@@ -57,7 +57,7 @@ describe("runHelpText", () => {
     const help = runHelpText({ topic: "project" });
 
     expect(help).toMatch(
-      /^usage: hone project \[--repo <dir>\]\n\n.*\bhone\.<engine>\.mjs\b.*\n\noptions:\n  --repo <dir>\n {6}\S.*\n  --help, -h\n {6}\S.*\n\nexit codes:\n {2}0 {2}\S.*\n {2}2 {2}\S.*\n$/u,
+      /^usage: hone project \[--repo <dir>\]\n\n.*\bhone\.review\.json\b.*\n\noptions:\n  --repo <dir>\n {6}\S.*\n  --help, -h\n {6}\S.*\n\nexit codes:\n {2}0 {2}\S.*\n {2}2 {2}\S.*\n$/u,
     );
   });
 

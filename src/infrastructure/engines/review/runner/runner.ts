@@ -3,6 +3,7 @@ import type { FileTextPort } from "../../../../application/ports/file-system/fil
 import type { PathPort } from "../../../../application/ports/host/path-port.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import { mapCommittedToCurrency } from "../../../../domain/runner/projection-currency.ts";
+import { createManifestReader, linkOver } from "../../../command-line/installation/package-link.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
@@ -14,7 +15,7 @@ import { createReviewProjectionText, REVIEW_PROJECTION } from "./review-projecti
 
 type ReviewRunnerPorts = {
   readonly fileText: Pick<FileTextPort, "read">;
-  readonly path: Pick<PathPort, "join" | "relative">;
+  readonly path: PathPort;
 };
 
 const createProjectedText = (request: {
@@ -25,6 +26,12 @@ const createProjectedText = (request: {
     path: request.ports.path,
     repoRoot: request.run.repoRoot,
     installRoot: request.run.installRoot,
+    link: linkOver({
+      path: request.ports.path,
+      manifestAt: createManifestReader(request.ports),
+      repoRoot: request.run.repoRoot,
+      installRoot: request.run.installRoot,
+    }),
     checks: request.run.checks ?? [],
     bindings: request.run.bindings,
   });

@@ -129,7 +129,7 @@ export const RUN_COMMANDS: Readonly<Record<Subcommand, CommandSpec>> = {
   },
   project: {
     summary:
-      "write the native configuration, hone.<engine>.mjs, and any file that types it beside it, for each engine that runs a listed check through one, printing each file as written or unchanged",
+      "write each engine's projection, such as hone.eslint.mjs, hone.oxlint.json or hone.review.json, and any file that types it beside it, for each engine that runs a listed check, printing each file as written or unchanged",
     options: [REPO_OPTION],
     exits: [
       { code: 0, meaning: "every projection was written or already current" },

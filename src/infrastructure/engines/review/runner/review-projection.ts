@@ -6,7 +6,10 @@ import {
 } from "../../../../domain/language-layer/check-address-text.ts";
 import { qualifiedAddressOf } from "../../../../domain/language-layer/check-address.ts";
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
+import { compareRuleSets } from "../../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
+import type { PackageLink } from "../../../command-line/installation/package-link.ts";
+import { createShownPath } from "../../../command-line/installation/shown-path.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createSlashedPath } from "../../protocol/toolchain/slashed-path.ts";
 
@@ -17,15 +20,14 @@ const REVIEW_PROJECTION_VERSION = 1;
 const LENS_SEGMENTS = ["methods", "lenses"];
 
 type ReviewPlace = {
-  readonly path: Pick<PathPort, "join" | "relative">;
+  readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
+  readonly link: PackageLink;
 };
 
-const mapFileToShown = (request: ReviewPlace & { readonly file: string }): string => {
-  const location = request.path.relative({ from: request.repoRoot, to: request.file });
-  return createSlashedPath([location.relation === "within-root" ? location.path : request.file]);
-};
+const mapFileToShown = (request: ReviewPlace & { readonly file: string }): string =>
+  createSlashedPath([createShownPath({ ...request, target: request.file })]);
 
 const mapEngineCheckToAddressText = (check: EngineCheck): CheckAddressText =>
   mapCheckToAddressText({ check: { name: check.name, symptom: { name: check.symptom.name } } });
@@ -58,14 +60,18 @@ const mapCheckToEntry = (request: ReviewPlace & { readonly check: EngineCheck })
 export const createReviewProjectionText = (
   request: ReviewPlace & {
     readonly checks: readonly EngineCheck[];
-    readonly bindings: readonly Pick<CheckBinding, "address" | "engine">[];
+    readonly bindings: readonly Pick<CheckBinding, "address" | "engine" | "ruleSet">[];
   },
 ): string => {
-  const reviewed = new Set<CheckAddressText>(
-    request.bindings.filter(({ engine }) => engine === "review").map(({ address }) => address),
-  );
+  const reviewed = request.bindings.filter(({ engine }) => engine === "review");
   const checks = request.checks
-    .filter((check) => reviewed.has(mapEngineCheckToAddressText(check)))
+    .filter((check) =>
+      reviewed.some(
+        ({ address, ruleSet }) =>
+          address === mapEngineCheckToAddressText(check) &&
+          compareRuleSets({ left: ruleSet, right: check.symptom.ruleSet }) === "same",
+      ),
+    )
     .map((check) => mapCheckToEntry({ ...request, check }));
   return `${JSON.stringify({ version: REVIEW_PROJECTION_VERSION, checks }, null, 2)}\n`;
 };

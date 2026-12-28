@@ -143,7 +143,11 @@ describe("createReviewRunner", () => {
   ]
 }
 `;
-    const runner = createReviewRunner({ fileText: { read: vi.fn() }, path: PATH });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "unreadable", path: "/repo/package.json", detail: "ENOENT" },
+    });
+    const runner = createReviewRunner({ fileText: { read }, path: PATH });
 
     const projected = await runner.project(RUN_REQUEST);
 
@@ -151,6 +155,70 @@ describe("createReviewRunner", () => {
       outcome: "ok",
       value: [{ kind: "write", file: "hone.review.json", text: projectedText }],
     });
+  });
+
+  it("projects the files of an install pnpm keeps in its own folder through the package's link, when the link holds the running package", async () => {
+    const installRoot = absolutePathSchema.parse(
+      "/repo/node_modules/.pnpm/@hailstails+hone@3.2.0/node_modules/@hailstails/hone",
+    );
+    const manifest = {
+      outcome: "ok",
+      value: '{ "name": "@hailstails/hone", "version": "3.2.0" }',
+    } as const;
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue(manifest);
+    const runner = createReviewRunner({ fileText: { read }, path: PATH });
+
+    const projected = await runner.project({
+      ...RUN_REQUEST,
+      installRoot,
+      checks: [
+        {
+          name: "review",
+          symptom: {
+            ruleSet: TOOL_RULE_SET,
+            name: "duplicate-decision",
+            title: "Duplicate decision",
+          },
+          engines: [{ name: "review" }],
+          review: { pointFiles: [], lenses: ["naming"] },
+        },
+      ],
+    });
+
+    expect(projected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "write",
+          file: "hone.review.json",
+          text: `{
+  "version": 1,
+  "checks": [
+    {
+      "check": "duplicate-decision#review",
+      "title": "Duplicate decision",
+      "rules": [],
+      "lenses": [
+        {
+          "name": "naming",
+          "file": "node_modules/@hailstails/hone/methods/lenses/naming.md"
+        }
+      ]
+    }
+  ]
+}
+`,
+        },
+      ],
+    });
+    expect(read.mock.calls).toEqual([
+      [
+        {
+          path: "/repo/node_modules/.pnpm/@hailstails+hone@3.2.0/node_modules/@hailstails/hone/package.json",
+        },
+      ],
+      [{ path: "/repo/node_modules/@hailstails/hone/package.json" }],
+    ]);
   });
 
   it("flags no line of any case for any check, since a reviewer applies them", async () => {

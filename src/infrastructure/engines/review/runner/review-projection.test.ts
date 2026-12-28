@@ -21,6 +21,7 @@ describe("createReviewProjectionText", () => {
       path: PATH,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
+      link: { kind: "unlinked" },
       checks: [
         {
           name: "review",
@@ -35,7 +36,7 @@ describe("createReviewProjectionText", () => {
               "/repo/node_modules/@hailstails/hone/rules/typescript/symptoms/duplicate-decision.md",
             pointFiles: [
               "/repo/node_modules/@hailstails/hone/rules/rules/one-reason-per-module.md",
-              "/elsewhere/rules/rules/one-word-everywhere.md",
+              "../elsewhere/rules/rules/one-word-everywhere.md",
             ],
             lenses: ["naming", "test-structure"],
           },
@@ -58,9 +59,13 @@ describe("createReviewProjectionText", () => {
         },
       ],
       bindings: [
-        { address: "duplicate-decision#review", engine: "review" },
-        { address: "duplicate-decision#closed-list-restated", engine: "walker" },
-        { address: "team-only#review", engine: "review" },
+        { address: "duplicate-decision#review", engine: "review", ruleSet: TOOL_RULE_SET },
+        {
+          address: "duplicate-decision#closed-list-restated",
+          engine: "walker",
+          ruleSet: TOOL_RULE_SET,
+        },
+        { address: "team-only#review", engine: "review", ruleSet: { name: acme.value } },
       ],
     });
 
@@ -97,6 +102,111 @@ describe("createReviewProjectionText", () => {
 `);
   });
 
+  it("writes the files of an install that pnpm keeps in its own folder through the package's link in node_modules, so a change of version or peers leaves them as they were", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(
+      "/repo/node_modules/.pnpm/@hailstails+hone@3.2.0_eslint@10/node_modules/@hailstails/hone",
+    );
+    assert(installRoot.outcome === "ok");
+
+    const text = createReviewProjectionText({
+      path: PATH,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      link: {
+        kind: "linked",
+        installRoot: installRoot.value,
+        linkRoot: "/repo/node_modules/@hailstails/hone",
+      },
+      checks: [
+        {
+          name: "review",
+          symptom: {
+            ruleSet: TOOL_RULE_SET,
+            name: "duplicate-decision",
+            title: "Duplicate decision",
+          },
+          engines: [{ name: "review" }],
+          review: {
+            symptomFile:
+              "/repo/node_modules/.pnpm/@hailstails+hone@3.2.0_eslint@10/node_modules/@hailstails/hone/rules/typescript/symptoms/duplicate-decision.md",
+            pointFiles: [],
+            lenses: ["naming"],
+          },
+        },
+      ],
+      bindings: [
+        { address: "duplicate-decision#review", engine: "review", ruleSet: TOOL_RULE_SET },
+      ],
+    });
+
+    expect(text).toBe(`{
+  "version": 1,
+  "checks": [
+    {
+      "check": "duplicate-decision#review",
+      "title": "Duplicate decision",
+      "symptom": "node_modules/@hailstails/hone/rules/typescript/symptoms/duplicate-decision.md",
+      "rules": [],
+      "lenses": [
+        {
+          "name": "naming",
+          "file": "node_modules/@hailstails/hone/methods/lenses/naming.md"
+        }
+      ]
+    }
+  ]
+}
+`);
+  });
+
+  it("writes only the check of the rule set its binding names, though another rule set holds a check of the same name", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+
+    const text = createReviewProjectionText({
+      path: PATH,
+      repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
+      link: { kind: "unlinked" },
+      checks: [
+        {
+          name: "review",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "port-named", title: "Hone's port named" },
+          engines: [{ name: "review" }],
+          review: { pointFiles: [], lenses: [] },
+        },
+        {
+          name: "review",
+          symptom: {
+            ruleSet: { name: acme.value },
+            name: "port-named",
+            title: "Acme's port named",
+          },
+          engines: [{ name: "review" }],
+          review: { pointFiles: [], lenses: [] },
+        },
+      ],
+      bindings: [{ address: "port-named#review", engine: "review", ruleSet: { name: acme.value } }],
+    });
+
+    expect(text).toBe(`{
+  "version": 1,
+  "checks": [
+    {
+      "check": "acme/port-named#review",
+      "title": "Acme's port named",
+      "rules": [],
+      "lenses": []
+    }
+  ]
+}
+`);
+  });
+
   it("writes files with forward slashes on Windows, keeping a file on another drive whole", () => {
     const repoRoot = createAbsoluteRoot("C:\\repo");
     assert(repoRoot.outcome === "ok");
@@ -105,6 +215,7 @@ describe("createReviewProjectionText", () => {
       path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
+      link: { kind: "unlinked" },
       checks: [
         {
           name: "review",
@@ -121,7 +232,9 @@ describe("createReviewProjectionText", () => {
           },
         },
       ],
-      bindings: [{ address: "duplicate-decision#review", engine: "review" }],
+      bindings: [
+        { address: "duplicate-decision#review", engine: "review", ruleSet: TOOL_RULE_SET },
+      ],
     });
 
     expect(text).toBe(`{
@@ -154,6 +267,7 @@ describe("createReviewProjectionText", () => {
       path: PATH,
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
+      link: { kind: "unlinked" },
       checks: [
         {
           name: "closed-list-restated",
@@ -166,7 +280,13 @@ describe("createReviewProjectionText", () => {
           review: { pointFiles: [], lenses: [] },
         },
       ],
-      bindings: [{ address: "duplicate-decision#closed-list-restated", engine: "walker" }],
+      bindings: [
+        {
+          address: "duplicate-decision#closed-list-restated",
+          engine: "walker",
+          ruleSet: TOOL_RULE_SET,
+        },
+      ],
     });
 
     expect(text).toBe(`{
