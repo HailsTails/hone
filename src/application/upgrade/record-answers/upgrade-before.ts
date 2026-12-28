@@ -12,6 +12,7 @@ import {
 } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
+import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { SelectionReading } from "../../../domain/settings/upgrade/selection/selection.ts";
@@ -71,9 +72,8 @@ const readSelectionAndTree = (request: {
   const tree = readCheckedTree({
     ...check,
     excluded: read.value.excluded,
-    fixtures: [],
+    conventions: DEFAULT_CONVENTIONS,
     eslintConfigRoots: read.value.eslintConfigRoots,
-    scopedFolders: [],
     settingsFile: request.settingsFile,
   });
   return tree.outcome === "failed"

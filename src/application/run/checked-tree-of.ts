@@ -20,7 +20,11 @@ import type { RepositoryFailure } from "../../domain/repository/repository-failu
 import type { Result } from "../../domain/result.ts";
 import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
-import type { ScopedFolder } from "../../domain/settings/scoped-folders.ts";
+import {
+  mapConventionsToScopedFolders,
+  type ScopedConventions,
+  type ScopedFolder,
+} from "../../domain/settings/scoped-folders.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
@@ -32,9 +36,8 @@ type TreeRequest = {
   readonly path: Pick<PathPort, "join">;
   readonly repoRoot: AbsolutePath;
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly FolderFixtures[];
+  readonly conventions: ScopedConventions;
   readonly eslintConfigRoots: readonly RepoPath[];
-  readonly scopedFolders: readonly ScopedFolder[];
   readonly settingsFile: RepoPath;
 };
 
@@ -112,7 +115,7 @@ const readHeldTree = (
     )
     .filter((trackedPath) => presenceOf({ ...request, trackedPath }) === "present");
   const byPlace = Object.groupBy(present, (path) =>
-    mapPathToFixturePlace({ path, fixtures: request.fixtures }),
+    mapPathToFixturePlace({ path, fixtures: request.conventions.fixtures }),
   );
   const tracked = byPlace.checked ?? [];
   const fixtureFiles = byPlace.fixture ?? [];
@@ -132,7 +135,7 @@ const readHeldTree = (
               listed,
               excluded: request.excluded,
               nestedRepositories,
-              fixtures: request.fixtures,
+              fixtures: request.conventions.fixtures,
             }),
             declaredConfigRoots,
           },
@@ -141,7 +144,7 @@ const readHeldTree = (
             trackedNames: request.trackedNames,
           }),
           unmatchedFixtures: createUnmatchedFixtures({
-            fixtures: request.fixtures,
+            fixtures: request.conventions.fixtures,
             trackedNames: request.trackedNames,
           }),
           nestedRepositories,
@@ -161,7 +164,7 @@ export const readCheckedTree = (
   const listed = mapListedEntriesToPaths({ entries: entries.value });
   const unheldNames = mapListedEntriesToUnheldNames({ entries: entries.value });
   const trackedNames = [...listed, ...unheldNames];
-  const untrackedScope = request.scopedFolders.find(
+  const untrackedScope = mapConventionsToScopedFolders(request.conventions).find(
     ({ folder }) => mapFolderToTracking({ folder, tracked: trackedNames }) === "untracked",
   );
   if (untrackedScope !== undefined) {
@@ -177,7 +180,8 @@ export const readCheckedTree = (
   const unheld = unheldNames.find(
     (name) =>
       mapNameToExclusion({ name, excluded: [...request.excluded, ...nestedRepositories] }) ===
-        "checked" && mapNameToFixturePlace({ name, fixtures: request.fixtures }) === "checked",
+        "checked" &&
+      mapNameToFixturePlace({ name, fixtures: request.conventions.fixtures }) === "checked",
   );
   return unheld === undefined
     ? readHeldTree({

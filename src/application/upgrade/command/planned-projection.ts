@@ -7,7 +7,6 @@ import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
-import { mapConventionsToScopedFolders } from "../../../domain/settings/scoped-folders.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandRequest } from "../../ports/command-request.ts";
 import type { NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -111,9 +110,8 @@ const readPlannedTree = (
     path: command.path,
     repoRoot,
     excluded: settings.selection.excluded,
-    fixtures: settings.conventions.fixtures,
+    conventions: settings.conventions,
     eslintConfigRoots: settings.selection.eslintConfigRoots,
-    scopedFolders: mapConventionsToScopedFolders(settings.conventions),
     settingsFile: request.settingsFile,
   });
   return tree.outcome === "failed"
