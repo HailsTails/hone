@@ -45,6 +45,10 @@ export const mapConventionReadersToSettingsOutcome = (request: {
   return {
     outcome: "ok",
     value: [
+      ...(request.reading.earlierForms ?? []).map((key): SettingsNote => ({
+        kind: "earlier-form",
+        key,
+      })),
       ...request.reading.declared
         .filter((key) => !read.includes(key))
         .flatMap((key): readonly SettingsNote[] =>

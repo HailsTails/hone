@@ -8,6 +8,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/upgrade/version-one-names-location.ts";
+import type { RewrittenSetting } from "../../../domain/settings/conventions.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandOutcome } from "../../command-line/outcomes/command-outcome.ts";
 import {
@@ -24,10 +25,10 @@ const NOTHING_TO_UPGRADE: CommandOutcome = {
   text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
 };
 
-const LAYERS_LIST_WRITTEN: CommandOutcome = {
-  code: 0,
-  text: `rewrote layers in ${SETTINGS_FILE_NAME} from the earlier object form, with no change in meaning; commit what it wrote\n`,
-};
+const mapRewrittenToText = (request: { readonly rewritten: readonly RewrittenSetting[] }): string =>
+  request.rewritten.length === 0
+    ? ""
+    : `rewrote ${request.rewritten.join(", ")} in ${SETTINGS_FILE_NAME} from the earlier form, with no change in meaning; commit what it wrote\n`;
 
 const shownOf = (request: {
   readonly path: Pick<PathPort, "relative">;
@@ -39,15 +40,14 @@ const shownOf = (request: {
 };
 
 export const mapVersionTwoUpgradeToOutcome = (request: {
-  readonly layers: "unchanged" | "rewritten";
+  readonly rewritten: readonly RewrittenSetting[];
   readonly moved: readonly AbsolutePath[];
   readonly repoRoot: AbsolutePath;
   readonly path: Pick<PathPort, "relative">;
 }): CommandOutcome => {
-  if (request.layers === "unchanged" && request.moved.length === 0) {
+  if (request.rewritten.length === 0 && request.moved.length === 0) {
     return NOTHING_TO_UPGRADE;
   }
-  const layers = request.layers === "rewritten" ? LAYERS_LIST_WRITTEN.text : "";
   const moved =
     request.moved.length === 0
       ? ""
@@ -55,7 +55,7 @@ export const mapVersionTwoUpgradeToOutcome = (request: {
           ...request.moved.map((target) => `wrote ${shownOf({ ...request, target })}\n`),
           "moved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
         ].join("");
-  return { code: 0, text: `${layers}${moved}` };
+  return { code: 0, text: `${mapRewrittenToText(request)}${moved}` };
 };
 
 const SEPARATE_WORDS = /\s+/;

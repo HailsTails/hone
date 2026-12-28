@@ -44,6 +44,7 @@ describe("runVersionTwoUpgrade", () => {
       fileText: { write: () => ({ outcome: "ok", value: undefined }) },
       settingsFormat: {
         fileOf,
+        mapEarlierFormsToDocument: () => ({ document: { read: "listed" }, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: () => "listed text",
         readLayersObjectForm,
@@ -100,6 +101,7 @@ describe("runVersionTwoUpgrade", () => {
       fileText: { write },
       settingsFormat: {
         fileOf,
+        mapEarlierFormsToDocument: () => ({ document: { read: "listed" }, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText,
         readLayersObjectForm: () => ({ kind: "object-form", layers: {} }),
@@ -117,7 +119,7 @@ describe("runVersionTwoUpgrade", () => {
     expect(write).toHaveBeenCalledExactlyOnceWith({ path: "/repo/team.json", text: "listed text" });
     expect(upgraded).toEqual({
       outcome: "ok",
-      value: { layers: { kind: "rewritten", text: "listed text" }, moved: [], repoRoot: "/repo" },
+      value: { rewritten: ["layers"], moved: [], repoRoot: "/repo" },
     });
   });
 
@@ -156,6 +158,7 @@ describe("runVersionTwoUpgrade", () => {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
       settingsFormat: {
         fileOf,
+        mapEarlierFormsToDocument: () => ({ document: { read: "first" }, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
         readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
@@ -207,6 +210,7 @@ describe("runVersionTwoUpgrade", () => {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
       settingsFormat: {
         fileOf,
+        mapEarlierFormsToDocument: () => ({ document: {}, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
         readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
@@ -225,7 +229,7 @@ describe("runVersionTwoUpgrade", () => {
     expect(upgraded).toEqual({
       outcome: "ok",
       value: {
-        layers: { kind: "unchanged" },
+        rewritten: [],
         moved: [{ path: "/repo/a.json" }],
         repoRoot: "/repo",
       },
@@ -243,6 +247,7 @@ describe("runVersionTwoUpgrade", () => {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
       settingsFormat: {
         fileOf: vi.fn<SettingsFileFormat["fileOf"]>(),
+        mapEarlierFormsToDocument: vi.fn<SettingsFileFormat["mapEarlierFormsToDocument"]>(),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
         readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
@@ -282,6 +287,7 @@ describe("runVersionTwoUpgrade", () => {
       fileText: { write: vi.fn<FileTextPort["write"]>() },
       settingsFormat: {
         fileOf: vi.fn<SettingsFileFormat["fileOf"]>(),
+        mapEarlierFormsToDocument: () => ({ document: {}, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
         readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
@@ -338,6 +344,7 @@ describe("runVersionTwoUpgrade", () => {
             conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
           },
         }),
+        mapEarlierFormsToDocument: () => ({ document: {}, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: (): string => "{}",
         readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
@@ -385,6 +392,7 @@ describe("runVersionTwoUpgrade", () => {
             ],
           },
         }),
+        mapEarlierFormsToDocument: () => ({ document: {}, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
         readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
@@ -449,6 +457,7 @@ describe("runVersionTwoUpgrade", () => {
             conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
           },
         }),
+        mapEarlierFormsToDocument: () => ({ document: {}, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
         readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({
@@ -540,6 +549,7 @@ describe("runVersionTwoUpgrade", () => {
           outcome: "failed",
           error: fault,
         }),
+        mapEarlierFormsToDocument: () => ({ document: {}, rewritten: [] }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
         readLayersObjectForm: (): ReturnType<SettingsFileFormat["readLayersObjectForm"]> => ({

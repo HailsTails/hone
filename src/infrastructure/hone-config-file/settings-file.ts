@@ -42,6 +42,7 @@ import {
   mapDocumentToConventions,
   mapConventionsReadingToWire,
 } from "./conventions.ts";
+import { mapEarlierFormsToDocument } from "./earlier-forms.ts";
 import { declaredRuleSetNamesSchema, ruleSetNameSchema } from "./identifiers.ts";
 import { mapLayersToDocument, readLayersObjectForm } from "./layers-object-form.ts";
 import { listedAddressSchema, listedAddressTextSchema } from "./listed-address.ts";
@@ -370,4 +371,5 @@ export const SETTINGS_FILE_FORMAT: SettingsFileFormat = {
   mapDocumentToText: mapDocumentToSettingsText,
   readLayersObjectForm,
   mapLayersToDocument,
+  mapEarlierFormsToDocument,
 };

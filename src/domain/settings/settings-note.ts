@@ -1,11 +1,12 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { CasingReach } from "./casing.ts";
-import type { ConventionKey } from "./conventions.ts";
+import type { ConventionKey, EarlierFormKey } from "./conventions.ts";
 
 export type UnreadConventionKey = Exclude<ConventionKey, "testFiles" | "fixtures">;
 
 export type SettingsNote =
   | { readonly kind: "declared-not-read"; readonly key: UnreadConventionKey }
+  | { readonly kind: "earlier-form"; readonly key: EarlierFormKey }
   | { readonly kind: "casing-not-read"; readonly reach: CasingReach }
   | { readonly kind: "invalid-confined-package"; readonly name: string }
   | { readonly kind: "unmatched-fixture"; readonly name: string }

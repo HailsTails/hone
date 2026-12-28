@@ -3,17 +3,18 @@ import type {
   VersionTwoUpgradePorts,
 } from "../../application/ports/upgrade/version-two-upgrade.ts";
 import {
-  type LayersListUpgrade,
-  runLayersListUpgrade,
-} from "../../application/upgrade/settings-format/layers-list-upgrade.ts";
+  runSettingsFormUpgrade,
+  type SettingsFormUpgrade,
+} from "../../application/upgrade/settings-format/settings-form-upgrade.ts";
 import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { VersionTwoReadFailure } from "../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
+import type { RewrittenSetting } from "../../domain/settings/conventions.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
 
 export type VersionTwoUpgrade = {
-  readonly layers: LayersListUpgrade;
+  readonly rewritten: readonly RewrittenSetting[];
   readonly moved: readonly MovedItemFile[];
   readonly repoRoot: AbsolutePath;
 };
@@ -45,12 +46,12 @@ const mapSettingsFaultToStop = (request: {
   }
 };
 
-const upgradeLayers = (
+const upgradeSettingsForm = (
   ports: VersionTwoUpgradePorts,
-): Result<LayersListUpgrade, VersionTwoUpgradeStop> => {
+): Result<SettingsFormUpgrade, VersionTwoUpgradeStop> => {
   const settings = ports.readSettingsFile();
   if (settings.outcome === "failed") return createStop(settings.error);
-  const upgraded = runLayersListUpgrade({
+  const upgraded = runSettingsFormUpgrade({
     document: settings.value.document,
     layoutText: settings.value.text,
     settingsFormat: ports.settingsFormat,
@@ -85,12 +86,19 @@ const createVersionTwoUpgrade = (request: {
   readonly repoRoot: AbsolutePath;
 }): Result<VersionTwoUpgrade, VersionTwoUpgradeStop> => {
   const { ports, repoRoot } = request;
-  const layers = upgradeLayers(ports);
-  if (layers.outcome === "failed") return layers;
+  const form = upgradeSettingsForm(ports);
+  if (form.outcome === "failed") return form;
   const moved = upgradeRuleSetItems(ports);
   return moved.outcome === "failed"
     ? moved
-    : { outcome: "ok", value: { layers: layers.value, moved: moved.value, repoRoot } };
+    : {
+        outcome: "ok",
+        value: {
+          rewritten: form.value.kind === "unchanged" ? [] : form.value.settings,
+          moved: moved.value,
+          repoRoot,
+        },
+      };
 };
 
 export const runVersionTwoUpgrade = (request: {
