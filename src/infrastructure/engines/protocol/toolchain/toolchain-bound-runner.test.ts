@@ -40,9 +40,8 @@ const REPO = "/repo";
 const INSTALL_ROOT = "/install";
 
 const CHECKS_RUN = {
-  files: [],
+  judged: [],
   trackedPaths: [],
-  bindings: [],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,

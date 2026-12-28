@@ -7,6 +7,7 @@ import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import { createConformBatches } from "../../../../domain/runner/conform-batches.ts";
+import { mapJudgedToFiles } from "../../../../domain/runner/judged-binding.ts";
 import {
   createToolFailure,
   mapFailureToFailures,
@@ -175,7 +176,8 @@ const createRun =
   (ports: OxlintRunnerPorts) =>
   async (request: NamedEngineRunRequest): Promise<Result<NamedChecksRunReport, RunnerFailure>> => {
     const untracked = findUntrackedConfig({
-      ...request,
+      files: mapJudgedToFiles(request),
+      trackedPaths: request.trackedPaths,
       exists: (file) =>
         ports.fileText.exists({ path: path.join({ segments: [request.repoRoot, file] }) }),
     });

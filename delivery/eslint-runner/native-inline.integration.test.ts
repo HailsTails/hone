@@ -12,6 +12,7 @@ import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
+import type { CheckBinding } from "../../src/domain/runner/check-binding.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import {
@@ -95,23 +96,21 @@ const MJS_RUN = {
   fixtures: [],
 } satisfies Partial<NamedEslintRunRequest>;
 
-const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => [
-  {
-    address: "authored-class-or-this#class-keyword",
-    ruleSet: TOOL_RULE_SET,
-    engine: "eslint",
-    checkOptions: { kind: "piece" },
-    anchor: { kind: "keyword", keyword: "class" },
-    pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
-    settings: {
-      pluginNamespace: "hone",
-      pluginModule: "class-authoring.ts",
-      rule: "no-class-authoring",
-    },
-    settingValues: {},
-    edition,
+const createClassBinding = (edition: Edition): CheckBinding => ({
+  address: "authored-class-or-this#class-keyword",
+  ruleSet: TOOL_RULE_SET,
+  engine: "eslint",
+  checkOptions: { kind: "piece" },
+  anchor: { kind: "keyword", keyword: "class" },
+  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+  settings: {
+    pluginNamespace: "hone",
+    pluginModule: "class-authoring.ts",
+    rule: "no-class-authoring",
   },
-];
+  settingValues: {},
+  edition,
+});
 
 const CHECKS_FILE = `import hone from "../../../src/eslint-plugin.ts";
 export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];
@@ -208,7 +207,7 @@ describe.each<EslintLineRow>([
     const platform = { ...RUNNER_PORTS, eslint };
     return {
       declarationText: eslint.boundary.declarationText,
-      bindings: createBindings(request.edition),
+      binding: createClassBinding(request.edition),
       runner: createRequestChecksRunner({
         platform,
         ports: createChecksRunnerPorts(platform),
@@ -242,16 +241,15 @@ describe.each<EslintLineRow>([
 
   const createRouteRequest = (request: {
     readonly repo: AbsolutePath;
-    readonly bindings: NamedEslintRunRequest["bindings"];
+    readonly binding: CheckBinding;
     readonly config: RepoPath;
     readonly routeId: RepoPath;
     readonly routeI: RepoPath;
   }): NamedEslintRunRequest => ({
     ...MJS_RUN,
     repoRoot: request.repo,
-    files: [request.routeId, request.routeI],
     trackedPaths: [request.config, request.routeId, request.routeI],
-    bindings: request.bindings,
+    judged: [{ binding: request.binding, files: [request.routeId, request.routeI] }],
     answered: [
       {
         ruleSet: TOOL_RULE_SET,
@@ -367,7 +365,7 @@ describe.each<EslintLineRow>([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    const { bindings, declarationText, runner } = createRunSetup({
+    const { binding, declarationText, runner } = createRunSetup({
       edition: edition.value,
       toolchain: toolchain.value,
       projectionFiles,
@@ -380,9 +378,8 @@ describe.each<EslintLineRow>([
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [sourceFile.value],
       trackedPaths: [sourceFile.value],
-      bindings,
+      judged: [{ binding: binding, files: [sourceFile.value] }],
       answered: [],
       declaredConfigLookup: undefined,
     });
@@ -450,7 +447,7 @@ describe.each<EslintLineRow>([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    const { bindings, declarationText, runner } = createRunSetup({
+    const { binding, declarationText, runner } = createRunSetup({
       edition: edition.value,
       toolchain: toolchain.value,
       projectionFiles,
@@ -463,9 +460,8 @@ describe.each<EslintLineRow>([
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [sourceFile.value],
       trackedPaths: [sourceFile.value],
-      bindings,
+      judged: [{ binding: binding, files: [sourceFile.value] }],
       answered: [],
       declaredConfigLookup: undefined,
     });
@@ -486,7 +482,7 @@ describe.each<EslintLineRow>([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    const { bindings, declarationText, runner } = createRunSetup({
+    const { binding, declarationText, runner } = createRunSetup({
       edition: edition.value,
       toolchain: toolchain.value,
       projectionFiles,
@@ -502,7 +498,7 @@ describe.each<EslintLineRow>([
     assert(routeI.outcome === "ok");
     const request = createRouteRequest({
       repo,
-      bindings,
+      binding,
       config: config.value,
       routeId: routeId.value,
       routeI: routeI.value,
@@ -543,7 +539,7 @@ describe.each<EslintLineRow>([
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    const { bindings, declarationText, runner } = createRunSetup({
+    const { binding, declarationText, runner } = createRunSetup({
       edition: edition.value,
       toolchain: toolchain.value,
       projectionFiles,
@@ -559,7 +555,7 @@ describe.each<EslintLineRow>([
     assert(routeI.outcome === "ok");
     const request = createRouteRequest({
       repo,
-      bindings,
+      binding,
       config: config.value,
       routeId: routeId.value,
       routeI: routeI.value,

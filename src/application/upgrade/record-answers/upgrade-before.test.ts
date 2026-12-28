@@ -553,18 +553,21 @@ describe("createUpgradeBefore", () => {
     assert.isDefined(measuredCall);
     const [measured] = measuredCall;
 
-    expect(measured.run.bindings).toEqual([
+    expect(measured.run.judged).toEqual([
       {
-        address: "loop-keyword#loops",
-        anchor: { kind: "file" },
-        checkOptions: { kind: "piece" },
-        settingValues: {},
-        edition: "1",
-        engine: "eslint",
-        forms: {},
-        pieceRoot: "/install/eslint/loop-keyword/loops",
-        ruleSet: TOOL_RULE_SET,
-        settings: {},
+        binding: {
+          address: "loop-keyword#loops",
+          anchor: { kind: "file" },
+          checkOptions: { kind: "piece" },
+          settingValues: {},
+          edition: "1",
+          engine: "eslint",
+          forms: {},
+          pieceRoot: "/install/eslint/loop-keyword/loops",
+          ruleSet: TOOL_RULE_SET,
+          settings: {},
+        },
+        files: [],
       },
     ]);
   });
@@ -642,10 +645,9 @@ describe("createUpgradeBefore", () => {
 
     expect(measured.run).toEqual({
       answered: [],
-      bindings: expect.any(Array),
+      judged: [{ binding: expect.any(Object), files: [] }],
       checks: expect.any(Array),
       declaredConfigRoots: [],
-      files: [],
       fixtures: [],
       generated: [],
       installRoot: INSTALL,

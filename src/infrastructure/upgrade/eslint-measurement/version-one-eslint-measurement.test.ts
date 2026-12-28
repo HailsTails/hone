@@ -50,7 +50,6 @@ const createRun = (request: {
 }): NamedEngineRunRequest => ({
   repoRoot: request.repoRoot,
   installRoot: request.installRoot,
-  files: [request.source],
   trackedPaths: [request.source],
   uncheckedPaths: [],
   answered: [],
@@ -61,9 +60,9 @@ const createRun = (request: {
   generated: [],
   fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-  bindings: [
-    { ...ESLINT_BINDING, edition: request.edition },
-    { ...WALKER_BINDING, edition: request.edition },
+  judged: [
+    { binding: { ...ESLINT_BINDING, edition: request.edition }, files: [request.source] },
+    { binding: { ...WALKER_BINDING, edition: request.edition }, files: [request.source] },
   ],
 });
 
@@ -143,7 +142,7 @@ describe("createVersionOneEslintMeasurement", () => {
       calls: [
         [
           {
-            run: { ...run, bindings: [eslintBinding] },
+            run: { ...run, judged: [{ binding: eslintBinding, files: ["src/a.ts"] }] },
             names: {
               settingsFile: "disciplines.json",
               configuration: "disciplines.eslint.mjs",

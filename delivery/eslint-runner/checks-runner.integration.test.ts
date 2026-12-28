@@ -10,6 +10,7 @@ import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
+import type { CheckBinding } from "../../src/domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../src/domain/runner/check-observations.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../src/domain/settings/test-files.ts";
@@ -128,23 +129,21 @@ const createRunner = (request: {
   });
 };
 
-const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => [
-  {
-    address: "authored-class-or-this#class-keyword",
-    ruleSet: TOOL_RULE_SET,
-    engine: "eslint",
-    checkOptions: { kind: "piece" },
-    anchor: { kind: "keyword", keyword: "class" },
-    pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
-    settings: {
-      pluginNamespace: "hone",
-      pluginModule: "class-authoring.ts",
-      rule: "no-class-authoring",
-    },
-    settingValues: {},
-    edition,
+const createClassBinding = (edition: Edition): CheckBinding => ({
+  address: "authored-class-or-this#class-keyword",
+  ruleSet: TOOL_RULE_SET,
+  engine: "eslint",
+  checkOptions: { kind: "piece" },
+  anchor: { kind: "keyword", keyword: "class" },
+  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+  settings: {
+    pluginNamespace: "hone",
+    pluginModule: "class-authoring.ts",
+    rule: "no-class-authoring",
   },
-];
+  settingValues: {},
+  edition,
+});
 
 const ONE_CLASS = "export class Kept {}\n";
 
@@ -428,7 +427,7 @@ describe.each<EslintLineRow>([
   ] as const)("$name", async ({ folder, config, projection, source, report }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const bindings = createBindings(firstEdition.value);
+    const binding = createClassBinding(firstEdition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-${folder}`);
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
@@ -456,9 +455,8 @@ describe.each<EslintLineRow>([
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [keptFile.value],
       trackedPaths: [keptFile.value],
-      bindings,
+      judged: [{ binding: binding, files: [keptFile.value] }],
       answered: [],
       declaredConfigLookup: undefined,
     });
@@ -498,9 +496,8 @@ describe.each<EslintLineRow>([
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [keptFile.value],
       trackedPaths: [keptFile.value],
-      bindings: createBindings(firstEdition.value),
+      judged: [{ binding: createClassBinding(firstEdition.value), files: [keptFile.value] }],
       answered: [{ ...CLASS_CHECK_ANSWER, file: keptFile.value }],
       declaredConfigLookup: undefined,
     });
@@ -594,9 +591,8 @@ describe.each<EslintLineRow>([
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [],
       trackedPaths: [],
-      bindings: createBindings(firstEdition.value),
+      judged: [{ binding: createClassBinding(firstEdition.value), files: [] }],
       answered: [],
       declaredConfigLookup: undefined,
     });
@@ -669,7 +665,7 @@ describe.each<EslintLineRow>([
   ] as const)("$name", async (subfolder) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const bindings = createBindings(firstEdition.value);
+    const binding = createClassBinding(firstEdition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-${subfolder.folder}`);
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
@@ -695,9 +691,8 @@ describe.each<EslintLineRow>([
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [subKept.value],
       trackedPaths: [subKept.value],
-      bindings,
+      judged: [{ binding: binding, files: [subKept.value] }],
       answered: [],
       declaredConfigLookup: subfolder.lookup,
     });
@@ -751,13 +746,12 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [subKept],
       trackedPaths: [
         repoPathSchema.parse("eslint.config.mjs"),
         repoPathSchema.parse("sub/eslint.config.mjs"),
         subKept,
       ],
-      bindings: createBindings(editionSchema.parse("1")),
+      judged: [{ binding: createClassBinding(editionSchema.parse("1")), files: [subKept] }],
       answered: [{ ...CLASS_CHECK_ANSWER, file: subKept }],
       declaredConfigLookup: "nearest-to-file",
     });
@@ -797,9 +791,8 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const projected = await runner.project({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [legacy.value],
       trackedPaths: [...configs.value, legacy.value],
-      bindings: createBindings(firstEdition.value),
+      judged: [{ binding: createClassBinding(firstEdition.value), files: [legacy.value] }],
       answered: [{ ...CLASS_CHECK_ANSWER, file: legacy.value }],
       declaredConfigLookup: "nearest-to-file",
     });
@@ -848,9 +841,8 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const request: NamedEslintRunRequest = {
       ...MJS_RUN,
       repoRoot: repo,
-      files: [keptB],
       trackedPaths: [configA, configB],
-      bindings: createBindings(editionSchema.parse("1")),
+      judged: [{ binding: createClassBinding(editionSchema.parse("1")), files: [keptB] }],
       answered: [],
       declaredConfigLookup: "nearest-to-file",
     };

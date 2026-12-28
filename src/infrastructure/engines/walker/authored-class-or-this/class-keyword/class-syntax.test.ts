@@ -104,10 +104,9 @@ describe("class-syntax walker check over TypeScript's own parse", () => {
     const measured = await createFixtureRunner(loaded.value).run({
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [srcAlpha.value],
       trackedPaths: [srcAlpha.value],
       uncheckedPaths: [],
-      bindings: [{ ...BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...BINDING, edition: firstEdition.value }, files: [srcAlpha.value] }],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,

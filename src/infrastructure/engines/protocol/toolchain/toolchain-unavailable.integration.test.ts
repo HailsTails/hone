@@ -36,13 +36,12 @@ const DEVELOPMENT_ESLINT_MODULES = defaultEslintToolchainPeers({
 
 const RUN = {
   installRoot: INSTALL_ROOT,
-  files: [],
   trackedPaths: [],
-} satisfies Pick<NamedEslintRunRequest, "installRoot" | "files" | "trackedPaths">;
+} satisfies Pick<NamedEslintRunRequest, "installRoot" | "trackedPaths">;
 
 const ESLINT_RUN = {
   ...RUN,
-  bindings: [],
+  judged: [],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
@@ -182,7 +181,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected en
     const ran = await createWalkerRunnerWithoutTypescript({ pieces }).run({
       ...RUN,
       repoRoot: repoRoot.value,
-      bindings: [],
+      judged: [],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,
@@ -270,7 +269,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
     const ran = await createWalkerRunnerWithoutTypescript({ pieces: pieceLoads() }).run({
       ...RUN,
       repoRoot: repoRoot.value,
-      bindings: [],
+      judged: [],
       answered: [],
       declaredConfigRoots: [],
       declaredConfigLookup: undefined,

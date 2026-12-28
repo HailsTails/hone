@@ -106,7 +106,7 @@ const UNDECLARED_RUN_FIELDS = {
 const ENGINE_ROOTS = { repo: REPO, install: INSTALL };
 
 describe("mapEnginesRequestToRunRequest", () => {
-  it("judges the TypeScript among the tracked files, leaving the config lookup to the engine when none is declared", () => {
+  it("judges every tracked file under each selected binding, leaving the config lookup to the engine when none is declared", () => {
     const absolutePaths = ENGINE_ROOTS;
     assert(areAbsolutePaths(absolutePaths));
     const { repo, install } = absolutePaths;
@@ -114,13 +114,16 @@ describe("mapEnginesRequestToRunRequest", () => {
     assert(typescript.outcome === "ok");
     const manifest = createRepoPath(MANIFEST);
     assert(manifest.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
 
     const mapped = mapEnginesRequestToRunRequest({
       repoRoot: repo,
       installRoot: install,
       tree: { unchecked: [], tracked: [typescript.value, manifest.value], declaredConfigRoots: [] },
       settings: {
-        selection: { selected: [] },
+        selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
         conventions: {
           testFiles: TEST_SUFFIX_FILES,
@@ -138,11 +141,10 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toEqual({
       repoRoot: repo,
       installRoot: install,
-      files: [typescript.value],
+      judged: [{ binding, files: [typescript.value, manifest.value] }],
       trackedPaths: [typescript.value, manifest.value],
       uncheckedPaths: [],
       checks: [CHECK],
-      bindings: [],
       answered: [],
       readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [],
@@ -182,11 +184,10 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toEqual({
       repoRoot: repo,
       installRoot: install,
-      files: [],
+      judged: [],
       trackedPaths: [],
       uncheckedPaths: [],
       checks: [],
-      bindings: [],
       answered: [],
       readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [],
@@ -230,11 +231,10 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toEqual({
       repoRoot: repo,
       installRoot: install,
-      files: [typescript.value],
+      judged: [],
       trackedPaths: [typescript.value],
       uncheckedPaths: [proof.value],
       checks: [],
-      bindings: [],
       answered: [],
       readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [],
@@ -284,11 +284,10 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toEqual({
       repoRoot: repo,
       installRoot: install,
-      files: [],
+      judged: [{ binding, files: [] }],
       trackedPaths: [],
       uncheckedPaths: [],
       checks: [],
-      bindings: [binding],
       answered: [],
       readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [appRoot.value],
@@ -360,11 +359,10 @@ describe("mapEnginesRequestToRunRequest", () => {
     expect(mapped).toEqual({
       repoRoot: repo,
       installRoot: install,
-      files: [],
+      judged: [],
       trackedPaths: [],
       uncheckedPaths: [],
       checks: [],
-      bindings: [],
       answered: [],
       readChangedFiles: READ_CHANGED_FILES,
       declaredConfigRoots: [],
@@ -426,10 +424,9 @@ describe("runNamedEngines", () => {
       ...UNDECLARED_RUN_FIELDS,
       repoRoot: repo,
       installRoot: install,
-      files: [typescript.value],
+      judged: [{ binding, files: [typescript.value, manifest.value] }],
       trackedPaths: [typescript.value, manifest.value],
       checks: [CHECK],
-      bindings: [binding],
     });
   });
 
@@ -473,10 +470,12 @@ describe("runNamedEngines", () => {
       ...UNDECLARED_RUN_FIELDS,
       repoRoot: repo,
       installRoot: install,
-      files: [typescript],
+      judged: [
+        { binding, files: [typescript] },
+        { binding: eslintBinding, files: [typescript] },
+      ],
       trackedPaths: [typescript],
       checks: [CHECK],
-      bindings: [binding, eslintBinding],
     };
 
     await runNamedEngines({
@@ -861,11 +860,10 @@ describe("runProjectedEngines", () => {
       run: {
         repoRoot: repo,
         installRoot: install,
-        files: [typescript],
+        judged: [{ binding: eslintBinding, files: [typescript] }],
         trackedPaths: [typescript],
         uncheckedPaths: [],
         checks: [CHECK],
-        bindings: [eslintBinding],
         answered: [],
         readChangedFiles: READ_CHANGED_FILES,
         declaredConfigRoots: [],
@@ -926,7 +924,10 @@ describe("projectNamedEngines", () => {
     const last = list.mock.lastCall;
     assert.isDefined(last);
     const [request] = last;
-    expect(request.files).toEqual([source]);
+    expect(request.judged).toEqual([
+      { binding: oxlint, files: [source] },
+      { binding: eslint, files: [source] },
+    ]);
     expect(projection).toEqual({
       outcome: "ok",
       value: [

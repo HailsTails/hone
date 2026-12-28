@@ -44,9 +44,8 @@ describe("createProjectionPlan", () => {
       ...UNCONFIGURED_REQUEST,
       repoRoot: absolutePathSchema.parse("/repo"),
       trackedPaths: [config, strict, loose],
-      files: [strict, loose],
       testFiles: DEFAULT_TEST_FILES,
-      bindings: [binding],
+      judged: [{ binding, files: [strict, loose] }],
     };
     const app = { files: new Set(["/repo/app/a.ts"]), references: [], optionsOff: [] };
     const lib = { files: new Set(["/repo/lib/b.ts"]), references: [], optionsOff: [] };
@@ -97,9 +96,8 @@ describe("createProjectionPlan", () => {
       repoRoot: repoRoot.value,
       ...UNCONFIGURED_REQUEST,
       trackedPaths: [packageConfig.value, formerProjection.value, packageFile.value],
-      files: [packageFile.value],
       testFiles: DEFAULT_TEST_FILES,
-      bindings: [],
+      judged: [],
     });
 
     expect(planned).toEqual({
@@ -110,7 +108,7 @@ describe("createProjectionPlan", () => {
             directory: "packages/app",
             config: "packages/app/.oxlintrc.json",
             file: "packages/app/hone.oxlint.json",
-            files: ["packages/app/index.ts"],
+            files: [],
             generated: { kind: "write", file: "packages/app/hone.oxlint.json", text },
           },
           {
@@ -138,9 +136,8 @@ describe("createProjectionPlan", () => {
       repoRoot: repoRoot.value,
       ...UNCONFIGURED_REQUEST,
       trackedPaths: [first.value, second.value],
-      files: [],
       testFiles: DEFAULT_TEST_FILES,
-      bindings: [],
+      judged: [],
     });
 
     expect(planned).toEqual({
@@ -179,11 +176,10 @@ describe("createProjectionPlan", () => {
       ...UNCONFIGURED_REQUEST,
       repoRoot: repoRoot.value,
       trackedPaths: [config, judged, generated, unchecked],
-      files: [judged, generated],
       uncheckedPaths: [config, unchecked],
       testFiles: DEFAULT_TEST_FILES,
       generated: [{ files: ["client"], outsideParty: "the API's owner" }],
-      bindings: [binding],
+      judged: [{ binding, files: [judged, generated] }],
     });
 
     const text =
@@ -235,9 +231,10 @@ describe("createProjectionPlan", () => {
       repoRoot: repoRoot.value,
       ...UNCONFIGURED_REQUEST,
       trackedPaths: [config.value],
-      files: [],
       testFiles: { suffixes: ["test"], folders: ["__tests__"], integrationSuffixes: [] },
-      bindings: [bindCheck({ ...parameterCountCheck, edition: FIRST_EDITION })],
+      judged: [
+        { binding: bindCheck({ ...parameterCountCheck, edition: FIRST_EDITION }), files: [] },
+      ],
     });
 
     expect(planned).toEqual({

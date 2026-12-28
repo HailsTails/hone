@@ -14,7 +14,7 @@ export const createVersionOneEslintMeasurement = (options: {
     const runNamedConfiguration = await loadNamedConfigurationRun();
     if (runNamedConfiguration.outcome === "failed") return runNamedConfiguration;
     return runNamedConfiguration.value({
-      run: { ...run, bindings: run.bindings.filter(({ engine }) => engine === "eslint") },
+      run: { ...run, judged: run.judged.filter(({ binding }) => binding.engine === "eslint") },
       names: {
         settingsFile: projection.settingsFile,
         configuration: projection.projectionFile,

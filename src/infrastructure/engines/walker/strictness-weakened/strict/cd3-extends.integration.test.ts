@@ -3,10 +3,12 @@ import { assert, describe, expect, it } from "vitest";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { JudgedBinding } from "../../../../../domain/runner/judged-binding.ts";
 import { createDefaultEntryKindPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
@@ -157,17 +159,18 @@ describe("edition 2 over a real extends chain on disk, through the shipped audit
     settings: { module: "compiler-overrides.ts" },
   });
 
-  const createCheckBindings = (request: {
+  const createJudged = (request: {
     readonly installRoot: AbsolutePath;
     readonly edition: Edition;
-  }): readonly CheckBinding[] => [
-    createCheckBinding({ address: STRICT, ...request }),
-    createCheckBinding({ address: UNCHECKED, ...request }),
-    createCheckBinding({ address: EXACT, ...request }),
-    createCheckBinding({ address: OVERRIDE, ...request }),
-    createCheckBinding({ address: FALLTHROUGH, ...request }),
-    createCheckBinding({ address: PROPERTY, ...request }),
-    createCheckBinding({ address: CATCH, ...request }),
+    readonly files: readonly RepoPath[];
+  }): readonly JudgedBinding[] => [
+    { binding: createCheckBinding({ address: STRICT, ...request }), files: request.files },
+    { binding: createCheckBinding({ address: UNCHECKED, ...request }), files: request.files },
+    { binding: createCheckBinding({ address: EXACT, ...request }), files: request.files },
+    { binding: createCheckBinding({ address: OVERRIDE, ...request }), files: request.files },
+    { binding: createCheckBinding({ address: FALLTHROUGH, ...request }), files: request.files },
+    { binding: createCheckBinding({ address: PROPERTY, ...request }), files: request.files },
+    { binding: createCheckBinding({ address: CATCH, ...request }), files: request.files },
   ];
 
   const EVERY_CHECK_ON_EVERY_TSCONFIG = [
@@ -293,14 +296,14 @@ describe("edition 2 over a real extends chain on disk, through the shipped audit
       assert(repository.outcome === "ok", "the fixture root resolves");
 
       const installRoot = install.value;
+      const tracked = [inherits.value, broken.value, layered.value];
 
       const report = await createFixtureRunner(parsing).run({
         repoRoot: repository.value,
         installRoot,
-        files: [inherits.value, broken.value, layered.value],
-        trackedPaths: [inherits.value, broken.value, layered.value],
+        trackedPaths: tracked,
         uncheckedPaths: [],
-        bindings: createCheckBindings({ installRoot, edition: secondEdition.value }),
+        judged: createJudged({ installRoot, edition: secondEdition.value, files: tracked }),
         answered: [],
         declaredConfigRoots: [],
         declaredConfigLookup: undefined,

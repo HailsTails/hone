@@ -9,6 +9,7 @@ import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
+import type { CheckBinding } from "../../src/domain/runner/check-binding.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import {
@@ -100,25 +101,21 @@ const MJS_RUN = {
   declaredConfigLookup: undefined,
 } satisfies Partial<NamedEslintRunRequest>;
 
-const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => {
-  return [
-    {
-      address: "authored-class-or-this#class-keyword",
-      ruleSet: TOOL_RULE_SET,
-      engine: "eslint",
-      checkOptions: { kind: "piece" },
-      anchor: { kind: "keyword", keyword: "class" },
-      pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
-      settings: {
-        pluginNamespace: "hone",
-        pluginModule: "class-authoring.ts",
-        rule: "no-class-authoring",
-      },
-      settingValues: {},
-      edition,
-    },
-  ];
-};
+const createClassBinding = (edition: Edition): CheckBinding => ({
+  address: "authored-class-or-this#class-keyword",
+  ruleSet: TOOL_RULE_SET,
+  engine: "eslint",
+  checkOptions: { kind: "piece" },
+  anchor: { kind: "keyword", keyword: "class" },
+  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+  settings: {
+    pluginNamespace: "hone",
+    pluginModule: "class-authoring.ts",
+    rule: "no-class-authoring",
+  },
+  settingValues: {},
+  edition,
+});
 
 const createRunner = (request: {
   readonly row: { readonly line: string; readonly toolchainModules: EslintToolchainModules };
@@ -184,7 +181,7 @@ describe.each([
   it("reports the projection missing when it was never generated", async () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const bindings = createBindings(edition.value);
+    const binding = createClassBinding(edition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-projection-missing`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -208,9 +205,8 @@ describe.each([
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [keptFile.value],
       trackedPaths: [keptFile.value],
-      bindings,
+      judged: [{ binding: binding, files: [keptFile.value] }],
     });
 
     expect([madeFiles, outcome]).toEqual([
@@ -236,7 +232,7 @@ describe.each([
   it("reports the projection out-of-date when it was hand-edited", async () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const bindings = createBindings(edition.value);
+    const binding = createClassBinding(edition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-projection-hand-edited`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -264,9 +260,8 @@ export default [...checks, { name: "hand-edited", rules: {} }];
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [keptFile.value],
       trackedPaths: [keptFile.value],
-      bindings,
+      judged: [{ binding: binding, files: [keptFile.value] }],
     });
 
     expect([madeFiles, outcome]).toEqual([
@@ -295,7 +290,7 @@ export default [...checks, { name: "hand-edited", rules: {} }];
   it("reports no projection in effect when the team config does not import the projection", async () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const bindings = createBindings(edition.value);
+    const binding = createClassBinding(edition.value);
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-projection-not-imported`);
     const toolchain = await loadEslintToolchain({
       peers: { location: PEER_LOCATION, modules: row.toolchainModules },
@@ -321,9 +316,8 @@ export default [...checks];
     const outcome = await runner.run({
       ...MJS_RUN,
       repoRoot: repo,
-      files: [keptFile.value],
       trackedPaths: [keptFile.value],
-      bindings,
+      judged: [{ binding: binding, files: [keptFile.value] }],
     });
 
     expect([madeFiles, outcome]).toEqual([

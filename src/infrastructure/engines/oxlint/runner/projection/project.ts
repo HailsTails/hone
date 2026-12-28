@@ -4,6 +4,10 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { ProjectedFile } from "../../../../../domain/runner/checks-run-report.ts";
+import {
+  mapJudgedToBindings,
+  mapJudgedToFiles,
+} from "../../../../../domain/runner/judged-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapRuleToStrictness } from "../rule-strictness.ts";
@@ -31,14 +35,17 @@ export const createProjectionPlanner =
   (loadReader: LoadProjectionReader) =>
   async (request: NamedEngineRunRequest): Promise<Result<ProjectionPlan, RunnerFailure>> => {
     const rules = gatheredOutcomes({
-      outcomes: request.bindings.map((binding) =>
+      outcomes: mapJudgedToBindings(request).map((binding) =>
         listedOutcome({
           outcome: readProjectedRule({ binding }),
         }),
       ),
     });
     if (rules.outcome === "failed") return rules;
-    const projectionScopes = createProjectionScopes(request);
+    const projectionScopes = createProjectionScopes({
+      ...request,
+      files: mapJudgedToFiles(request),
+    });
     if (projectionScopes.outcome === "failed") return projectionScopes;
     const files = projectionScopes.value.flatMap((scope) =>
       scope.config === undefined ? [] : scope.files,

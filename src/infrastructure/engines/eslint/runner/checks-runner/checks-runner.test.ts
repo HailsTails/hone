@@ -106,7 +106,7 @@ const RUNNER_REQUEST = {
 
 const REQUEST = {
   checks: [],
-  bindings: [],
+  judged: [],
   answered: [],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
@@ -117,7 +117,7 @@ const REQUEST = {
   fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-} satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
+} satisfies Omit<NamedEslintRunRequest, "trackedPaths" | "repoRoot" | "installRoot">;
 
 const NOTHING_FOUND = {
   hits: [],
@@ -167,7 +167,6 @@ describe("createRequestChecksRunner", () => {
       ...REQUEST,
       repoRoot,
       installRoot,
-      files: [nestedSource],
       trackedPaths: [nestedSettings, nestedSource],
     });
 
@@ -195,7 +194,6 @@ describe("createRequestChecksRunner", () => {
       ...REQUEST,
       repoRoot,
       installRoot,
-      files: [sourceA],
       trackedPaths: [sourceA],
     });
 
@@ -241,8 +239,7 @@ describe("createRequestChecksRunner, an ESLint binding whose settings are not an
     const run = await runner.run({
       ...REQUEST,
       ...roots,
-      bindings: [{ ...WALKER_SHAPED_BINDING, edition: firstEdition.value }],
-      files: [],
+      judged: [{ binding: { ...WALKER_SHAPED_BINDING, edition: firstEdition.value }, files: [] }],
       trackedPaths: [],
     });
 
@@ -277,8 +274,7 @@ describe("createRequestChecksRunner, an ESLint binding whose settings are not an
     const projected = await runner.project({
       ...REQUEST,
       ...roots,
-      bindings: [{ ...WALKER_SHAPED_BINDING, edition: firstEdition.value }],
-      files: [],
+      judged: [{ binding: { ...WALKER_SHAPED_BINDING, edition: firstEdition.value }, files: [] }],
       trackedPaths: [],
     });
 
@@ -360,11 +356,10 @@ const SELECTING_THE_CLASS_CHECK = {
   fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-} satisfies Omit<NamedEslintRunRequest, "bindings" | "files" | "trackedPaths">;
+} satisfies Omit<NamedEslintRunRequest, "judged" | "trackedPaths">;
 
 const createClassCheckRequest = (paths: { readonly kept: RepoPath }) => ({
   ...SELECTING_THE_CLASS_CHECK,
-  files: [paths.kept],
   trackedPaths: [paths.kept],
 });
 
@@ -549,8 +544,9 @@ describe("runNamedConfiguration, run against the projection at the configuration
       ...checksRunnerRequest,
       run: {
         ...createClassCheckRequest({ kept }),
-        bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-        files: [kept, source],
+        judged: [
+          { binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept, source] },
+        ],
         trackedPaths: [kept, settings, eslintConfig, source],
       },
       names: {
@@ -598,8 +594,9 @@ describe("runNamedConfiguration, run against the projection at the configuration
       ...checksRunnerRequest,
       run: {
         ...createClassCheckRequest({ kept }),
-        bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-        files: [webSource],
+        judged: [
+          { binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [webSource] },
+        ],
         trackedPaths: [webSource],
       },
       names: {
@@ -639,8 +636,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       ...checksRunnerRequest,
       run: {
         ...createClassCheckRequest({ kept }),
-        bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-        files: [kept],
+        judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept] }],
         trackedPaths: [kept],
       },
       names: {
@@ -702,9 +698,8 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
 
     const outcome = await runner.run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       projectionKind: "ts",
-      files: [paths.kept],
       trackedPaths: [paths.kept, paths.typedProjection],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
@@ -759,9 +754,8 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
 
     const outcome = await runner.run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       projectionKind: "ts",
-      files: [paths.kept],
       trackedPaths: [paths.kept, paths.typedProjection],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
@@ -799,7 +793,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
 
     const outcome = await runner.run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       projectionKind: "ts",
     });
 
@@ -834,7 +828,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
 
     const outcome = await runner.run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       projectionKind: "ts",
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
@@ -890,7 +884,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance,
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -925,7 +919,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance,
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -960,7 +954,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance,
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -1005,7 +999,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: editionSchema.parse("1") }],
+      judged: [
+        { binding: { ...CLASS_BINDING, edition: editionSchema.parse("1") }, files: [paths.kept] },
+      ],
       trackedPaths: [paths.kept, paths.suppressions],
     });
 
@@ -1066,8 +1062,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       repository: { packageScriptsAt, suppressionsAt },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      files: [],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [] }],
       trackedPaths: [built.manifest, built.suppressions],
     });
 
@@ -1121,7 +1116,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       repository: { packageScriptsAt },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       trackedPaths: [built.manifest],
     });
 
@@ -1155,8 +1150,12 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance: { lintFiles },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      files: [built.ignored, built.kept],
+      judged: [
+        {
+          binding: { ...CLASS_BINDING, edition: firstEdition.value },
+          files: [built.ignored, built.kept],
+        },
+      ],
     });
 
     expect(outcome).toEqual({
@@ -1199,7 +1198,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       repository: { suppressionsAt },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       trackedPaths: [built.kept, built.suppressions],
     });
 
@@ -1259,7 +1258,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       ports: { ...request.ports, readReplacedRuleId },
     }).run({
       ...createClassCheckRequest({ kept: kept.value }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept.value] }],
     });
 
     assert(outcome.outcome === "ok");
@@ -1307,7 +1306,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance: { lintFiles },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
 
     expect(outcome).toEqual({
@@ -1362,7 +1361,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         governance,
       }).run({
         ...createClassCheckRequest(paths),
-        bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+        judged: [
+          { binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] },
+        ],
       });
 
       expect(outcome).toEqual({ outcome: "failed", error: [failure] });
@@ -1392,7 +1393,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance: lintingNothing(),
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       checks: [CLASS_KEYWORD_CHECK, teamCheck],
     });
 
@@ -1419,7 +1420,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance,
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -1454,7 +1455,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance,
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -1496,7 +1497,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       projectionKind: "mjs",
     });
 
@@ -1539,10 +1540,11 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       },
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [
+        { binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.nestedSource] },
+      ],
       declaredConfigLookup: "repository-root",
       projectionKind: "mjs",
-      files: [paths.nestedSource],
       trackedPaths: [paths.nestedSettings, paths.nestedEslint, paths.nestedSource],
     });
 
@@ -1582,7 +1584,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       governance,
     }).run({
       ...createClassCheckRequest({ kept: built.value }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [
+        { binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [built.value] },
+      ],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -1687,7 +1691,9 @@ const runOverSlices = (request: {
     governance: lintingNothing(),
   }).run({
     ...createPackageConfigRequest(request.paths),
-    bindings: [{ ...CLASS_BINDING, edition: request.edition }],
+    judged: [
+      { binding: { ...CLASS_BINDING, edition: request.edition }, files: [request.paths.kept] },
+    ],
   });
 
 describe("createRequestChecksRunner, over a repository holding a package eslint.config.*", () => {
@@ -1777,7 +1783,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -1915,7 +1921,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -1959,7 +1965,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -2007,8 +2013,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
 
     const outcome = await projecting.run({
       ...createPackageConfigRequest({ kept, webConfig }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      files: authored,
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: authored }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -2036,7 +2041,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       governance: lintingNothing(),
     }).run({
       ...createPackageConfigRequest(built),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [built.kept] }],
     });
     const read = readAt.mock.calls;
 
@@ -2081,8 +2086,12 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
 
     const outcome = await projecting.run({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      files: [paths.checksDeclaration],
+      judged: [
+        {
+          binding: { ...CLASS_BINDING, edition: firstEdition.value },
+          files: [paths.checksDeclaration],
+        },
+      ],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -2117,8 +2126,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
 
     const outcome = await projecting.run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      files: [],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [] }],
       trackedPaths: [],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
@@ -2161,7 +2169,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -2203,7 +2211,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       governance,
     }).run({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     const linted = vi.mocked(governance.lintFiles).mock.calls;
 
@@ -2234,7 +2242,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     assert(firstEdition.outcome === "ok");
     const request = {
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       declaredConfigRoots: [paths.webFolder],
     };
 
@@ -2280,7 +2288,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const governance = lintingNothing();
     const request = {
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       declaredConfigRoots: [paths.webFolder],
     };
 
@@ -2334,7 +2342,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     };
     const request = {
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       declaredConfigRoots: [paths.webFolder],
     };
 
@@ -2418,7 +2426,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       fileText: declaring,
     }).run({
       ...createPackageConfigRequest({ kept, webConfig }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept] }],
       declaredConfigLookup: "nearest-to-file",
     });
     await createProjectionReadingRunner({
@@ -2427,7 +2435,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       fileText: detecting,
     }).run({
       ...createPackageConfigRequest({ kept, webConfig }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept] }],
       declaredConfigLookup: undefined,
     });
 
@@ -2468,7 +2476,7 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const outcome = await runner.run({
       ...createPackageConfigRequest({ kept, webConfig }),
       trackedPaths: [kept, webConfig, webManifest],
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept] }],
       declaredConfigLookup: undefined,
     });
 
@@ -2610,7 +2618,7 @@ describe("createRequestChecksRunner, removing alternate projection files", () =>
 
     const outcome = await runnerOver.project({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       projectionKind: "ts",
     });
 
@@ -2650,7 +2658,7 @@ describe("createRequestChecksRunner, removing alternate projection files", () =>
 
     const outcome = await runner.run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
 
     expect(outcome).toEqual({
@@ -2692,7 +2700,7 @@ describe("createRequestChecksRunner, projecting across Windows drives", () => {
       ...createClassCheckRequest({ kept: kept.value }),
       repoRoot,
       installRoot,
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept.value] }],
     });
 
     expect(projected).toEqual({
@@ -2709,11 +2717,8 @@ describe("createRequestChecksRunner, projecting across Windows drives", () => {
   it("is tool-failed, naming the plugin's namespace and module, when a team's piece is on another drive", async () => {
     const roots = { repoRoot: "C:\\repo", installRoot: "C:\\repo\\hone" } as const;
     assert(areAbsolutePaths(roots));
-    const { repoRoot, installRoot } = roots;
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
     const runner = createRequestChecksRunner({
@@ -2730,8 +2735,7 @@ describe("createRequestChecksRunner, projecting across Windows drives", () => {
 
     const projected = await runner.project({
       ...createClassCheckRequest({ kept: kept.value }),
-      repoRoot,
-      installRoot,
+      ...roots,
       checks: [
         {
           name: "parameter",
@@ -2739,17 +2743,22 @@ describe("createRequestChecksRunner, projecting across Windows drives", () => {
           engines: [{ name: "eslint" }],
         },
       ],
-      bindings: [
+      judged: [
         {
-          address: "rebinding#parameter",
-          ruleSet: { name: teamRuleSet.value },
-          engine: "eslint",
-          checkOptions: { kind: "piece" },
-          anchor: { kind: "file" },
-          pieceRoot: "E:\\pieces\\rebinding",
-          settings: { pluginNamespace: "team", pluginModule: "rebinding.ts", rule: "no-rebinding" },
-          settingValues: {},
-          edition: firstEdition.value,
+          binding: {
+            ...CLASS_BINDING,
+            address: "rebinding#parameter",
+            ruleSet: { name: teamRuleSet.value },
+            anchor: { kind: "file" },
+            pieceRoot: "E:\\pieces\\rebinding",
+            settings: {
+              pluginNamespace: "team",
+              pluginModule: "rebinding.ts",
+              rule: "no-rebinding",
+            },
+            edition: editionSchema.parse("1"),
+          },
+          files: [kept.value],
         },
       ],
     });
@@ -2806,9 +2815,9 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
           { name: "parameter", symptom: teamSymptom, engines: [{ name: "eslint" }] },
           { name: "argument", symptom: teamSymptom, engines: [{ name: "eslint" }] },
         ],
-        bindings: [
-          { ...teamBinding, address: "rebinding#parameter" },
-          { ...teamBinding, address: "rebinding#argument" },
+        judged: [
+          { binding: { ...teamBinding, address: "rebinding#parameter" }, files: [kept.value] },
+          { binding: { ...teamBinding, address: "rebinding#argument" }, files: [kept.value] },
         ],
       });
 
@@ -2843,7 +2852,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projected = await runnerOver.project({
       ...createClassCheckRequest({ kept }),
       trackedPaths: [kept, webManifest],
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept] }],
       declaredConfigLookup: undefined,
     });
 
@@ -2868,7 +2877,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
 
     const projected = await runnerOver.project({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
 
     expect({ projected, touched: repositoryAt.mock.calls }).toEqual({
@@ -2901,7 +2910,12 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const projected = await runnerOver.project({
       ...createClassCheckRequest(paths),
       testFiles: { suffixes: ["test"], folders: ["__tests__"], integrationSuffixes: [] },
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value, scope: "tests" }],
+      judged: [
+        {
+          binding: { ...CLASS_BINDING, edition: firstEdition.value, scope: "tests" },
+          files: [paths.kept],
+        },
+      ],
     });
 
     expect(projected).toEqual({
@@ -2948,12 +2962,12 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const { runnerOver } = createProjectingRunner({ projectionFiles });
     const first = await runnerOver.project({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
 
     const second = await runnerOver.project({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       trackedPaths: [
         paths.kept,
         paths.webConfig,
@@ -2981,7 +2995,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
 
     const projection = await runnerOver.project({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       answered,
     });
 
@@ -3024,7 +3038,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       projectionFiles,
     }).runnerOver.project({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
 
     expect(projection).toEqual({
@@ -3065,7 +3079,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       projectionFiles,
     }).runnerOver.project({
       ...createPackageConfigRequest({ kept, webConfig }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept] }],
       answered,
     });
 
@@ -3117,7 +3131,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       projectionFiles,
     }).runnerOver.project({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       declaredConfigLookup: "repository-root",
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
@@ -3149,7 +3163,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const acme = { name: acmeRuleSet.value };
-    const teamBinding = (check: string): NamedEslintRunRequest["bindings"][number] => ({
+    const teamBinding = (check: string): NamedEslintRunRequest["judged"][number]["binding"] => ({
       address: `team-only#${check}`,
       ruleSet: acme,
       engine: "eslint",
@@ -3168,7 +3182,10 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
     const request: NamedEslintRunRequest = {
       ...createClassCheckRequest(paths),
       checks: [teamCheck("first"), teamCheck("second")],
-      bindings: [teamBinding("first"), teamBinding("second")],
+      judged: [
+        { binding: teamBinding("first"), files: [paths.kept] },
+        { binding: teamBinding("second"), files: [paths.kept] },
+      ],
     };
 
     const outcome = await createProjectingRunner({
@@ -3199,7 +3216,6 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       ...REQUEST,
       repoRoot,
       installRoot,
-      files: [sourceA],
       trackedPaths: [sourceA],
     });
 
@@ -3227,7 +3243,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       projectionFiles,
     }).runnerOver.project({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       declaredConfigRoots: [paths.webFolder],
     });
 
@@ -3263,7 +3279,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       projectionFiles,
     }).runnerOver.project({
       ...createPackageConfigRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
       declaredConfigRoots: [paths.webFolder],
     });
 
@@ -3293,7 +3309,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       projectionFiles,
     }).runnerOver.project({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
     assert(projected.outcome === "ok", "the projection is given");
     const [file, checks, declaration, checksDeclaration] = projected.value;
@@ -3325,7 +3341,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       governance,
     }).run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
 
     expect(outcome).toEqual({
@@ -3366,21 +3382,24 @@ describe("createRequestChecksRunner, over Hone's naming check bound at an editio
           engines: [{ name: "eslint" }],
         },
       ],
-      bindings: [
+      judged: [
         {
-          address: "name-off-its-casing#naming-convention",
-          ruleSet: TOOL_RULE_SET,
-          engine: "eslint",
-          checkOptions: { kind: "piece" },
-          pieceRoot: `${REAL_INSTALL_ROOT}/src/infrastructure/engines/eslint/name-off-its-casing/naming-convention`,
-          settings: {
-            pluginNamespace: "hone-name-off-its-casing",
-            reuses: "typescript-eslint",
-            rule: "naming-convention",
+          binding: {
+            address: "name-off-its-casing#naming-convention",
+            ruleSet: TOOL_RULE_SET,
+            engine: "eslint",
+            checkOptions: { kind: "piece" },
+            pieceRoot: `${REAL_INSTALL_ROOT}/src/infrastructure/engines/eslint/name-off-its-casing/naming-convention`,
+            settings: {
+              pluginNamespace: "hone-name-off-its-casing",
+              reuses: "typescript-eslint",
+              rule: "naming-convention",
+            },
+            anchor: { kind: "keyword", keyword: "identifier" },
+            settingValues: {},
+            edition: edition.value,
           },
-          anchor: { kind: "keyword", keyword: "identifier" },
-          settingValues: {},
-          edition: edition.value,
+          files: [built.value],
         },
       ],
     });
@@ -3436,9 +3455,12 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   }) => ({
     ...createClassCheckRequest(request.paths),
     checks: [createReusingCheck({ acme: request.acme })] satisfies [EngineCheck],
-    bindings: [
-      { ...createReusingBinding({ acme: request.acme }), edition: request.edition },
-    ] satisfies [LintCheckBinding],
+    judged: [
+      {
+        binding: { ...createReusingBinding({ acme: request.acme }), edition: request.edition },
+        files: [request.paths.kept],
+      },
+    ] satisfies [{ readonly binding: LintCheckBinding; readonly files: readonly RepoPath[] }],
   });
 
   const createTwoPieceRun = (request: {
@@ -3450,17 +3472,20 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const { rule } = request;
     const run = createReusingRun(request);
     const [reassignCheck] = run.checks;
-    const [reassignBinding] = run.bindings;
+    const [{ binding: reassignBinding, files }] = run.judged;
     return {
       ...run,
       checks: [reassignCheck, { ...reassignCheck, name: rule }],
-      bindings: [
-        reassignBinding,
+      judged: [
+        { binding: reassignBinding, files },
         {
-          ...reassignBinding,
-          address: `team-only#${rule}`,
-          pieceRoot: `/team/rules/${rule}`,
-          settings: { pluginNamespace: "acme", reuses: "eslint", rule },
+          binding: {
+            ...reassignBinding,
+            address: `team-only#${rule}`,
+            pieceRoot: `/team/rules/${rule}`,
+            settings: { pluginNamespace: "acme", reuses: "eslint", rule },
+          },
+          files,
         },
       ],
     } as const;
@@ -3604,11 +3629,14 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     await runner.run({
       ...createReusingRun({ acme: { name: acme.value }, paths, edition: firstEdition.value }),
-      bindings: [
+      judged: [
         {
-          ...createReusingBinding({ acme: { name: acme.value } }),
-          settings: ACME_MODULE_SETTINGS,
-          edition: firstEdition.value,
+          binding: {
+            ...createReusingBinding({ acme: { name: acme.value } }),
+            settings: ACME_MODULE_SETTINGS,
+            edition: firstEdition.value,
+          },
+          files: [paths.kept],
         },
       ],
     });
@@ -3667,14 +3695,19 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     await runner.run({
       ...createClassCheckRequest({ kept: paths.kept }),
-      files: [paths.kept, paths.button],
-      bindings: [
+      judged: [
         {
-          ...CLASS_BINDING,
-          edition: edition.value,
-          folderOptions: [
-            { folder: paths.ui, checkOptions: { kind: "filename-case", casings: ["PascalCase"] } },
-          ],
+          binding: {
+            ...CLASS_BINDING,
+            edition: edition.value,
+            folderOptions: [
+              {
+                folder: paths.ui,
+                checkOptions: { kind: "filename-case", casings: ["PascalCase"] },
+              },
+            ],
+          },
+          files: [paths.kept, paths.button],
         },
       ],
     });
@@ -3723,7 +3756,9 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     await runner.run({
       ...createClassCheckRequest({ kept: kept.value }),
       checks: [CLASS_KEYWORD_CHECK, { ...CLASS_KEYWORD_CHECK, name: "static-members-only" }],
-      bindings: [{ ...CLASS_BINDING, edition: editionSchema.parse("1") }],
+      judged: [
+        { binding: { ...CLASS_BINDING, edition: editionSchema.parse("1") }, files: [kept.value] },
+      ],
     });
     const [creation] = createGovernanceInstance.mock.calls;
     assert.isDefined(creation);
@@ -3780,11 +3815,14 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     const outcome = await runner.run({
       ...createReusingRun({ acme: { name: acme.value }, paths, edition: firstEdition.value }),
-      bindings: [
+      judged: [
         {
-          ...createReusingBinding({ acme: { name: acme.value } }),
-          settings: ACME_MODULE_SETTINGS,
-          edition: firstEdition.value,
+          binding: {
+            ...createReusingBinding({ acme: { name: acme.value } }),
+            settings: ACME_MODULE_SETTINGS,
+            edition: firstEdition.value,
+          },
+          files: [paths.kept],
         },
       ],
     });
@@ -3845,12 +3883,15 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         createReusingCheck({ acme: { name: acme.value } }),
         { ...createReusingCheck({ acme: { name: acme.value } }), name: "no-rebind" },
       ],
-      bindings: [
-        { ...binding, settings: ACME_MODULE_SETTINGS },
+      judged: [
+        { binding: { ...binding, settings: ACME_MODULE_SETTINGS }, files: [paths.kept] },
         {
-          ...binding,
-          address: "team-only#no-rebind",
-          settings: { ...ACME_MODULE_SETTINGS, rule: "no-rebind" },
+          binding: {
+            ...binding,
+            address: "team-only#no-rebind",
+            settings: { ...ACME_MODULE_SETTINGS, rule: "no-rebind" },
+          },
+          files: [paths.kept],
         },
       ],
     });
@@ -3971,7 +4012,11 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       paths,
       edition: firstEdition.value,
     });
-    const [{ pieceRoot }] = reusingRun.bindings;
+    const [
+      {
+        binding: { pieceRoot },
+      },
+    ] = reusingRun.judged;
 
     const outcome = await reusingRunner.run(reusingRun);
 
@@ -4075,11 +4120,14 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const outcome = await reusingRunner.run({
       ...createClassCheckRequest(paths),
       checks: [CLASS_KEYWORD_CHECK, createReusingCheck({ acme: { name: acme.value } })],
-      bindings: [
-        { ...CLASS_BINDING, edition: firstEdition.value },
+      judged: [
+        { binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] },
         {
-          ...createTypescriptReusingBinding({ acme: { name: acme.value } }),
-          edition: firstEdition.value,
+          binding: {
+            ...createTypescriptReusingBinding({ acme: { name: acme.value } }),
+            edition: firstEdition.value,
+          },
+          files: [paths.kept],
         },
       ],
     });
@@ -4109,7 +4157,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     const outcome = await runner.run({
       ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
 
     expect({ outcome, asked: readSources.mock.calls }).toEqual({
@@ -4147,16 +4195,19 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const outcome = await runner.run({
       ...createClassCheckRequest(paths),
       checks: [CLASS_KEYWORD_CHECK, { ...CLASS_KEYWORD_CHECK, name: "static-members-only" }],
-      bindings: [
+      judged: [
         {
-          ...CLASS_BINDING,
-          address: "authored-class-or-this#static-members-only",
-          settings: {
-            pluginNamespace: "hone",
-            reuses: "typescript-eslint",
-            rule: "no-extraneous-class",
+          binding: {
+            ...CLASS_BINDING,
+            address: "authored-class-or-this#static-members-only",
+            settings: {
+              pluginNamespace: "hone",
+              reuses: "typescript-eslint",
+              rule: "no-extraneous-class",
+            },
+            edition: firstEdition.value,
           },
-          edition: firstEdition.value,
+          files: [paths.kept],
         },
       ],
     });
@@ -4195,7 +4246,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const outcome = await runner.run({
       ...createClassCheckRequest(paths),
       checks: [CLASS_KEYWORD_CHECK, { ...CLASS_KEYWORD_CHECK, name: "static-members-only" }],
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] }],
     });
 
     expect(outcome).toEqual({
@@ -4223,18 +4274,21 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     await runner.run({
       ...createClassCheckRequest(paths),
-      bindings: [
-        { ...CLASS_BINDING, edition: firstEdition.value },
+      judged: [
+        { binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [paths.kept] },
         {
-          ...CLASS_BINDING,
-          address: "positional-parameters#parameter-count",
-          engine: "oxlint",
-          settings: {
-            pluginNamespace: "hone-positional-parameters",
-            reuses: "typescript-eslint",
-            rule: "max-params",
+          binding: {
+            ...CLASS_BINDING,
+            address: "positional-parameters#parameter-count",
+            engine: "oxlint",
+            settings: {
+              pluginNamespace: "hone-positional-parameters",
+              reuses: "typescript-eslint",
+              rule: "max-params",
+            },
+            edition: firstEdition.value,
           },
-          edition: firstEdition.value,
+          files: [paths.kept],
         },
       ],
     });
@@ -4352,7 +4406,7 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
 
     const projected = await runnerOver.project({
       ...createClassCheckRequest({ kept: kept.value }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept.value] }],
     });
 
     expect(projected).toEqual({
@@ -4410,7 +4464,7 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
 
     const projected = await runnerOver.project({
       ...createClassCheckRequest({ kept: kept.value }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept.value] }],
       projectionKind: "ts",
     });
 
@@ -4459,7 +4513,7 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
       ),
     }).run({
       ...createClassCheckRequest({ kept: kept.value }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...CLASS_BINDING, edition: firstEdition.value }, files: [kept.value] }],
     });
 
     expect(outcome).toEqual({
@@ -4522,9 +4576,13 @@ const createScopedRunRequest = (request: {
 }) => ({
   ...SELECTING_THE_CLASS_CHECK,
   testFiles: SCOPED_TEST_FILES,
-  files: request.files,
   trackedPaths: request.files,
-  bindings: [{ ...CLASS_BINDING, edition: request.edition, scope: "tests" as const }],
+  judged: [
+    {
+      binding: { ...CLASS_BINDING, edition: request.edition, scope: "tests" as const },
+      files: request.files,
+    },
+  ],
 });
 
 describe("createRequestChecksRunner, over a test-scoped check and the run's test files", () => {

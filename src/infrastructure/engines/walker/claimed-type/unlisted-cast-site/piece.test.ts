@@ -71,10 +71,9 @@ const runCastFreeRepository = (request: {
   }).run({
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
-    files: [request.testFile, request.generatedFile],
     trackedPaths: [request.testFile, request.generatedFile],
     uncheckedPaths: [],
-    bindings: [request.binding],
+    judged: [{ binding: request.binding, files: [request.testFile, request.generatedFile] }],
     answered: [],
     declaredConfigRoots: [],
     declaredConfigLookup: undefined,

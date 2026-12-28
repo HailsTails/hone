@@ -11,7 +11,11 @@ import type {
 } from "../../../../application/ports/engine/runner-location.ts";
 import type { Result } from "../../../../domain/result.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { mapReportToEngineRun, type ReportingEngine } from "../engine-run/engine-run.ts";
+import {
+  mapJudgedToScope,
+  mapReportToEngineRun,
+  type ReportingEngine,
+} from "../engine-run/engine-run.ts";
 import { runnerFailuresSchema } from "../runner-module/runner-failure-schema.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import { loadRunnerModule, runRunnerCall } from "../runner-module/runner-outcome.ts";
@@ -52,15 +56,19 @@ const createRunNamedConfiguration =
     readonly call: (input: unknown) => Promise<unknown>;
   }): RunNamedConfiguration =>
   async ({ run, names }) => {
+    const scoped = {
+      ...run,
+      judged: mapJudgedToScope({ scope: request.engine.fileScope, judged: run.judged }),
+    };
     const measured = await runRunnerCall({
       engine: request.engine.engine,
-      call: () => request.call({ run, names }),
+      call: () => request.call({ run: scoped, names }),
       schema: namedConfigurationResultSchema,
     });
     if (measured.outcome === "failed") return measured;
     const report = mapReportToEngineRun({
       engine: request.engine,
-      requested: run,
+      requested: scoped,
       report: measured.value.report,
     });
     return report.outcome === "failed"

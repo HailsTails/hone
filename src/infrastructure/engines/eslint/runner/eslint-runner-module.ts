@@ -8,6 +8,7 @@ import type {
 } from "../../../../application/ports/engine/projection-steps.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
+import { mapJudgedToBindings } from "../../../../domain/runner/judged-binding.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
 import type {
@@ -87,7 +88,7 @@ const mapToolchainFailureToRunFailure = async (request: {
   readonly run: NamedEngineRunRequest;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
 }): Promise<Result<never, RunnerFailures>> => {
-  const eslintBindings = createEslintBindings(request.run);
+  const eslintBindings = createEslintBindings({ bindings: mapJudgedToBindings(request.run) });
   const projected =
     eslintBindings.outcome === "failed"
       ? eslintBindings

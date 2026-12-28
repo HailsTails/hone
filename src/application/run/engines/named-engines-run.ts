@@ -63,10 +63,12 @@ export const mapEnginesRequestToRunRequest = (
 ): NamedEngineRunRequest => ({
   repoRoot: request.repoRoot,
   installRoot: request.installRoot,
-  files: typescriptFilesOf({ tracked: request.tree.tracked }),
+  judged: request.settings.selection.selected.map(({ binding }) => ({
+    binding,
+    files: request.tree.tracked,
+  })),
   trackedPaths: request.tree.tracked,
   uncheckedPaths: request.tree.unchecked,
-  bindings: request.settings.selection.selected.map(({ binding }) => binding),
   typedChecks: request.typedChecks,
   checks: request.checks,
   answered: request.answered,
@@ -94,7 +96,7 @@ const runSelectedEngines = async <Value>(
     CallEngine<Value> & { readonly engineRequest: NamedEngineRunRequest },
 ): Promise<Result<readonly Value[], NamedEngineFailure>> => {
   const { engineRequest } = request;
-  const selected = new Set(engineRequest.bindings.map(({ engine }) => engine));
+  const selected = new Set(engineRequest.judged.map(({ binding }) => binding.engine));
   const { installRoot, moduleExtension, modules, path } = request;
   const outcomes = await Promise.all(
     [...selected].map(async (engine) => {
@@ -250,7 +252,8 @@ export const projectNamedEngines = async (
   const { engines, engineRequest } = loaded.value;
   const outputs = projected.value.map(({ file }) => file);
   const judged = mapRequestToJudgedRequest({ engineRequest, outputs });
-  return judged.files.length === engineRequest.files.length
+  return typescriptFilesOf({ tracked: judged.trackedPaths }).length ===
+    typescriptFilesOf({ tracked: engineRequest.trackedPaths }).length
     ? projected
     : projectLoadedEngines({ engines, engineRequest: judged });
 };

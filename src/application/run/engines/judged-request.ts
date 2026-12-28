@@ -2,7 +2,7 @@ import { excludeProjectionOutputs } from "../../../domain/repository/projection-
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { NamedEngineRunRequest } from "../../ports/engine/engine-run.ts";
 
-type JudgedPaths = Pick<NamedEngineRunRequest, "files" | "trackedPaths">;
+type JudgedPaths = Pick<NamedEngineRunRequest, "judged" | "trackedPaths">;
 
 export const mapRequestToJudgedRequest = <Request extends JudgedPaths>(request: {
   readonly engineRequest: Request;
@@ -11,7 +11,10 @@ export const mapRequestToJudgedRequest = <Request extends JudgedPaths>(request: 
   const outputs = new Set(request.outputs);
   return {
     ...request.engineRequest,
-    files: excludeProjectionOutputs({ files: request.engineRequest.files, outputs }),
+    judged: request.engineRequest.judged.map(({ binding, files }) => ({
+      binding,
+      files: excludeProjectionOutputs({ files, outputs }),
+    })),
     trackedPaths: excludeProjectionOutputs({ files: request.engineRequest.trackedPaths, outputs }),
   };
 };

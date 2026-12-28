@@ -3,7 +3,6 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { ChangedFiles } from "../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type {
   BoundCheckHit,
   BoundCheckMeasurement,
@@ -15,6 +14,7 @@ import type {
   BoundFilesWithoutTypes,
   MisnamedRuleId,
 } from "../../../domain/runner/checks-run-report.ts";
+import type { JudgedBinding } from "../../../domain/runner/judged-binding.ts";
 import type { NotIncludedCause } from "../../../domain/runner/projection-cause.ts";
 import type { StaleProjectionState } from "../../../domain/runner/runner-result-types.ts";
 import type { UnprojectedFolderReport } from "../../../domain/runner/unprojected-folder.ts";
@@ -34,7 +34,7 @@ export type EngineCheck = {
 export type NamedEngineRunRequest = {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
-  readonly files: readonly RepoPath[];
+  readonly judged: readonly JudgedBinding[];
   readonly trackedPaths: readonly RepoPath[];
   readonly uncheckedPaths: readonly RepoPath[];
   readonly answered: readonly AnsweredFile[];
@@ -45,7 +45,6 @@ export type NamedEngineRunRequest = {
   readonly generated: readonly GeneratedFiles[];
   readonly fixtures: readonly FolderFixtures[];
   readonly readChangedFiles: () => ChangedFiles;
-  readonly bindings: readonly CheckBinding[];
   readonly typedChecks?: AssessingRun | undefined;
   readonly checks?: readonly EngineCheck[];
 };

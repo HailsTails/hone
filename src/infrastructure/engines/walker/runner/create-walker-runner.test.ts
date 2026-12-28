@@ -74,10 +74,7 @@ const RUN = {
   fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-} satisfies Omit<
-  NamedEngineRunRequest,
-  "bindings" | "files" | "trackedPaths" | "repoRoot" | "installRoot"
->;
+} satisfies Omit<NamedEngineRunRequest, "judged" | "trackedPaths" | "repoRoot" | "installRoot">;
 
 const DISK_READS = {
   readKind: expect.any(Function),
@@ -273,10 +270,12 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstBinding, secondBinding],
+      judged: [
+        { binding: firstBinding, files: [alpha.value, config.value] },
+        { binding: secondBinding, files: [alpha.value, config.value] },
+      ],
     });
 
     expect(runOutcome).toEqual({
@@ -351,10 +350,9 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
       uncheckedPaths: [],
-      bindings: [binding],
+      judged: [{ binding, files: [alpha.value] }],
     });
 
     assert(runOutcome.outcome === "ok");
@@ -384,10 +382,9 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot,
       installRoot,
-      files: [alpha],
       trackedPaths: [alpha, unchecked],
       uncheckedPaths: [unchecked],
-      bindings: [createTypedBinding(firstEdition.value)],
+      judged: [{ binding: createTypedBinding(firstEdition.value), files: [alpha, unchecked] }],
     });
 
     expect(report).toEqual({
@@ -438,9 +435,8 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot,
       installRoot,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
-      bindings: [createTypedBinding(firstEdition.value)],
+      judged: [{ binding: createTypedBinding(firstEdition.value), files: [alpha.value] }],
     });
 
     expect(report).toEqual({
@@ -472,9 +468,8 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot,
       installRoot,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
-      bindings: [createTypedBinding(firstEdition.value)],
+      judged: [{ binding: createTypedBinding(firstEdition.value), files: [alpha.value] }],
     });
 
     expect(report).toEqual({
@@ -511,9 +506,8 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot,
       installRoot,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
-      bindings: [createTypedBinding(firstEdition.value)],
+      judged: [{ binding: createTypedBinding(firstEdition.value), files: [alpha.value] }],
     });
 
     expect(report).toEqual({ outcome: "failed", error: [error] });
@@ -539,9 +533,8 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot,
       installRoot,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
-      bindings: [createTypedBinding(firstEdition.value)],
+      judged: [{ binding: createTypedBinding(firstEdition.value), files: [alpha.value] }],
       typedChecks: "elsewhere",
     });
 
@@ -590,10 +583,12 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstBinding, secondBinding],
+      judged: [
+        { binding: firstBinding, files: [alpha.value, config.value] },
+        { binding: secondBinding, files: [alpha.value, config.value] },
+      ],
     });
 
     expect(runOutcome).toEqual({
@@ -646,10 +641,12 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstBinding, secondBinding],
+      judged: [
+        { binding: firstBinding, files: [alpha.value, config.value] },
+        { binding: secondBinding, files: [alpha.value, config.value] },
+      ],
     });
 
     expect(read.mock.calls).toEqual([[{ path: "/repo/src/alpha.ts" }]]);
@@ -683,10 +680,12 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstBinding, secondBinding],
+      judged: [
+        { binding: firstBinding, files: [alpha.value, config.value] },
+        { binding: secondBinding, files: [alpha.value, config.value] },
+      ],
     });
 
     expect(modules.load).toHaveBeenCalledExactlyOnceWith({
@@ -734,10 +733,12 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstBinding, secondBinding],
+      judged: [
+        { binding: firstBinding, files: [alpha.value, config.value] },
+        { binding: secondBinding, files: [alpha.value, config.value] },
+      ],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
@@ -785,11 +786,17 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot,
       installRoot,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
       uncheckedPaths: [],
-      bindings: [
-        createBinding({ address: FIRST, module: "shared.ts", edition: firstEdition.value }),
+      judged: [
+        {
+          binding: createBinding({
+            address: FIRST,
+            module: "shared.ts",
+            edition: firstEdition.value,
+          }),
+          files: [alpha.value],
+        },
       ],
     });
     const [call] = createPreparedCheck.mock.calls;
@@ -829,10 +836,9 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
       testFiles,
-      bindings: [firstBinding],
+      judged: [{ binding: firstBinding, files: [alpha.value] }],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
@@ -871,10 +877,9 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
       readChangedFiles,
-      bindings: [firstBinding],
+      judged: [{ binding: firstBinding, files: [alpha.value] }],
     });
 
     expect(createPreparedCheck.mock.calls).toEqual([
@@ -925,12 +930,14 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
       uncheckedPaths: [proof.value],
       layers,
       generated,
-      bindings: [reading, other],
+      judged: [
+        { binding: reading, files: [alpha.value] },
+        { binding: other, files: [alpha.value] },
+      ],
     });
 
     expect(report.outcome).toBe("ok");
@@ -977,11 +984,13 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
       uncheckedPaths: [orderFixture.value],
       fixtures: [{ folders: ["."], names: ["testdata"] }],
-      bindings: [reading, other],
+      judged: [
+        { binding: reading, files: [alpha.value] },
+        { binding: other, files: [alpha.value] },
+      ],
     });
 
     expect(report.outcome).toBe("ok");
@@ -1022,10 +1031,9 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [escaping],
+      judged: [{ binding: escaping, files: [alpha.value, config.value] }],
     });
 
     expect(outcome).toEqual({
@@ -1083,10 +1091,12 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstBinding, secondBinding],
+      judged: [
+        { binding: firstBinding, files: [alpha.value, config.value] },
+        { binding: secondBinding, files: [alpha.value, config.value] },
+      ],
     });
 
     expect(runOutcome).toEqual({
@@ -1133,10 +1143,12 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
       uncheckedPaths: [],
-      bindings: [firstBinding, secondBinding],
+      judged: [
+        { binding: firstBinding, files: [alpha.value, config.value] },
+        { binding: secondBinding, files: [alpha.value, config.value] },
+      ],
     });
 
     expect(runOutcome).toEqual({
@@ -1190,9 +1202,8 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value],
-      bindings: [binding],
+      judged: [{ binding, files: [alpha.value] }],
     });
 
     expect(runOutcome).toEqual({
@@ -1255,11 +1266,10 @@ describe("createWalkerRunner run", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [alpha.value],
       trackedPaths: [alpha.value, config.value],
-      bindings: [
-        { ...first, pieceRoot: "/team/first" },
-        { ...second, pieceRoot: "/team/second" },
+      judged: [
+        { binding: { ...first, pieceRoot: "/team/first" }, files: [alpha.value, config.value] },
+        { binding: { ...second, pieceRoot: "/team/second" }, files: [alpha.value, config.value] },
       ],
     });
 
@@ -1327,7 +1337,7 @@ const NOTHING_HIT = {
 } as const;
 
 const runDirectiveRepository = (request: {
-  readonly bindings: readonly CheckBinding[];
+  readonly judged: NamedEngineRunRequest["judged"];
   readonly files: readonly RepoPath[];
   readonly config: RepoPath;
   readonly repoRoot: AbsolutePath;
@@ -1344,10 +1354,9 @@ const runDirectiveRepository = (request: {
     ...RUN,
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
-    files: request.files,
     trackedPaths: [...request.files, request.config],
     uncheckedPaths: [],
-    bindings: request.bindings,
+    judged: request.judged,
   });
 };
 
@@ -1392,12 +1401,15 @@ describe("createWalkerRunner run, type directives a check declares as its escape
     const directiveOutcome = await runDirectiveRepository({
       files: files.value,
       config: config.value,
-      bindings: [
-        createEscapingBinding({
-          address: FIRST,
-          escapingDirectives: [EXPECTATION, IGNORE, NOCHECK],
-          edition: firstEdition.value,
-        }),
+      judged: [
+        {
+          binding: createEscapingBinding({
+            address: FIRST,
+            escapingDirectives: [EXPECTATION, IGNORE, NOCHECK],
+            edition: firstEdition.value,
+          }),
+          files: [...files.value, config.value],
+        },
       ],
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
@@ -1448,13 +1460,23 @@ describe("createWalkerRunner run, type directives a check declares as its escape
     const directiveOutcome = await runDirectiveRepository({
       files: files.value,
       config: config.value,
-      bindings: [
-        createEscapingBinding({
-          address: FIRST,
-          escapingDirectives: [IGNORE],
-          edition: firstEdition.value,
-        }),
-        createBinding({ address: SECOND, module: "shared.ts", edition: firstEdition.value }),
+      judged: [
+        {
+          binding: createEscapingBinding({
+            address: FIRST,
+            escapingDirectives: [IGNORE],
+            edition: firstEdition.value,
+          }),
+          files: [...files.value, config.value],
+        },
+        {
+          binding: createBinding({
+            address: SECOND,
+            module: "shared.ts",
+            edition: firstEdition.value,
+          }),
+          files: [...files.value, config.value],
+        },
       ],
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
@@ -1495,17 +1517,23 @@ describe("createWalkerRunner run, type directives several bindings or conform me
     const directiveOutcome = await runDirectiveRepository({
       files: files.value,
       config: config.value,
-      bindings: [
-        createEscapingBinding({
-          address: FIRST,
-          escapingDirectives: [EXPECTATION],
-          edition: firstEdition.value,
-        }),
-        createEscapingBinding({
-          address: SECOND,
-          escapingDirectives: [EXPECTATION],
-          edition: firstEdition.value,
-        }),
+      judged: [
+        {
+          binding: createEscapingBinding({
+            address: FIRST,
+            escapingDirectives: [EXPECTATION],
+            edition: firstEdition.value,
+          }),
+          files: [...files.value, config.value],
+        },
+        {
+          binding: createEscapingBinding({
+            address: SECOND,
+            escapingDirectives: [EXPECTATION],
+            edition: firstEdition.value,
+          }),
+          files: [...files.value, config.value],
+        },
       ],
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
@@ -1571,12 +1599,15 @@ describe("createWalkerRunner run, type directives several bindings or conform me
     const directiveOutcome = await runDirectiveRepository({
       files: files.value,
       config: config.value,
-      bindings: [
-        createEscapingBinding({
-          address: FIRST,
-          escapingDirectives: ["@ts-check"],
-          edition: firstEdition.value,
-        }),
+      judged: [
+        {
+          binding: createEscapingBinding({
+            address: FIRST,
+            escapingDirectives: ["@ts-check"],
+            edition: firstEdition.value,
+          }),
+          files: [...files.value, config.value],
+        },
       ],
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,

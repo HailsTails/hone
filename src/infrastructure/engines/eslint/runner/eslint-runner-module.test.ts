@@ -50,7 +50,6 @@ const UNLOADED = {
 } as const;
 
 const NOTHING_TO_RUN = {
-  files: [],
   trackedPaths: [],
   uncheckedPaths: [],
   answered: [],
@@ -61,7 +60,7 @@ const NOTHING_TO_RUN = {
   generated: [],
   fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-  bindings: [],
+  judged: [],
 } as const;
 
 const UNREAD_SOURCES: ReusedRuleSourcesPort = {
@@ -232,8 +231,8 @@ describe("createEslintRunnerModule", () => {
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       uncheckedPaths: [],
       projectionKind: "mjs",
-      bindings: [],
-    } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
+      judged: [],
+    } satisfies Omit<NamedEslintRunRequest, "trackedPaths" | "repoRoot" | "installRoot">;
 
     const createTeamCheckRun = (request: {
       readonly repoRoot: AbsolutePath;
@@ -248,7 +247,6 @@ describe("createEslintRunnerModule", () => {
         ...RUN,
         repoRoot: request.repoRoot,
         installRoot: request.installRoot,
-        files: [request.file],
         trackedPaths: [request.file],
         checks: [
           {
@@ -257,17 +255,20 @@ describe("createEslintRunnerModule", () => {
             engines: [{ name: request.engine }],
           },
         ],
-        bindings: [
+        judged: [
           {
-            address: "team-only#max-params",
-            ruleSet: { name: request.ruleSet },
-            engine: request.engine,
-            checkOptions: { kind: "piece" },
-            pieceRoot: "/repo/rules/max-params",
-            settings: { pluginNamespace: "acme", reuses: request.reuses, rule: "max-params" },
-            anchor: { kind: "file" },
-            settingValues: {},
-            edition: request.edition,
+            binding: {
+              address: "team-only#max-params",
+              ruleSet: { name: request.ruleSet },
+              engine: request.engine,
+              checkOptions: { kind: "piece" },
+              pieceRoot: "/repo/rules/max-params",
+              settings: { pluginNamespace: "acme", reuses: request.reuses, rule: "max-params" },
+              anchor: { kind: "file" },
+              settingValues: {},
+              edition: request.edition,
+            },
+            files: [request.file],
           },
         ],
       };
@@ -549,7 +550,6 @@ describe("createEslintRunnerModule", () => {
         ...RUN,
         repoRoot: repoRoot.value,
         installRoot: installRoot.value,
-        files: [aFile.value],
         trackedPaths: [aFile.value],
         uncheckedPaths: [],
       });

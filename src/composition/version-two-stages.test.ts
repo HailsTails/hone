@@ -638,14 +638,16 @@ describe("createVersionTwoStages", () => {
     assert.isDefined(first);
     const [handed] = first;
 
-    expect({ outcome, otherRuns, checks: handed.checks, files: handed.files }).toEqual({
+    expect({ outcome, otherRuns, checks: handed.checks, judged: handed.judged }).toEqual({
       outcome: {
         outcome: "failed",
         error: { context: "engines", failure },
       },
       otherRuns: [],
       checks: [check],
-      files: ["src/clock.ts"],
+      judged: [
+        { binding: { ...clockBinding, edition: firstEdition.value }, files: ["src/clock.ts"] },
+      ],
     });
   });
 

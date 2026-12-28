@@ -15,10 +15,12 @@ import type {
   RunnerLocation,
   RunnerModuleOf,
 } from "../../../../application/ports/engine/runner-location.ts";
+import { typescriptFilesOf } from "../../../../domain/repository/checked-tree.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import { createBoundObservations } from "../../../../domain/runner/checked-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
+import type { JudgedBinding } from "../../../../domain/runner/judged-binding.ts";
 import {
   checksProjectResultSchema,
   decodeUnscopedChecksReport,
@@ -62,12 +64,21 @@ export const createRunnerLoader =
       : { outcome: "ok", value: loaded.value.namedChecksRunner };
   };
 
-const filesInScope = (scope: ParsedNamedRunner["fileScope"], request: NamedEngineRunRequest) =>
-  scope === "tracked" ? request.trackedPaths : request.files;
+export const mapJudgedToScope = (request: {
+  readonly scope: RunnerFileScope;
+  readonly judged: readonly JudgedBinding[];
+}): readonly JudgedBinding[] =>
+  request.judged.map(({ binding, files }) => ({
+    binding,
+    files: request.scope === "tracked" ? files : typescriptFilesOf({ tracked: files }),
+  }));
 
 const mapCallToRunnerRequest = (call: NamedEngineCall): NamedEngineRunRequest => ({
   ...call.request,
-  bindings: call.request.bindings.filter(({ engine }) => engine === call.engine),
+  judged: mapJudgedToScope({
+    scope: call.runner.fileScope,
+    judged: call.request.judged.filter(({ binding }) => binding.engine === call.engine),
+  }),
 });
 
 export type ReportingEngine = {
@@ -82,11 +93,9 @@ export const mapReportToEngineRun = (request: {
   readonly report: NamedChecksRunReport;
 }): NamedOutcome<NamedEngineRun> => {
   const { engine, requested, report } = request;
-  const files = filesInScope(engine.fileScope, requested);
-  const checked = createBoundObservations({
-    requested: { ...requested, files },
-    report,
-  });
+  const judged = mapJudgedToScope({ scope: engine.fileScope, judged: requested.judged });
+  const files = [...new Set(judged.flatMap((judgedBinding) => judgedBinding.files))];
+  const checked = createBoundObservations({ requested: { judged }, report });
   if (checked.outcome === "failed") {
     return createRunnerFailed({ engine: engine.engine, failures: [checked.error] });
   }
@@ -144,13 +153,7 @@ const bindRunner = (location: NamedEngineLocation, runner: ParsedNamedRunner) =>
   });
   return {
     run: (request: NamedEngineRunRequest): Promise<NamedOutcome<NamedEngineRun>> =>
-      runNamedEngine(
-        createCall(
-          engine === "walker"
-            ? { ...request, trackedPaths: filesInScope(runner.fileScope, request) }
-            : request,
-        ),
-      ),
+      runNamedEngine(createCall(request)),
     project: (request: NamedEngineRunRequest) => projectNamedEngine(createCall(request)),
   };
 };

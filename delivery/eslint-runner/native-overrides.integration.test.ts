@@ -141,23 +141,25 @@ describe.each<EslintLineRow>([
     generated: [],
     fixtures: [],
     repoRoot: request.repo,
-    files: [request.keptFile],
     trackedPaths: [request.keptFile],
-    bindings: [
+    judged: [
       {
-        address: "authored-class-or-this#class-keyword",
-        ruleSet: TOOL_RULE_SET,
-        engine: "eslint",
-        checkOptions: { kind: "piece" },
-        anchor: { kind: "keyword", keyword: "class" },
-        pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
-        settings: {
-          pluginNamespace: "hone",
-          pluginModule: "class-authoring.ts",
-          rule: "no-class-authoring",
+        binding: {
+          address: "authored-class-or-this#class-keyword",
+          ruleSet: TOOL_RULE_SET,
+          engine: "eslint",
+          checkOptions: { kind: "piece" },
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+          settings: {
+            pluginNamespace: "hone",
+            pluginModule: "class-authoring.ts",
+            rule: "no-class-authoring",
+          },
+          settingValues: {},
+          edition: request.edition,
         },
-        settingValues: {},
-        edition: request.edition,
+        files: [request.keptFile],
       },
     ],
     answered: [

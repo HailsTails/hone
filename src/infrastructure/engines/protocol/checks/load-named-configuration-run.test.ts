@@ -7,6 +7,9 @@ import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.
 import { areAbsolutePaths } from "../../../../domain/repository/absolute-paths.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
+import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
+import type { LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import type { ProjectedRunNames } from "./checks-runner-types.ts";
 import { createNamedConfigurationRunLoader } from "./load-named-configuration-run.ts";
@@ -32,8 +35,19 @@ const RUN = {
   fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   uncheckedPaths: [],
-  bindings: [],
-} satisfies Omit<NamedEngineRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
+  judged: [],
+} satisfies Omit<NamedEngineRunRequest, "trackedPaths" | "repoRoot" | "installRoot">;
+
+const ESLINT_BINDING = {
+  address: "leftover-debugging#debug-statement",
+  ruleSet: "hone",
+  engine: "eslint",
+  anchor: { kind: "file" },
+  pieceRoot: "/install/pieces/debug-statement",
+  settings: {},
+  settingValues: {},
+  checkOptions: { kind: "piece" },
+} satisfies Omit<LintCheckBinding, "edition">;
 
 const NAMES = {
   settingsFile: "disciplines.json",
@@ -63,12 +77,15 @@ describe("createNamedConfigurationRunLoader", () => {
     assert(file.outcome === "ok");
     const configuration = createRepoPath("disciplines.eslint.mjs");
     assert(configuration.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const run = {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [file.value],
       trackedPaths: [file.value],
+      judged: [{ binding, files: [file.value] }],
     };
     const names = { ...NAMES, configuration: configuration.value };
     const namedConfigurationRun = vi.fn().mockResolvedValue({
@@ -104,23 +121,21 @@ describe("createNamedConfigurationRunLoader", () => {
   it("reports the run under named configuration files as ESLint's engine run", async () => {
     const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
     assert(areAbsolutePaths(roots));
-    const file = createRepoPath("src/a.ts");
-    assert(file.outcome === "ok");
-    const configuration = createRepoPath("disciplines.eslint.mjs");
-    assert(configuration.outcome === "ok");
+    const paths = { file: "src/a.ts", configuration: "disciplines.eslint.mjs" };
+    assert(areRepoPaths(paths));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const run = {
       ...RUN,
       ...roots,
-      files: [file.value],
-      trackedPaths: [file.value],
+      trackedPaths: [paths.file],
+      judged: [{ binding, files: [paths.file] }],
     };
-    const names = { ...NAMES, configuration: configuration.value };
+    const names = { ...NAMES, configuration: paths.configuration };
     const namedConfigurationRun = vi.fn().mockResolvedValue({
       outcome: "ok",
-      value: {
-        report: CURRENT_REPORT,
-        unappliedSlices: ["packages/b"],
-      },
+      value: { report: CURRENT_REPORT, unappliedSlices: ["packages/b"] },
     });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
@@ -174,7 +189,6 @@ describe("createNamedConfigurationRunLoader", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [file.value],
       trackedPaths: [file.value],
     };
     const names = { ...NAMES, configuration: configuration.value };
@@ -231,7 +245,6 @@ describe("createNamedConfigurationRunLoader", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [file.value],
       trackedPaths: [file.value],
     };
     const names = { ...NAMES, configuration: configuration.value };
@@ -323,7 +336,6 @@ describe("createNamedConfigurationRunLoader", () => {
       ...RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [file.value],
       trackedPaths: [file.value],
     };
     const names = { ...NAMES, configuration: configuration.value };

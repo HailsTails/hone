@@ -73,7 +73,10 @@ describe("mapRunToGeneratedScope", () => {
     const scoped = mapRunToGeneratedScope({
       run,
       requested: {
-        bindings: [reading, other],
+        judged: [
+          { binding: reading, files: [client, order] },
+          { binding: other, files: [client, order] },
+        ],
         generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       },
     });
@@ -137,7 +140,7 @@ describe("mapRunToGeneratedScope", () => {
     const scoped = mapRunToGeneratedScope({
       run,
       requested: {
-        bindings: [reading],
+        judged: [{ binding: reading, files: [client.value, order.value] }],
         generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       },
     });
@@ -162,7 +165,7 @@ describe("mapRunToGeneratedScope", () => {
 
     const scoped = mapRunToGeneratedScope({
       run,
-      requested: { bindings: [reading], generated: [] },
+      requested: { judged: [{ binding: reading, files: [client.value] }], generated: [] },
     });
 
     expect(scoped).toEqual(run);

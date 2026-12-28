@@ -10,6 +10,7 @@ import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
+import type { CheckBinding } from "../../src/domain/runner/check-binding.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
@@ -163,23 +164,21 @@ describe.each([
       slices: [],
     };
 
-    const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => [
-      {
-        address: "authored-class-or-this#class-keyword",
-        ruleSet: TOOL_RULE_SET,
-        engine: "eslint",
-        checkOptions: { kind: "piece" },
-        anchor: { kind: "keyword", keyword: "class" },
-        pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
-        settings: {
-          pluginNamespace: "hone",
-          pluginModule: "class-authoring.ts",
-          rule: "no-class-authoring",
-        },
-        settingValues: {},
-        edition,
+    const createClassBinding = (edition: Edition): CheckBinding => ({
+      address: "authored-class-or-this#class-keyword",
+      ruleSet: TOOL_RULE_SET,
+      engine: "eslint",
+      checkOptions: { kind: "piece" },
+      anchor: { kind: "keyword", keyword: "class" },
+      pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+      settings: {
+        pluginNamespace: "hone",
+        pluginModule: "class-authoring.ts",
+        rule: "no-class-authoring",
       },
-    ];
+      settingValues: {},
+      edition,
+    });
 
     const createLineRunner = (request: {
       readonly toolchainModules: EslintToolchainModules;
@@ -304,9 +303,8 @@ describe.each([
       const request: NamedEslintRunRequest = {
         ...MJS_RUN,
         repoRoot: repo,
-        files: [checkedFile.value],
         trackedPaths: [checkedFile.value, ...tracked.value],
-        bindings: createBindings(edition.value),
+        judged: [{ binding: createClassBinding(edition.value), files: [checkedFile.value] }],
         answered: [],
       };
       const projected = await runner.project(request);

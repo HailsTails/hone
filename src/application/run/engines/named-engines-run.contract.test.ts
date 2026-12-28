@@ -168,7 +168,7 @@ const ESLINT_RUN_REQUEST = {
   readChangedFiles: READ_CHANGED_FILES,
 } satisfies Omit<
   NamedEngineRunRequest,
-  "bindings" | "repoRoot" | "installRoot" | "files" | "trackedPaths" | "answered"
+  "judged" | "repoRoot" | "installRoot" | "trackedPaths" | "answered"
 >;
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
@@ -310,7 +310,7 @@ describe("runNamedEngines", () => {
     });
   });
 
-  it("asks the engine to run its checks with the TypeScript files, the tracked paths, the catalogue's checks, the bindings and the files records answer", async () => {
+  it("asks the engine to run its checks with every tracked file under each binding, the tracked paths, the catalogue's checks, the bindings and the files records answer", async () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const install = createAbsoluteRoot(INSTALL);
@@ -328,8 +328,7 @@ describe("runNamedEngines", () => {
       ...ESLINT_RUN_REQUEST,
       repoRoot: repo.value,
       installRoot: install.value,
-      bindings: [eslintBinding],
-      files: [source.value],
+      judged: [{ binding: eslintBinding, files: [source.value, readme.value] }],
       trackedPaths: [source.value, readme.value],
       answered: [{ ruleSet: "hone", symptom: "claimed-type", file: source.value }],
     };
@@ -384,8 +383,7 @@ describe("runNamedEngines", () => {
       ...ESLINT_RUN_REQUEST,
       repoRoot: repo.value,
       installRoot: install.value,
-      bindings: [eslintBinding],
-      files: [source.value],
+      judged: [{ binding: eslintBinding, files: [source.value, readme.value] }],
       trackedPaths: [source.value, readme.value],
       answered: [],
     };
@@ -419,7 +417,7 @@ describe("runNamedEngines", () => {
     });
     expect(engine.projectChecks).toHaveBeenCalledExactlyOnceWith({
       ...eslintRunRequest,
-      files: [source.value, file.value],
+      judged: [{ binding: eslintBinding, files: [source.value, readme.value, file.value] }],
       trackedPaths: [source.value, readme.value, file.value],
       uncheckedPaths: [],
     });
@@ -438,8 +436,7 @@ describe("runNamedEngines", () => {
       ...ESLINT_RUN_REQUEST,
       repoRoot: repo.value,
       installRoot: install.value,
-      bindings: [eslintBinding],
-      files: [],
+      judged: [{ binding: eslintBinding, files: [] }],
       trackedPaths: [],
       answered: [],
     };

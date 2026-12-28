@@ -84,7 +84,7 @@ const PLAIN_RUN_REQUEST = {
   fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   uncheckedPaths: [],
-} satisfies Omit<NamedEngineRunRequest, "bindings" | "files" | "trackedPaths" | "repoRoot">;
+} satisfies Omit<NamedEngineRunRequest, "judged" | "trackedPaths" | "repoRoot">;
 
 const INCLUDED_WITH_ONE_SITE = {
   state: "included",
@@ -143,11 +143,13 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       ...PLAIN_RUN_REQUEST,
       repoRoot: repoRoot.value,
-      files: [file.value],
       trackedPaths: [file.value],
-      bindings: [
-        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
-        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      judged: [
+        { binding: { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value }, files: [file.value] },
+        {
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+          files: [file.value],
+        },
       ],
     });
 
@@ -258,11 +260,13 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       ...PLAIN_RUN_REQUEST,
       repoRoot: repoRoot.value,
-      files: [file.value],
       trackedPaths: [packageFile.value, file.value, config.value],
-      bindings: [
-        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
-        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      judged: [
+        { binding: { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value }, files: [file.value] },
+        {
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+          files: [file.value],
+        },
       ],
     });
 
@@ -581,12 +585,14 @@ describe("createOxlintRunner", () => {
     const request = {
       ...PLAIN_RUN_REQUEST,
       repoRoot: repoRoot.value,
-      files: [file.value],
       trackedPaths: [config.value, file.value],
       uncheckedPaths: [],
-      bindings: [
-        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
-        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      judged: [
+        { binding: { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value }, files: [file.value] },
+        {
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+          files: [file.value],
+        },
       ],
     };
     const plan = await createProjectionPlan(request);
@@ -627,14 +633,16 @@ describe("createOxlintRunner", () => {
     const request = {
       ...PLAIN_RUN_REQUEST,
       repoRoot: absolutePathSchema.parse("C:/repo"),
-      files: [file],
       trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
       typedChecks: "elsewhere" as const,
-      bindings: [
+      judged: [
         {
-          ...EXPLICIT_ANY_BINDING,
-          settings: { rule: "typescript/no-floating-promises" },
-          edition: FIRST_EDITION,
+          binding: {
+            ...EXPLICIT_ANY_BINDING,
+            settings: { rule: "typescript/no-floating-promises" },
+            edition: FIRST_EDITION,
+          },
+          files: [file],
         },
       ],
     };
@@ -691,11 +699,13 @@ describe("createOxlintRunner", () => {
     const request = {
       ...PLAIN_RUN_REQUEST,
       repoRoot: repoRoot.value,
-      files: [file.value],
       trackedPaths: [config.value, file.value],
-      bindings: [
-        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
-        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      judged: [
+        { binding: { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value }, files: [file.value] },
+        {
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+          files: [file.value],
+        },
       ],
     };
     const plan = await createProjectionPlan(request);
@@ -745,16 +755,18 @@ describe("createOxlintRunner", () => {
     const request = {
       ...PLAIN_RUN_REQUEST,
       repoRoot: absolutePathSchema.parse("C:/repo"),
-      files: [file],
       trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
-      bindings: [
-        { ...EXPLICIT_ANY_BINDING, edition: FIRST_EDITION },
+      judged: [
+        { binding: { ...EXPLICIT_ANY_BINDING, edition: FIRST_EDITION }, files: [file] },
         {
-          ...EXPLICIT_ANY_BINDING,
-          address: "acme/unhandled-promise#floating-promise" as const,
-          ruleSet: { name: acme.value },
-          settings: { rule: "typescript/no-floating-promises" },
-          edition: FIRST_EDITION,
+          binding: {
+            ...EXPLICIT_ANY_BINDING,
+            address: "acme/unhandled-promise#floating-promise" as const,
+            ruleSet: { name: acme.value },
+            settings: { rule: "typescript/no-floating-promises" },
+            edition: FIRST_EDITION,
+          },
+          files: [file],
         },
       ],
     };
@@ -811,10 +823,11 @@ describe("createOxlintRunner", () => {
     const request = {
       ...PLAIN_RUN_REQUEST,
       repoRoot: repoRoot.value,
-      files: [file.value],
       trackedPaths: [config.value, file.value],
       uncheckedPaths: [],
-      bindings: [{ ...NAMING_BINDING, edition: firstEdition.value }],
+      judged: [
+        { binding: { ...NAMING_BINDING, edition: firstEdition.value }, files: [file.value] },
+      ],
     };
     const plan = await createProjectionPlan(request);
     assert(plan.outcome === "ok");
@@ -860,9 +873,8 @@ describe("createOxlintRunner", () => {
     const request = {
       ...PLAIN_RUN_REQUEST,
       repoRoot: absolutePathSchema.parse(REPO_ROOT),
-      files: [file],
       trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
-      bindings: [{ ...NAMING_BINDING, edition: FIRST_EDITION }],
+      judged: [{ binding: { ...NAMING_BINDING, edition: FIRST_EDITION }, files: [file] }],
     };
     const plan = await createProjectionPlan(request);
     assert(plan.outcome === "ok");
@@ -940,11 +952,13 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       ...PLAIN_RUN_REQUEST,
       repoRoot: root.value,
-      files: [file.value],
       trackedPaths: [config.value, file.value],
-      bindings: [
-        { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value },
-        { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+      judged: [
+        { binding: { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value }, files: [file.value] },
+        {
+          binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+          files: [file.value],
+        },
       ],
     });
 
@@ -998,9 +1012,8 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       ...PLAIN_RUN_REQUEST,
       repoRoot: root.value,
-      files: [file],
       trackedPaths: [config, file],
-      bindings: [{ ...PARAMETER_COUNT_BINDING, edition: FIRST_EDITION }],
+      judged: [{ binding: { ...PARAMETER_COUNT_BINDING, edition: FIRST_EDITION }, files: [file] }],
     });
 
     expect(report).toEqual({
@@ -1086,9 +1099,13 @@ describe("createOxlintRunner", () => {
       const report = await runner.run({
         ...PLAIN_RUN_REQUEST,
         repoRoot: root.value,
-        files: [file.value],
         trackedPaths: [rootConfig.value, packageConfig.value, file.value],
-        bindings: [{ ...PARAMETER_COUNT_BINDING, edition: firstEdition.value }],
+        judged: [
+          {
+            binding: { ...PARAMETER_COUNT_BINDING, edition: firstEdition.value },
+            files: [file.value],
+          },
+        ],
       });
 
       expect(report).toEqual({ outcome: "ok", value: expected });
@@ -1147,10 +1164,16 @@ describe("createOxlintRunner", () => {
         ...PLAIN_RUN_REQUEST,
         repoRoot: repoRoot.value,
         testFiles,
-        files: [test.value, production.value],
         trackedPaths: [config.value, test.value, production.value],
-        bindings: [
-          { ...EXPLICIT_ANY_BINDING, edition: firstEdition.value, scope: "tests" as const },
+        judged: [
+          {
+            binding: {
+              ...EXPLICIT_ANY_BINDING,
+              edition: firstEdition.value,
+              scope: "tests" as const,
+            },
+            files: [test.value, production.value],
+          },
         ],
       };
       const plan = await createProjectionPlan(request);
@@ -1200,9 +1223,8 @@ describe("createOxlintRunner", () => {
       ...PLAIN_RUN_REQUEST,
       typedChecks: "this-run",
       repoRoot: absolutePathSchema.parse("C:/repo"),
-      files: [file],
       trackedPaths: [repoPathSchema.parse(".oxlintrc.json"), file],
-      bindings: [FLOATING_PROMISE_BINDING],
+      judged: [{ binding: FLOATING_PROMISE_BINDING, files: [file] }],
     });
 
     expect(report).toEqual({ outcome: "failed", error: [unloadable] });
@@ -1379,9 +1401,10 @@ describe("createOxlintRunner", () => {
     const report = await runner.run({
       ...PLAIN_RUN_REQUEST,
       repoRoot: repoRoot.value,
-      files: [file.value],
       trackedPaths: [file.value],
-      bindings: [],
+      judged: [
+        { binding: { ...EXPLICIT_ANY_BINDING, edition: FIRST_EDITION }, files: [file.value] },
+      ],
     });
 
     expect(report).toEqual({

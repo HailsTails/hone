@@ -9,6 +9,7 @@ import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/rule-set-facts.ts";
+import type { CheckBinding } from "../../src/domain/runner/check-binding.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
@@ -156,23 +157,21 @@ const WRITTEN_ROUTE_REPOSITORY = [
   WRITTEN,
 ];
 
-const createClassBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => [
-  {
-    address: CLASS_CHECK,
-    ruleSet: TOOL_RULE_SET,
-    engine: "eslint",
-    checkOptions: { kind: "piece" },
-    anchor: { kind: "keyword", keyword: "class" },
-    pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
-    settings: {
-      pluginNamespace: "hone",
-      pluginModule: "class-authoring.ts",
-      rule: "no-class-authoring",
-    },
-    settingValues: {},
-    edition,
+const createClassBinding = (edition: Edition): CheckBinding => ({
+  address: CLASS_CHECK,
+  ruleSet: TOOL_RULE_SET,
+  engine: "eslint",
+  checkOptions: { kind: "piece" },
+  anchor: { kind: "keyword", keyword: "class" },
+  pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
+  settings: {
+    pluginNamespace: "hone",
+    pluginModule: "class-authoring.ts",
+    rule: "no-class-authoring",
   },
-];
+  settingValues: {},
+  edition,
+});
 
 const createRouteRunner = (request: {
   readonly eslint: EslintPlatformPorts["eslint"];
@@ -230,7 +229,7 @@ describe.each([
     });
     const projectionFiles = createEslintProjectionFiles();
     const routeRunner = createRouteRunner({ eslint, projectionFiles });
-    const bindings = createClassBindings(firstEdition.value);
+    const binding = createClassBinding(firstEdition.value);
     const routeFile = createRepoPath("route/[id].ts");
     assert(routeFile.outcome === "ok");
     const literalFile = createRepoPath("route/i.ts");
@@ -246,9 +245,8 @@ describe.each([
     const outcome = await routeRunner.run({
       ...RUN,
       repoRoot: repo,
-      files,
       trackedPaths: files,
-      bindings,
+      judged: [{ binding: binding, files: files }],
       answered: [classAnswer],
     });
 
@@ -276,7 +274,7 @@ describe.each([
     });
     const projectionFiles = createEslintProjectionFiles();
     const routeRunner = createRouteRunner({ eslint, projectionFiles });
-    const bindings = createClassBindings(firstEdition.value);
+    const binding = createClassBinding(firstEdition.value);
     const paths = everyOk({
       entries: ["route/[id].ts", "route/i.ts"] as const,
       resolve: createRepoPath,
@@ -286,9 +284,8 @@ describe.each([
     const outcome = await routeRunner.run({
       ...RUN,
       repoRoot: repo,
-      files: paths.value,
       trackedPaths: paths.value,
-      bindings,
+      judged: [{ binding: binding, files: paths.value }],
       answered: [],
     });
 

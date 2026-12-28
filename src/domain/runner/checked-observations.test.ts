@@ -31,8 +31,7 @@ describe("createBoundObservations", () => {
     assert(acme.outcome === "ok");
     const ruleSet = { name: acme.value };
     const requested = {
-      files: [file.value],
-      bindings: [{ ...BINDING, ruleSet, edition: edition.value }],
+      judged: [{ binding: { ...BINDING, ruleSet, edition: edition.value }, files: [file.value] }],
     };
     const hit: CheckHit = {
       check: BINDING.address,
@@ -77,7 +76,9 @@ describe("createBoundObservations", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const ruleSet = { name: acme.value };
-    const requested = { files: [], bindings: [{ ...BINDING, ruleSet, edition: edition.value }] };
+    const requested = {
+      judged: [{ binding: { ...BINDING, ruleSet, edition: edition.value }, files: [] }],
+    };
     const stopped: FilesWithoutTypes = {
       reason: "program-failed",
       stop: {
@@ -117,7 +118,7 @@ describe("createBoundObservations", () => {
     };
 
     const checked = createBoundObservations({
-      requested: { files: [], bindings: [] },
+      requested: { judged: [] },
       report: { ...NOTHING_REPORTED, withoutTypes: [loose] },
     });
 
@@ -137,7 +138,9 @@ describe("createBoundObservations", () => {
     assert(other.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
+    const requested = {
+      judged: [{ binding: { ...BINDING, edition: edition.value }, files: [file.value] }],
+    };
     const measured: CheckMeasurement[] = [{ check: BINDING.address, file: other.value }];
 
     const checked = createBoundObservations({
@@ -165,7 +168,9 @@ describe("createBoundObservations", () => {
     const { file, beside } = paths;
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [file], bindings: [{ ...BINDING, edition: edition.value }] };
+    const requested = {
+      judged: [{ binding: { ...BINDING, edition: edition.value }, files: [file] }],
+    };
     const hits: CheckHit[] = [
       {
         check: BINDING.address,
@@ -199,7 +204,9 @@ describe("createBoundObservations", () => {
     assert(file.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
+    const requested = {
+      judged: [{ binding: { ...BINDING, edition: edition.value }, files: [file.value] }],
+    };
     const nativeExceptions: CheckNativeException[] = [
       { kind: "ignore", check: "branch-in-a-test#test-body", file: file.value },
     ];
@@ -226,7 +233,9 @@ it("refuses an applicability claim outside the requested files", () => {
   assert(outside.outcome === "ok");
   const edition = createEdition("1");
   assert(edition.outcome === "ok");
-  const requested = { files: [file.value], bindings: [{ ...BINDING, edition: edition.value }] };
+  const requested = {
+    judged: [{ binding: { ...BINDING, edition: edition.value }, files: [file.value] }],
+  };
   const report = {
     hits: [],
     nativeExceptions: [],

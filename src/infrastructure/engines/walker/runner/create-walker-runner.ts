@@ -11,6 +11,7 @@ import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts"
 import type { AlongsideFile, SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
+import { mapJudgedToBindings } from "../../../../domain/runner/judged-binding.ts";
 import {
   mapFailureToFailures,
   type RunnerOutcome,
@@ -314,7 +315,7 @@ const runOverRepository = (request: {
   };
   return preparePieces({
     ports: request.ports,
-    bindings: request.run.bindings,
+    bindings: mapJudgedToBindings(request.run),
     repository,
     mapBindingsToConventions: createConventionsByReaders({
       layers: request.run.layers,
@@ -331,7 +332,7 @@ const runOverRepository = (request: {
     return mapPreparedToReport({
       ports: request.ports,
       prepared: prepared.value,
-      bindings: request.run.bindings,
+      bindings: mapJudgedToBindings(request.run),
       files,
       typed: {
         files: files.filter(({ file }) => !unchecked.has(file)),

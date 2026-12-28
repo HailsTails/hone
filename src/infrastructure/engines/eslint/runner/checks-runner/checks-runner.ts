@@ -26,6 +26,10 @@ import type {
   ChecksProjectionProblem,
   ChecksSliceProblem,
 } from "../../../../../domain/runner/checks-run-report.ts";
+import {
+  mapJudgedToBindings,
+  mapJudgedToFiles,
+} from "../../../../../domain/runner/judged-binding.ts";
 import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
 import {
   mapFailureToFailures,
@@ -314,7 +318,7 @@ const buildGovernancePlugin = async (request: {
       selectedRuleIds: new Set(request.projected.map(({ ruleId }) => ruleId)),
       reusedRules: request.reusedRules,
     }),
-    editionFor: mapBindingsToEditionFor({ bindings: request.run.bindings }),
+    editionFor: mapBindingsToEditionFor({ bindings: mapJudgedToBindings(request.run) }),
   });
   return plugin.outcome === "failed"
     ? createToolFault({ fault: plugin.error })
@@ -797,7 +801,7 @@ const runSelectedRules = async (
   const linted = gatheredOutcomes({
     outcomes: await Promise.all(
       createFolderGroups({
-        entries: run.files.map((file) => ({ file })),
+        entries: mapJudgedToFiles(run).map((file) => ({ file })),
         rules: request.selected,
       }).map(({ entries, rules }) =>
         ports.eslint
@@ -974,7 +978,7 @@ const readRunFiles = (
 ): Promise<Outcome<ConfiguredFiles>> =>
   readConfiguredFiles({
     query: request.query,
-    files: request.run.files,
+    files: mapJudgedToFiles(request.run),
     ruleIds: request.projectionSelected.map((entry) => entry.ruleId),
     location: {
       path: request.ports.path,
@@ -1052,7 +1056,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
   const reach = request.readProjectionReach({
     ...inspected,
     trackedPaths: request.run.trackedPaths,
-    files: request.run.files,
+    files: mapJudgedToFiles(request.run),
     settingsFile,
     lookup: request.lookup,
   });
@@ -1136,7 +1140,7 @@ const loadPlugins = async (
 const createProjectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> => {
   const { run } = request;
   const checks = run.checks ?? [];
-  const eslintBindings = createEslintBindings(run);
+  const eslintBindings = createEslintBindings({ bindings: mapJudgedToBindings(run) });
   if (eslintBindings.outcome === "failed") {
     return {
       outcome: "failed",
@@ -1202,7 +1206,7 @@ const createProjectedFiles = (request: {
   readonly platform: EslintPlatformPorts;
   readonly projectionFiles: EslintProjectionFiles;
 }): Outcome<readonly ProjectionEntry[]> => {
-  const eslintBindings = createEslintBindings(request.run);
+  const eslintBindings = createEslintBindings({ bindings: mapJudgedToBindings(request.run) });
   if (eslintBindings.outcome === "failed") {
     return {
       outcome: "failed",

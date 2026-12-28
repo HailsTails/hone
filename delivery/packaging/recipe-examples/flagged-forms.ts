@@ -68,10 +68,9 @@ const readDiskHits = async (
   const report = await runner.run({
     repoRoot,
     installRoot: repoRoot,
-    files,
+    judged: listNewestBindings(request).map((binding) => ({ binding, files })),
     trackedPaths: files,
     uncheckedPaths: [],
-    bindings: listNewestBindings(request),
     answered: [],
     declaredConfigRoots: [],
     declaredConfigLookup: undefined,

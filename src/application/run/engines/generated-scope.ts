@@ -6,11 +6,13 @@ import type { NamedEngineRun, NamedEngineRunRequest } from "../../ports/engine/e
 
 export const mapRunToGeneratedScope = (request: {
   readonly run: NamedEngineRun;
-  readonly requested: Pick<NamedEngineRunRequest, "bindings" | "generated">;
+  readonly requested: Pick<NamedEngineRunRequest, "judged" | "generated">;
 }): NamedEngineRun => {
   const { run } = request;
   const reading = {
-    readers: createGeneratedReaders({ checks: request.requested.bindings }),
+    readers: createGeneratedReaders({
+      checks: request.requested.judged.map(({ binding }) => binding),
+    }),
     generated: request.requested.generated,
   };
   const measured = Map.groupBy(run.measured, (pair) =>

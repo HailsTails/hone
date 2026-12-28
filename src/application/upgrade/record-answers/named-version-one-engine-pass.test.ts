@@ -322,7 +322,6 @@ const WALKER_JUDGED_LOOP = {
 };
 
 const EMPTY_TREE_RUN = {
-  files: [],
   trackedPaths: [],
   uncheckedPaths: [],
   answered: [],
@@ -333,7 +332,7 @@ const EMPTY_TREE_RUN = {
   generated: [],
   fixtures: DEFAULT_CONVENTIONS.fixtures,
   readChangedFiles: expect.any(Function),
-} satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot" | "checks">;
+} satisfies Omit<NamedEngineRunRequest, "judged" | "repoRoot" | "installRoot" | "checks">;
 
 const ESLINT_JUDGED_RUN = {
   ...EMPTY_TREE_RUN,
@@ -344,7 +343,7 @@ const ESLINT_JUDGED_RUN = {
       engines: [{ name: "eslint" }],
     },
   ],
-} satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
+} satisfies Omit<NamedEngineRunRequest, "judged" | "repoRoot" | "installRoot">;
 
 describe("createNamedVersionOneEnginePass", () => {
   it("refuses a legacy selection whose clause cannot be matched to a named check", async () => {
@@ -433,7 +432,7 @@ describe("createNamedVersionOneEnginePass", () => {
     expect(run).toHaveBeenCalledExactlyOnceWith({
       ...EMPTY_TREE_RUN,
       ...absolutePaths,
-      bindings: [loopBinding],
+      judged: [{ binding: loopBinding, files: [] }],
       checks: [WALKER_JUDGED_LOOP],
     });
     expect(measureVersionOne).not.toHaveBeenCalled();
@@ -538,10 +537,11 @@ describe("createNamedVersionOneEnginePass", () => {
       ...EMPTY_TREE_RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      files: [source.value],
+      judged: [
+        { binding: { ...LOOP_BINDING, edition: firstEdition.value }, files: [source.value] },
+      ],
       trackedPaths: [source.value],
       uncheckedPaths: [declaration.value],
-      bindings: [{ ...LOOP_BINDING, edition: firstEdition.value }],
       checks: [WALKER_JUDGED_LOOP],
     });
   });
@@ -593,7 +593,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...EMPTY_TREE_RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      bindings: [loopBinding],
+      judged: [{ binding: loopBinding, files: [] }],
       checks: [
         WALKER_JUDGED_LOOP,
         {
@@ -625,7 +625,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...ESLINT_JUDGED_RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      bindings: [{ ...ESLINT_LOOP_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...ESLINT_LOOP_BINDING, edition: firstEdition.value }, files: [] }],
     };
     const measureVersionOne = vi
       .fn<NamedVersionOnePassRequest["measureVersionOne"]>()
@@ -683,7 +683,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...ESLINT_JUDGED_RUN,
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      bindings: [{ ...ESLINT_LOOP_BINDING, edition: firstEdition.value }],
+      judged: [{ binding: { ...ESLINT_LOOP_BINDING, edition: firstEdition.value }, files: [] }],
     };
     const measureVersionOne = vi
       .fn<NamedVersionOnePassRequest["measureVersionOne"]>()
