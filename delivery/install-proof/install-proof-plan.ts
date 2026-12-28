@@ -763,6 +763,8 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
           kind: "exact",
           text: "wrote tools/disciplines/acme/rules/principles/repository-ready.json",
         },
+        { kind: "exact", text: "wrote tools/disciplines/acme/rules/rules/scratch-stays-out.md" },
+        { kind: "exact", text: "wrote tools/disciplines/acme/rules/rules/scratch-stays-out.json" },
         { kind: "exact", text: "wrote tools/disciplines/acme/rules/cases/changes-a-repository.md" },
         {
           kind: "exact",

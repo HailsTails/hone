@@ -16,7 +16,7 @@
     "scratch-file": {
       "title": "Scratch file",
       "group": "Repository health",
-      "mayIndicate": [{ "case": "changes-a-repository", "points": [{ "principle": "repository-ready" }] }],
+      "mayIndicate": [{ "case": "changes-a-repository", "points": [{ "rule": "scratch-stays-out" }] }],
       "breachUsuallySits": "in the source change",
       "seenBy": ["syntax"],
       "recipes": [],
@@ -24,8 +24,10 @@
     }
   },
   "cases": {
-    "changes-a-repository": { "title": "Changes a repository", "standing": "accepted", "owes": [{ "principle": "repository-ready" }] }
+    "changes-a-repository": { "title": "Changes a repository", "standing": "accepted", "owes": [{ "principle": "repository-ready" }, { "rule": "scratch-stays-out" }] }
   },
   "principles": { "repository-ready": { "title": "Repository ready" } },
-  "rules": {}
+  "rules": {
+    "scratch-stays-out": { "title": "Scratch stays out", "principle": "repository-ready", "standing": "accepted" }
+  }
 }
