@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { changeEntryOf } from "../commit-subject/conventional-subject.ts";
 import {
   channelOf,
+  createVersion,
   mapTagsToRankedReleases,
   nextVersionOf,
   mapTagsToReleaseLine,
@@ -10,7 +11,6 @@ import {
   type ReleaseSize,
   releaseSizeOf,
   type Version,
-  versionOf,
   versionText,
 } from "./release-version.ts";
 
@@ -28,9 +28,9 @@ const createPreReleaseVersion = (
   preRelease: { identifier: "pre", number: request.number },
 });
 
-describe("versionOf", () => {
+describe("createVersion", () => {
   it("reads a stable version", () => {
-    const version = versionOf({ text: "1.2.3" });
+    const version = createVersion({ text: "1.2.3" });
 
     expect(version).toEqual({
       outcome: "ok",
@@ -39,7 +39,7 @@ describe("versionOf", () => {
   });
 
   it("reads a numbered pre-release", () => {
-    const version = versionOf({ text: "0.1.0-pre.3" });
+    const version = createVersion({ text: "0.1.0-pre.3" });
 
     expect(version).toEqual({
       outcome: "ok",
@@ -48,41 +48,17 @@ describe("versionOf", () => {
   });
 
   it.each([
-    {
-      text: "1.2",
-      error: expect.stringMatching(/(?<![\w.])1\.2(?![\w+-]|\.\d)/u),
-    },
-    {
-      text: "v1.2.3",
-      error: expect.stringMatching(/(?<![\w.])v1\.2\.3(?![\w+-]|\.\d)/u),
-    },
-    {
-      text: "01.2.3",
-      error: expect.stringMatching(/(?<![\w.])01\.2\.3(?![\w+-]|\.\d)/u),
-    },
-    {
-      text: "1.2.3-pre",
-      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre(?![\w+-]|\.\d)/u),
-    },
-    {
-      text: "1.2.3-pre.01",
-      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre\.01(?![\w+-]|\.\d)/u),
-    },
-    {
-      text: "1.2.3+build.1",
-      error: expect.stringMatching(/(?<![\w.])1\.2\.3\+build\.1(?![\w+-]|\.\d)/u),
-    },
-    {
-      text: "1.2.3-pre.1.2",
-      error: expect.stringMatching(/(?<![\w.])1\.2\.3-pre\.1\.2(?![\w+-]|\.\d)/u),
-    },
-  ])("refuses $text", ({ text, error }) => {
-    const version = versionOf({ text });
+    "1.2",
+    "v1.2.3",
+    "01.2.3",
+    "1.2.3-pre",
+    "1.2.3-pre.01",
+    "1.2.3+build.1",
+    "1.2.3-pre.1.2",
+  ])("refuses %s", (text) => {
+    const version = createVersion({ text });
 
-    expect(version).toEqual({
-      outcome: "failed",
-      error,
-    });
+    expect(version).toEqual({ outcome: "failed", error: { kind: "version-unshaped", text } });
   });
 });
 
@@ -270,10 +246,7 @@ describe("mapTagsToReleaseLine", () => {
   it("fails when no tag is a release tag", () => {
     const releaseLine = mapTagsToReleaseLine({ tags: ["backup-pre1-before-rewrite", "vnext"] });
 
-    expect(releaseLine).toEqual({
-      outcome: "failed",
-      error: expect.any(String),
-    });
+    expect(releaseLine).toEqual({ outcome: "failed", error: { kind: "release-tag-missing" } });
   });
 });
 
