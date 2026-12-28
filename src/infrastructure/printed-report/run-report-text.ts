@@ -13,6 +13,7 @@ import {
 } from "../../domain/report/report-sections.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
+import type { SetAsideFolder } from "../../domain/repository/set-aside-folder.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
@@ -61,12 +62,15 @@ export type RunReportTextRequest = RunReportRequest & { readonly base: ResolvedB
 
 type SectionLines = (request: RunReportRequest) => readonly string[];
 
+const mapSetAsideFolderToLine = ({ folder, files }: SetAsideFolder): string => `${folder} ${files}`;
+
+const countSetAsideFiles = (folders: readonly SetAsideFolder[]): number =>
+  folders.reduce((files, folder) => files + folder.files, 0);
+
 const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   excluded: (request) => request.report.excluded,
-  fixtures: (request) =>
-    request.report.fixtures.map(
-      (fixtureFolder) => `${fixtureFolder.folder} ${fixtureFolder.files}`,
-    ),
+  fixtures: (request) => request.report.fixtures.map(mapSetAsideFolderToLine),
+  vendored: (request) => request.report.vendored.map(mapSetAsideFolderToLine),
   "nested-repositories": (request) =>
     request.report["nested-repositories"].map((folder) => mapNestedRepositoryToLine({ folder })),
   "not-in-git": (request) =>
@@ -164,8 +168,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
 type SectionCount = (request: { readonly report: RunReport }) => number;
 
 const SECTION_COUNTS: Partial<Readonly<Record<RunSectionName, SectionCount>>> = {
-  fixtures: (request) =>
-    request.report.fixtures.reduce((files, fixtureFolder) => files + fixtureFolder.files, 0),
+  fixtures: (request) => countSetAsideFiles(request.report.fixtures),
+  vendored: (request) => countSetAsideFiles(request.report.vendored),
 };
 
 type PrintedSection = {

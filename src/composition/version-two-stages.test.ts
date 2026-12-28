@@ -40,7 +40,7 @@ import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
-import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import { type Conventions, DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
@@ -1008,49 +1008,69 @@ describe("createVersionTwoStages", () => {
     });
   });
 
-  it("holds a file in a declared fixture folder unchecked, out of the files the engines are given", () => {
-    const repoRoot = createAbsoluteRoot(REPO);
-    assert(repoRoot.outcome === "ok");
-    const installRoot = createAbsoluteRoot(INSTALL);
-    assert(installRoot.outcome === "ok");
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const orderFixture = createRepoPath("src/testdata/order.ts");
-    assert(orderFixture.outcome === "ok");
-    const listing = createGitListing({
-      tracked: vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
-        outcome: "ok",
-        value: [{ kind: "file", path: orderFixture.value }],
+  it.each<{
+    readonly key: "fixtures" | "vendored";
+    readonly createSetting: (folder: RepoPath) => Partial<Conventions>;
+  }>([
+    {
+      key: "fixtures",
+      createSetting: () => ({ fixtures: [{ folders: ["."], names: ["testdata"] }] }),
+    },
+    {
+      key: "vendored",
+      createSetting: (folder) => ({
+        vendored: [{ folder, outsideParty: "acme", version: "2.1.0" }],
       }),
-    });
-    const settings: NamedSettingsReading = {
-      ...SETTINGS,
-      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [{ folders: ["."], names: ["testdata"] }] },
-    };
+    },
+  ])(
+    "holds a file in a folder declared under $key unchecked, out of the files the engines are given",
+    ({ createSetting }) => {
+      const repoRoot = createAbsoluteRoot(REPO);
+      assert(repoRoot.outcome === "ok");
+      const installRoot = createAbsoluteRoot(INSTALL);
+      assert(installRoot.outcome === "ok");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+      const testdata = createRepoPath("src/testdata");
+      assert(testdata.outcome === "ok");
+      const orderFixture = createRepoPath("src/testdata/order.ts");
+      assert(orderFixture.outcome === "ok");
+      const listing = createGitListing({
+        tracked: vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
+          outcome: "ok",
+          value: [{ kind: "file", path: orderFixture.value }],
+        }),
+      });
+      const settings: NamedSettingsReading = {
+        ...SETTINGS,
+        conventions: { ...DEFAULT_CONVENTIONS, ...createSetting(testdata.value) },
+      };
 
-    const tree = createStages({
-      recordsFolder: recordsFolder.value,
-      git: listing,
-      repoRoot: repoRoot.value,
-      installRoot: installRoot.value,
-      settingsFile: settingsFile.value,
-    }).tree({ settings });
+      const tree = createStages({
+        recordsFolder: recordsFolder.value,
+        git: listing,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+        settingsFile: settingsFile.value,
+      }).tree({ settings });
 
-    expect(tree).toEqual({
-      outcome: "ok",
-      value: {
-        tree: { tracked: [], unchecked: [orderFixture.value], declaredConfigRoots: [] },
-        unmatchedExcludes: [],
-        unmatchedFixtures: [],
-        nestedRepositories: [],
-        fixtureFiles: [],
-      },
-    });
-  });
+      expect(tree).toEqual({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [], unchecked: [orderFixture.value], declaredConfigRoots: [] },
+          unmatchedExcludes: [],
+          unmatchedFixtures: [],
+          nestedRepositories: [],
+          fixtureFiles: [],
+          vendoredFiles: [],
+        },
+      });
+    },
+  );
 
-  it("lists the files git does not track, leaving out what the settings exclude or name as fixtures and the files Hone writes", () => {
+  it("lists the files git does not track, leaving out what the settings exclude or name as fixtures or vendored and the files Hone writes", () => {
     const roots = { repoRoot: REPO, installRoot: INSTALL };
     assert(areAbsolutePaths(roots));
     const { repoRoot, installRoot } = roots;
@@ -1060,51 +1080,55 @@ describe("createVersionTwoStages", () => {
       newFile: "src/new.ts",
       distFile: "dist/b.ts",
       orderFixture: "src/testdata/order.ts",
+      sdkClient: "vendor/sdk/client.ts",
       webFile: "packages/web/x.ts",
       projection: "hone.eslint.d.mts",
       dist: "dist",
       web: "packages/web",
+      sdk: "vendor/sdk",
     };
     assert(areRepoPaths(paths));
-    const {
-      settingsFile,
-      recordsFolder,
-      newFile,
-      distFile,
-      orderFixture,
-      webFile,
-      projection,
-      dist,
-      web,
-    } = paths;
     const git: GitPort = {
       ...createGitListing({ tracked: vi.fn<GitPort["trackedEntries"]>() }),
       entriesNotInGit: vi.fn<GitPort["entriesNotInGit"]>().mockReturnValue({
         outcome: "ok",
         value: [
-          { kind: "file", path: newFile },
-          { kind: "file", path: distFile },
-          { kind: "file", path: orderFixture },
-          { kind: "file", path: webFile },
-          { kind: "file", path: projection },
+          { kind: "file", path: paths.newFile },
+          { kind: "file", path: paths.distFile },
+          { kind: "file", path: paths.orderFixture },
+          { kind: "file", path: paths.sdkClient },
+          { kind: "file", path: paths.webFile },
+          { kind: "file", path: paths.projection },
           { kind: "unheld", name: "vendor/clone/" },
         ],
       }),
     };
     const settings: NamedSettingsReading = {
       ...SETTINGS,
-      selection: { ...SETTINGS.selection, excluded: [dist] },
-      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [{ folders: ["."], names: ["testdata"] }] },
+      selection: { ...SETTINGS.selection, excluded: [paths.dist] },
+      conventions: {
+        ...DEFAULT_CONVENTIONS,
+        fixtures: [{ folders: ["."], names: ["testdata"] }],
+        vendored: [{ folder: paths.sdk, outsideParty: "acme", version: "2.1.0" }],
+      },
     };
 
-    const ports = createVersionTwoPorts({ git, recordsFolder, settingsFile });
+    const ports = createVersionTwoPorts({
+      git,
+      recordsFolder: paths.recordsFolder,
+      settingsFile: paths.settingsFile,
+    });
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
 
     const notInGit = createVersionTwoStages({
-      settingsFile,
+      settingsFile: paths.settingsFile,
       ports: { ...ports, fileText: { ...ports.fileText, exists } },
       locations: { repoRoot, installRoot, moduleExtension: ".ts" },
-    }).notInGit({ settings, nestedRepositories: [web], projectionOutputs: [projection] });
+    }).notInGit({
+      settings,
+      nestedRepositories: [paths.web],
+      projectionOutputs: [paths.projection],
+    });
 
     expect(notInGit).toEqual([
       { kind: "file", path: "src/new.ts" },

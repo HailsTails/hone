@@ -254,6 +254,7 @@ const EMPTY_AFTER: RunReport = {
   "not-in-git": [],
   excluded: [],
   fixtures: [],
+  vendored: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],

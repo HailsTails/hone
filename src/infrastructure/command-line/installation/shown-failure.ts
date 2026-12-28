@@ -75,6 +75,7 @@ const mapSettingsRefusalToShown = (
     case "forfeiture-override-refused":
     case "check-settings-differ":
     case "convention-undeclared":
+    case "vendored-folder-excluded":
     case "landing-revision-required":
       return failure;
   }

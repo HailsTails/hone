@@ -3,7 +3,7 @@ import type { UnmatchedFixture } from "../repository/fixture-files.ts";
 import type { CasingReach } from "./casing.ts";
 import type { ConventionKey, EarlierFormKey } from "./conventions.ts";
 
-export type UnreadConventionKey = Exclude<ConventionKey, "testFiles" | "fixtures">;
+export type UnreadConventionKey = Exclude<ConventionKey, "testFiles" | "fixtures" | "vendored">;
 
 export type SettingsNote =
   | { readonly kind: "declared-not-read"; readonly key: UnreadConventionKey }

@@ -85,6 +85,7 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
       unmatchedExcludes: [],
       unmatchedFixtures: [],
       fixtureFiles: [],
+      vendoredFiles: [],
     },
   }),
 });

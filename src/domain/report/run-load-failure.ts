@@ -115,6 +115,7 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "forfeiture-override-refused": createSettingsFailure,
   "check-settings-differ": createSettingsFailure,
   "convention-undeclared": createSettingsFailure,
+  "vendored-folder-excluded": createSettingsFailure,
   "records-folder": createRecordsFailure,
   "records-documents": createRecordsFailure,
   "rule-sets-share-a-check": createRuleSetsFailure,

@@ -381,7 +381,6 @@ describe("settingsNoteLine", () => {
     { key: "generated", line: /^generated\b./u },
     { key: "layers", line: /^layers\b./u },
     { key: "casing", line: /^casing\b./u },
-    { key: "vendored", line: /^vendored\b./u },
   ] as const)("names the declared $key", ({ key, line }) => {
     const printed = settingsNoteLine({ note: { kind: "declared-not-read", key } });
 
@@ -394,7 +393,6 @@ describe("mapSettingsNoteToText", () => {
     { key: "generated", text: /^generated\b./u },
     { key: "layers", text: /^layers\b./u },
     { key: "casing", text: /^casing\b./u },
-    { key: "vendored", text: /^vendored\b./u },
   ] as const)("names the declared $key", ({ key, text }) => {
     const written = mapSettingsNoteToText({ note: { kind: "declared-not-read", key } });
 

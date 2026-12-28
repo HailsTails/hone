@@ -9,7 +9,7 @@ import type { PathPort } from "../ports/host/path-port.ts";
 import { readFilesNotInGit } from "./files-not-in-git.ts";
 
 describe("readFilesNotInGit", () => {
-  it("lists each TypeScript file, unless the settings exclude it or a fixture folder holds it", () => {
+  it("lists each TypeScript file, unless the settings exclude it or a fixture or vendored folder holds it", () => {
     const repo = createAbsoluteRoot("/repo");
     assert(repo.outcome === "ok");
     const paths = {
@@ -17,10 +17,12 @@ describe("readFilesNotInGit", () => {
       notes: "notes.md",
       distB: "dist/b.ts",
       orderFixture: "src/fixtures/order.ts",
+      sdkClient: "vendor/sdk/client.ts",
       dist: "dist",
+      sdk: "vendor/sdk",
     };
     assert(areRepoPaths(paths));
-    const { a, notes, distB, orderFixture, dist } = paths;
+    const { a, notes, distB, orderFixture, sdkClient, dist, sdk } = paths;
 
     const files = readFilesNotInGit({
       git: {
@@ -31,6 +33,7 @@ describe("readFilesNotInGit", () => {
             { kind: "file", path: notes },
             { kind: "file", path: distB },
             { kind: "file", path: orderFixture },
+            { kind: "file", path: sdkClient },
           ],
         }),
       },
@@ -39,6 +42,7 @@ describe("readFilesNotInGit", () => {
       repoRoot: repo.value,
       excluded: [dist],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      vendored: [{ folder: sdk, outsideParty: "acme", version: "2.1.0" }],
       nestedRepositories: [],
     });
 
@@ -75,6 +79,7 @@ describe("readFilesNotInGit", () => {
       repoRoot: repo.value,
       excluded: [],
       fixtures: [],
+      vendored: [],
       nestedRepositories: [web],
     });
 
@@ -99,6 +104,7 @@ describe("readFilesNotInGit", () => {
       repoRoot: repo.value,
       excluded: [],
       fixtures: [],
+      vendored: [],
       nestedRepositories: [],
     });
 
@@ -129,6 +135,7 @@ describe("readFilesNotInGit", () => {
       repoRoot: repo.value,
       excluded: [vendor],
       fixtures: [],
+      vendored: [],
       nestedRepositories: [vendor],
     });
 
@@ -159,6 +166,7 @@ describe("readFilesNotInGit", () => {
       repoRoot: repo.value,
       excluded: [],
       fixtures: [],
+      vendored: [],
       nestedRepositories: [],
     });
 

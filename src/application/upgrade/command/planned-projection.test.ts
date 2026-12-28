@@ -6,9 +6,11 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createTeamRuleSet, TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { Conventions } from "../../../domain/settings/conventions.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { SettingsSources } from "../../ports/settings-sources.ts";
@@ -245,7 +247,21 @@ describe("createPlannedProjection", () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it("sets a file in a declared fixture folder aside, so a config root holding only fixture files holds no checked file, naming the settings file it is handed", async () => {
+  it.each<{
+    readonly key: "fixtures" | "vendored";
+    readonly createSetting: (folder: RepoPath) => Partial<Conventions>;
+  }>([
+    {
+      key: "fixtures",
+      createSetting: () => ({ fixtures: [{ folders: ["."], names: ["testdata"] }] }),
+    },
+    {
+      key: "vendored",
+      createSetting: (folder) => ({
+        vendored: [{ folder, outsideParty: "acme", version: "2.1.0" }],
+      }),
+    },
+  ])("refuses a config root whose only file $key sets aside", async ({ key, createSetting }) => {
     const located = { repoRoot: "/repo", installRoot: "/install" };
     assert(areAbsolutePaths(located));
     const paths = {
@@ -260,9 +276,9 @@ describe("createPlannedProjection", () => {
       conventions: {
         conventions: {
           ...SETTINGS.conventions.conventions,
-          fixtures: [{ folders: ["."], names: ["testdata"] }],
+          ...createSetting(paths.testdataFolder),
         },
-        declared: ["fixtures"],
+        declared: [key],
       },
     };
     const plan = createPlannedProjection({

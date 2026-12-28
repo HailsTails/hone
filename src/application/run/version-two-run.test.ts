@@ -379,6 +379,7 @@ const EMPTY_REPORT: RunReport = {
   "not-in-git": [],
   excluded: [],
   fixtures: [],
+  vendored: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],
@@ -530,6 +531,7 @@ const createStubStages = ({
       unmatchedExcludes: [],
       unmatchedFixtures: [],
       fixtureFiles: [],
+      vendoredFiles: [],
     },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({ outcome: "ok", value: [RUN] }),
@@ -600,6 +602,7 @@ describe("runVersionTwo", () => {
           unmatchedExcludes: [],
           unmatchedFixtures: [],
           fixtureFiles: [],
+          vendoredFiles: [],
         },
       }),
     });
@@ -643,6 +646,7 @@ describe("runVersionTwo", () => {
           unmatchedExcludes: [],
           unmatchedFixtures: [],
           fixtureFiles: [],
+          vendoredFiles: [],
         },
       }),
     });
@@ -955,27 +959,33 @@ describe("runVersionTwo", () => {
     });
   });
 
-  it("lists the declared fixture folders the tree found files in, debt on one stale as file-fixture, and notes each fixtures name the tree found unmatched", async () => {
+  it("lists the declared fixture and vendored folders the tree found files in, debt on one stale as file-fixture, and notes each fixtures name the tree found unmatched", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const orderFixture = createRepoPath("src/testdata/order.ts");
-    assert(orderFixture.outcome === "ok");
-    const fixtureFolder = createRepoPath("src/testdata");
-    assert(fixtureFolder.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
+    const paths = {
+      orderFixture: "src/testdata/order.ts",
+      fixtureFolder: "src/testdata",
+      sdk: "vendor/sdk",
+      sdkClient: "vendor/sdk/client.ts",
+      debtFile: "hone-records/debt/claimed-type.json",
+    };
+    assert(areRepoPaths(paths));
     const debt = createClaimedTypeDebt({
-      debtFile: debtFile.value,
-      sourceFile: orderFixture.value,
+      debtFile: paths.debtFile,
+      sourceFile: paths.orderFixture,
     });
     const settings = createSettings({
       edition: firstEdition.value,
     });
     const reading: NamedSettingsReading = {
       ...settings,
-      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [{ folders: ["."], names: ["testdata"] }] },
+      conventions: {
+        ...DEFAULT_CONVENTIONS,
+        fixtures: [{ folders: ["."], names: ["testdata"] }],
+        vendored: [{ folder: paths.sdk, outsideParty: "acme", version: "2.1.0" }],
+      },
     };
     const stages = createStubStages({
       edition: firstEdition.value,
@@ -985,11 +995,12 @@ describe("runVersionTwo", () => {
       tree: () => ({
         outcome: "ok",
         value: {
-          tree: { tracked: [], unchecked: [orderFixture.value], declaredConfigRoots: [] },
+          tree: { tracked: [], unchecked: [paths.orderFixture], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
           unmatchedFixtures: [{ folders: ["."], name: "samples" }],
-          fixtureFiles: [orderFixture.value],
+          fixtureFiles: [paths.orderFixture],
+          vendoredFiles: [paths.sdkClient],
         },
       }),
     });
@@ -1001,7 +1012,8 @@ describe("runVersionTwo", () => {
     assert(run.outcome === "ok");
     expect(run.value.report).toEqual({
       ...EMPTY_REPORT,
-      fixtures: [{ folder: fixtureFolder.value, files: 1 }],
+      fixtures: [{ folder: paths.fixtureFolder, files: 1 }],
+      vendored: [{ folder: paths.sdk, files: 1 }],
       "settings-notes": [{ kind: "unmatched-fixture", folders: ["."], name: "samples" }],
       stale: [{ kind: "record", record: { placed: debt.records[0], reason: "file-fixture" } }],
     });
@@ -1667,6 +1679,7 @@ describe("measureEngines", () => {
       unmatchedFixtures: [],
       nestedRepositories: [],
       fixtureFiles: [],
+      vendoredFiles: [],
     };
 
     const measured = await measureEngines({ stages, inputs: inputs.value });

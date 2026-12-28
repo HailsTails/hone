@@ -17,6 +17,7 @@ import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { GeneratedFiles } from "../../../domain/settings/conventions.ts";
 import type { FolderFixtures } from "../../../domain/settings/folder-fixtures.ts";
 import { createGeneratedReaders } from "../../../domain/settings/generated.ts";
+import type { VendoredFolder } from "../../../domain/settings/vendored.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 
 export type SelectedEngineCheck = Pick<CheckBinding, "address" | "engine" | "conventions">;
@@ -60,6 +61,7 @@ export const createRunMeasurements = (request: {
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
+  readonly vendored: readonly VendoredFolder[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 }): RunMeasurements => ({
@@ -67,6 +69,7 @@ export const createRunMeasurements = (request: {
   tracked: request.tracked,
   excluded: request.excluded,
   fixtures: request.fixtures,
+  vendored: request.vendored,
   generated: request.generated,
   nestedRepositories: request.nestedRepositories,
 });

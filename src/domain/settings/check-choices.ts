@@ -6,6 +6,7 @@ import {
 } from "../language-layer/rule-content.ts";
 import type { RuleSetsInEffect } from "../language-layer/rule-sets-in-effect.ts";
 import type { Check, CheckAddress } from "../language-layer/symptom-catalogue.ts";
+import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { Result } from "../result.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { createRuleSetFacts, RULE_SET_SEPARATOR } from "../rule-set/rule-set-facts.ts";
@@ -91,6 +92,12 @@ export type CheckChoiceRefusal =
       readonly kind: "convention-undeclared";
       readonly address: string;
       readonly key: ConventionKey;
+    }
+  | {
+      readonly kind: "vendored-folder-excluded";
+      readonly address: string;
+      readonly folder: RepoPath;
+      readonly exclude: RepoPath;
     };
 
 type ResolvedCheck = {

@@ -238,6 +238,7 @@ type MeasuredEngines = Inputs & {
   readonly unmatchedFixtures: readonly UnmatchedFixture[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly fixtureFiles: readonly RepoPath[];
+  readonly vendoredFiles: readonly RepoPath[];
   readonly runs: readonly NamedEngineRun[];
 };
 
@@ -271,6 +272,7 @@ export const measureEngines = async (request: {
           unmatchedFixtures: tree.value.unmatchedFixtures,
           nestedRepositories: tree.value.nestedRepositories,
           fixtureFiles: tree.value.fixtureFiles,
+          vendoredFiles: tree.value.vendoredFiles,
           engines,
           request: baseRequest,
           base,
@@ -354,6 +356,7 @@ const createAssessedReport = (request: {
     content: measured.settings.content,
     engines: measured.engines,
     fixtureFiles: measured.fixtureFiles,
+    vendoredFiles: measured.vendoredFiles,
     notInGit: request.notInGit,
     records: after.followed,
     touched: after.touched,

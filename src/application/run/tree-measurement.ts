@@ -30,6 +30,7 @@ export const measureEnginesOverTree = async (request: {
           unmatchedExcludes: [],
           unmatchedFixtures: [],
           fixtureFiles: [],
+          vendoredFiles: [],
         },
       }),
     },

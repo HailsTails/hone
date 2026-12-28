@@ -26,6 +26,7 @@ import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { TOOL_RULE_SET } from "../../rule-set/rule-set-facts.ts";
 import type { BoundCheckException } from "../../runner/check-observations.ts";
 import type { FolderFixtures } from "../../settings/folder-fixtures.ts";
+import type { VendoredFolder } from "../../settings/vendored.ts";
 import type {
   AuthorisedLocation,
   Debt,
@@ -547,6 +548,7 @@ const NOTHING_MEASURED: RunMeasurements = {
   generated: [],
   excluded: [],
   fixtures: [],
+  vendored: [],
 };
 
 const createWalkerRun = (request: { readonly file: RepoPath }): RunMeasurement => ({
@@ -3099,6 +3101,7 @@ const answerRecord = (request: {
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
+  readonly vendored: readonly VendoredFolder[];
   readonly nestedRepositories: readonly RepoPath[];
 }): Answering =>
   answerFindings({
@@ -3115,6 +3118,7 @@ const answerRecord = (request: {
       generated: [],
       excluded: request.excluded,
       fixtures: request.fixtures,
+      vendored: request.vendored,
     },
   });
 
@@ -3157,6 +3161,7 @@ describe("answerFindings, what the runs measured", () => {
       }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA.value }), eslintMeasured],
     });
@@ -3205,6 +3210,7 @@ describe("answerFindings, what the runs measured", () => {
       }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: unmappedAtBase,
       measurements: [createWalkerRun({ file: fileA.value }), eslintMeasured],
     });
@@ -3236,6 +3242,7 @@ describe("answerFindings, what the runs measured", () => {
       }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3269,6 +3276,7 @@ describe("answerFindings, what the runs measured", () => {
       }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassSyntaxInA,
       measurements: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3295,6 +3303,7 @@ describe("answerFindings, what the runs measured", () => {
         tracked: createTracked({ fileA, fileB, idsAdapter }),
         excluded: [],
         fixtures: [],
+        vendored: [],
         record: placed,
         measurements: [
           { ...run, measured: [], inapplicable: measured },
@@ -3322,6 +3331,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [
         createWalkerRun({ file: fileA }),
@@ -3361,6 +3371,7 @@ describe("answerFindings, what the runs measured", () => {
       }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassSyntaxInA,
       measurements: [createWalkerRun({ file: fileB.value })],
     });
@@ -3391,6 +3402,7 @@ describe("answerFindings, what the runs measured", () => {
       }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [],
     });
@@ -3417,6 +3429,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: establishedClassInA,
       measurements: [],
     });
@@ -3438,6 +3451,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA })],
     });
@@ -3462,6 +3476,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB.value],
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3486,6 +3501,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB.value],
       excluded: [fileA.value],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3512,6 +3528,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB.value],
       excluded: [src.value],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3539,6 +3556,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB.value],
       excluded: [],
       fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      vendored: [],
       record: debtOnClassInFixture,
       measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3546,6 +3564,36 @@ describe("answerFindings, what the runs measured", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       stale: [staleFor({ placed: debtOnClassInFixture, reason: "file-fixture" })],
+    });
+  });
+
+  it("lists a record as stale when a folder declared vendored holds its file", () => {
+    const vendoredFile = createRepoPath("vendor/sdk/class-in-a.ts");
+    assert(vendoredFile.outcome === "ok");
+    const sdk = createRepoPath("vendor/sdk");
+    assert(sdk.outcome === "ok");
+    const fileB = createRepoPath(FILE_B);
+    assert(fileB.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const debtOnVendoredClass = createDebtOnClassInA({
+      fileA: vendoredFile.value,
+      debtFile: debtFile.value,
+    });
+
+    const answering = answerRecord({
+      nestedRepositories: [],
+      tracked: [fileB.value],
+      excluded: [],
+      fixtures: [],
+      vendored: [{ folder: sdk.value, outsideParty: "acme", version: "2.1.0" }],
+      record: debtOnVendoredClass,
+      measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [staleFor({ placed: debtOnVendoredClass, reason: "file-vendored" })],
     });
   });
 
@@ -3580,6 +3628,7 @@ describe("answerFindings, what the runs measured", () => {
         generated: [{ files: [FILE_A], outsideParty: "openapi" }],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -3613,6 +3662,7 @@ describe("answerFindings, what the runs measured", () => {
         generated: [{ files: [FILE_A], outsideParty: "openapi" }],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -3637,6 +3687,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileB.value],
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: createDebtOnClassInA({ fileA: webFile.value, debtFile: debtFile.value }),
       measurements: [createWalkerRun({ file: fileB.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3676,6 +3727,7 @@ describe("answerFindings, what the runs measured", () => {
         generated: [],
         excluded: [],
         fixtures: [],
+        vendored: [],
       },
     });
 
@@ -3702,6 +3754,7 @@ describe("answerFindings, what the runs measured", () => {
       tracked: [fileA.value],
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3735,6 +3788,7 @@ describe("answerFindings, what the runs measured", () => {
       }),
       excluded: [],
       fixtures: [],
+      vendored: [],
       record: adapterDeviationInA,
       measurements: [createWalkerRun({ file: fileA.value }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -4728,6 +4782,7 @@ const createHeldFileAnswering = (request: {
       generated: [],
       excluded: [],
       fixtures: [],
+      vendored: [],
     },
     readComparison: () => ({
       base: { measured: "yes", placements: [counted] },

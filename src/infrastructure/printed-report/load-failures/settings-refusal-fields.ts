@@ -93,6 +93,12 @@ const SETTINGS_REFUSAL_FIELDS: FailureFieldsTable<SettingsRefusal, UpgradeWordin
     `${failure.key}:`,
     `the check reads ${failure.key}, and ${SETTINGS_FILE_NAME} lists none; list at least one under ${failure.key}, or list the check as not-adopted`,
   ],
+  "vendored-folder-excluded": ({ failure }) => [
+    failure.kind,
+    failure.address,
+    `${failure.folder}:`,
+    `the check reads the vendored folder ${failure.folder}, and exclude lists ${failure.exclude}, which no check judges; take ${failure.exclude} out of exclude, and list there anything else under it to leave out; every check that does not read vendored already leaves ${failure.folder} alone`,
+  ],
   "landing-revision-required": ({ failure }) => [
     failure.kind,
     `no-new-findings holds debt to its count at the landing commit; give ${TARGET_OPTION.name} the branch this change lands on, such as origin/main, in place of any ${BASE_REVISION_OPTION.name}`,

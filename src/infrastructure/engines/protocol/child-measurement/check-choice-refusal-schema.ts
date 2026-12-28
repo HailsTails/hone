@@ -6,6 +6,7 @@ import {
   DUPLICATE_KEYS,
 } from "../../../../domain/settings/check-choices.ts";
 import { CONVENTION_KEYS } from "../../../../domain/settings/conventions.ts";
+import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 
 export const checkChoiceRefusalSchema = z.discriminatedUnion("kind", [
@@ -47,6 +48,12 @@ export const checkChoiceRefusalSchema = z.discriminatedUnion("kind", [
     kind: z.literal("convention-undeclared"),
     address: z.string(),
     key: z.enum(CONVENTION_KEYS),
+  }),
+  z.strictObject({
+    kind: z.literal("vendored-folder-excluded"),
+    address: z.string(),
+    folder: repoPathSchema,
+    exclude: repoPathSchema,
   }),
 ]);
 
