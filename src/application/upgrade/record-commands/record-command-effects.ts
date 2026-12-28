@@ -23,7 +23,7 @@ type Planning = {
 
 const unplaceable = (request: { readonly file: RepoPath }): Result<never, ProofRefusal> => ({
   outcome: "failed",
-  error: { kind: "unplaceable-path", file: request.file, unrestored: [], removedByVersionOne: [] },
+  error: { kind: "unplaceable-path", file: request.file, unrestored: [] },
 });
 
 const placeChange = <Change>(
@@ -61,7 +61,6 @@ const createWriteRefusal = (request: {
     kind: "write-refused",
     failure: request.failure,
     unrestored: [],
-    removedByVersionOne: [],
   },
 });
 

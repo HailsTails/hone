@@ -8,12 +8,7 @@ import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
-import type { ProofRefusal, Unrestored } from "../../ports/upgrade/proof-outcome.ts";
-import {
-  patchedProjectionsOf,
-  restoredOriginalProjections,
-  type VersionOneImportsMapping,
-} from "./projection-patching.ts";
+import { patchedProjectionsOf, type VersionOneImportsMapping } from "./projection-patching.ts";
 
 const REPO = "/repo";
 
@@ -30,13 +25,6 @@ const PROJECTION_PATH = "/repo/disciplines.eslint.mjs";
 const CONFIG = "eslint.config.mjs";
 
 const CONFIG_PATH = "/repo/eslint.config.mjs";
-
-const UNPLACEABLE = {
-  kind: "unplaceable-path",
-  file: PROJECTION,
-  unrestored: [],
-  removedByVersionOne: [],
-} as const;
 
 describe("patchedProjectionsOf", () => {
   it("writes the version 2 text the engine maps a tracked version 1 projection to, reading it again for the original it keeps, and reads no other file", async () => {
@@ -251,7 +239,6 @@ describe("patchedProjectionsOf", () => {
           namespace,
           file: CONFIG,
           unrestored: [],
-          removedByVersionOne: [],
         },
       });
       expect(apply).not.toHaveBeenCalled();
@@ -360,7 +347,6 @@ describe("patchedProjectionsOf", () => {
         file: PROJECTION,
         failure: unmapped,
         unrestored: [],
-        removedByVersionOne: [],
       },
     });
     expect(apply).not.toHaveBeenCalled();
@@ -407,124 +393,8 @@ describe("patchedProjectionsOf", () => {
           refusal: { kind: "config-candidate-unreadable", file: PROJECTION, detail: "ENOENT" },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
     });
     expect([apply.mock.calls, mapImports.mock.calls]).toEqual([[], []]);
-  });
-});
-
-describe("restoredOriginalProjections", () => {
-  it("retains an oracle refusal and the projection it could not restore", () => {
-    const repo = createAbsoluteRoot(REPO);
-    assert(repo.outcome === "ok");
-    const projectionPath = createAbsoluteRoot(PROJECTION_PATH);
-    assert(projectionPath.outcome === "ok");
-    const unrestored = [
-      {
-        written: "file-replaced",
-        path: projectionPath.value,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
-      },
-    ] satisfies readonly Unrestored[];
-    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
-    const refusal = {
-      kind: "oracle-failed",
-      failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
-      unrestored: [],
-      removedByVersionOne: [],
-    } satisfies ProofRefusal;
-
-    const restored = restoredOriginalProjections({
-      queries: {
-        path: {
-          join: vi.fn<PathPort["join"]>(),
-          relative: vi.fn<PathPort["relative"]>(),
-          directoryOf: vi.fn<PathPort["directoryOf"]>(),
-        },
-      },
-      effects: { undo },
-      repoRoot: repo.value,
-      writes: [{ kind: "file-replaced", path: projectionPath.value, original: ORIGINAL }],
-      refusal,
-    });
-
-    expect(restored).toEqual({ ...refusal, unrestored });
-  });
-
-  it("deletes what version 1's own project created, then puts back its rewrite, then the original bytes, newest first", () => {
-    const repo = createAbsoluteRoot(REPO);
-    assert(repo.outcome === "ok");
-    const projectionPath = createAbsoluteRoot(PROJECTION_PATH);
-    assert(projectionPath.outcome === "ok");
-    const created = createAbsoluteRoot("/repo/acme/rules/principles/acme.md");
-    assert(created.outcome === "ok");
-    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
-    const projection = createRepoPath(PROJECTION);
-    assert(projection.outcome === "ok");
-    const refusal = { ...UNPLACEABLE, file: projection.value };
-
-    const restored = restoredOriginalProjections({
-      queries: {
-        path: {
-          join: vi.fn<PathPort["join"]>(),
-          relative: vi.fn<PathPort["relative"]>(),
-          directoryOf: vi.fn<PathPort["directoryOf"]>(),
-        },
-      },
-      effects: { undo },
-      repoRoot: repo.value,
-      writes: [
-        { kind: "file-replaced", path: projectionPath.value, original: ORIGINAL },
-        { kind: "file-replaced", path: projectionPath.value, original: PATCHED },
-        { kind: "file-created", path: created.value },
-      ],
-      refusal,
-    });
-
-    expect(restored).toEqual(refusal);
-    expect(undo.mock.calls).toEqual([
-      [
-        {
-          writes: [
-            { kind: "file-created", path: created.value },
-            { kind: "file-replaced", path: projectionPath.value, original: PATCHED },
-            { kind: "file-replaced", path: projectionPath.value, original: ORIGINAL },
-          ],
-        },
-      ],
-    ]);
-  });
-
-  it("puts back nothing for a projection that version 1's own project removed", () => {
-    const repo = createAbsoluteRoot(REPO);
-    assert(repo.outcome === "ok");
-    const projectionPath = createAbsoluteRoot(PROJECTION_PATH);
-    assert(projectionPath.outcome === "ok");
-    const projection = createRepoPath(PROJECTION);
-    assert(projection.outcome === "ok");
-    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
-    const refusal = {
-      ...UNPLACEABLE,
-      file: projection.value,
-      removedByVersionOne: [projection.value],
-    };
-
-    const restored = restoredOriginalProjections({
-      queries: {
-        path: {
-          join: vi.fn<PathPort["join"]>().mockReturnValueOnce(projectionPath.value),
-          relative: vi.fn<PathPort["relative"]>(),
-          directoryOf: vi.fn<PathPort["directoryOf"]>(),
-        },
-      },
-      effects: { undo },
-      repoRoot: repo.value,
-      writes: [{ kind: "file-replaced", path: projectionPath.value, original: ORIGINAL }],
-      refusal,
-    });
-
-    expect(restored).toEqual(refusal);
-    expect(undo.mock.calls).toEqual([[{ writes: [] }]]);
   });
 });

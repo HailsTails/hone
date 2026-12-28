@@ -20,6 +20,7 @@ export type TeamConfigsRequest = {
   readonly path: Pick<PathPort, "join">;
   readonly trackedPaths: readonly RepoPath[];
   readonly projections: readonly RepoPath[];
+  readonly removed: readonly RepoPath[];
 };
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
@@ -28,13 +29,15 @@ const ESLINT_CONFIG_FILE = /(?:^|\/)eslint\.config\.[cm]?[jt]s$/;
 
 const IN_NODE_MODULES = /(?:^|\/)node_modules\//;
 
-const candidatesOf = (request: {
-  readonly trackedPaths: readonly RepoPath[];
-  readonly projections: readonly RepoPath[];
-}): readonly RepoPath[] =>
+const candidatesOf = (
+  request: Pick<TeamConfigsRequest, "trackedPaths" | "projections" | "removed">,
+): readonly RepoPath[] =>
   request.trackedPaths.filter(
     (file) =>
-      SCRIPT_FILE.test(file) && !IN_NODE_MODULES.test(file) && !request.projections.includes(file),
+      SCRIPT_FILE.test(file) &&
+      !IN_NODE_MODULES.test(file) &&
+      !request.projections.includes(file) &&
+      !request.removed.includes(file),
   );
 
 const readCandidate = (

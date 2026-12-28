@@ -20,7 +20,8 @@ export type ProofWrite =
   | { readonly kind: "directory-created"; readonly path: AbsolutePath }
   | { readonly kind: "file-created"; readonly path: AbsolutePath }
   | { readonly kind: "file-replaced"; readonly path: AbsolutePath; readonly original: string }
-  | { readonly kind: "file-removed"; readonly path: AbsolutePath; readonly original: string };
+  | { readonly kind: "file-removed"; readonly path: AbsolutePath; readonly original: string }
+  | { readonly kind: "broken-link-removed"; readonly path: AbsolutePath };
 
 export type ProofWriteFailure =
   | { readonly kind: "path-already-exists"; readonly path: AbsolutePath }
@@ -40,7 +41,9 @@ export type ProofWriteFailure =
 
 export type UnrestoredDetail =
   | { readonly kind: "undo-failed"; readonly detail: string }
-  | { readonly kind: "path-exists" };
+  | { readonly kind: "path-exists" }
+  | { readonly kind: "text-alone-restored" }
+  | { readonly kind: "link-lost" };
 
 export type Unrestored = {
   readonly written: ProofWrite["kind"];
@@ -127,7 +130,6 @@ export type ProofRefusalBeforeRemoval = (
     }
   | { readonly kind: "check-failed"; readonly failing: readonly string[] }
 ) & {
-  readonly removedByVersionOne: readonly RepoPath[];
   readonly unrestored: readonly Unrestored[];
 };
 

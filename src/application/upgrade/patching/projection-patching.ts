@@ -11,7 +11,6 @@ import {
   type PlannedFile,
   type ProofQueries,
   type ProofWrites,
-  restoredAfterRefusal,
   writtenProofFiles,
 } from "../proof-writes/proof-writes.ts";
 import { teamConfigsOf } from "../proof/team-config-finder.ts";
@@ -51,6 +50,7 @@ const findDroppedNamespaceNaming = (
     path: request.queries.path,
     trackedPaths: request.trackedPaths,
     projections: [request.file],
+    removed: [],
   });
   if (configs.outcome === "failed") {
     return {
@@ -59,7 +59,6 @@ const findDroppedNamespaceNaming = (
         kind: "plan-refused",
         refusal: { kind: "team-config-refused", refusal: configs.error },
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -80,7 +79,6 @@ const findDroppedNamespaceNaming = (
           namespace: first.namespace,
           file: first.naming,
           unrestored: [],
-          removedByVersionOne: [],
         },
       };
 };
@@ -96,7 +94,6 @@ const createPlannedPatch = async (
         kind: "unplaceable-path",
         file: request.file,
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -118,7 +115,6 @@ const createPlannedPatch = async (
           },
         },
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -131,7 +127,6 @@ const createPlannedPatch = async (
         file: request.file,
         failure: mapped.error,
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -179,35 +174,7 @@ export const patchedProjectionsOf = async (
   return written.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "write-refused", ...written.error, removedByVersionOne: [] },
+        error: { kind: "write-refused", ...written.error },
       }
     : written;
-};
-
-const filesVersionOneRemoved = (request: {
-  readonly queries: Pick<ProofQueries, "path">;
-  readonly repoRoot: AbsolutePath;
-  readonly refusal: ProofRefusal;
-}): readonly AbsolutePath[] => {
-  const { refusal } = request;
-  const files = "removedByVersionOne" in refusal ? refusal.removedByVersionOne : [];
-  return files.flatMap((file) => {
-    const path = request.queries.path.join({ segments: [request.repoRoot, file] });
-    return isAbsolutePath(path) ? [path] : [];
-  });
-};
-
-export const restoredOriginalProjections = (request: {
-  readonly queries: Pick<ProofQueries, "path">;
-  readonly effects: Pick<ProofEffects, "undo">;
-  readonly repoRoot: AbsolutePath;
-  readonly writes: ProofWrites;
-  readonly refusal: ProofRefusal;
-}): ProofRefusal => {
-  const removed = filesVersionOneRemoved(request);
-  return restoredAfterRefusal({
-    effects: request.effects,
-    writes: request.writes.filter((write) => !removed.includes(write.path)),
-    refusal: request.refusal,
-  });
 };

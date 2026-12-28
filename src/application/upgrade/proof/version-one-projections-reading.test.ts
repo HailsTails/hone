@@ -77,7 +77,12 @@ describe("createVersionOneProjectionsReading", () => {
       outcome: { outcome: "ok", value: found },
     });
     expect(configCalls).toEqual([
-      [{ projections: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] }],
+      [
+        {
+          projections: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"],
+          removed: [],
+        },
+      ],
     ]);
   });
 
@@ -110,7 +115,9 @@ describe("createVersionOneProjectionsReading", () => {
       removed: ["gone/disciplines.eslint.mjs"],
       outcome: { outcome: "ok", value: found },
     });
-    expect(configCalls).toEqual([[{ projections: ["disciplines.eslint.mjs"] }]]);
+    expect(configCalls).toEqual([
+      [{ projections: ["disciplines.eslint.mjs"], removed: ["gone/disciplines.eslint.mjs"] }],
+    ]);
   });
 
   it("takes the projections from the files version 1 rewrote or created as from those it left unchanged, naming what it recorded writing", async () => {
@@ -146,7 +153,12 @@ describe("createVersionOneProjectionsReading", () => {
       outcome: { outcome: "ok", value: found },
     });
     expect(configCalls).toEqual([
-      [{ projections: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] }],
+      [
+        {
+          projections: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"],
+          removed: ["gone/disciplines.eslint.mjs"],
+        },
+      ],
     ]);
   });
 

@@ -431,7 +431,7 @@ Files inside the package moved as well, so a script that runs one by its path, s
 
 A repository with package slices, one `disciplines.eslint.mjs` in each package folder that has its own ESLint config, gets one `hone.eslint.mjs` in each of the same folders. Every config that imported a version 1 projection now imports the one in its own folder, and a config that imported several has each import renamed. `eslintConfigRoots` and `eslintConfigLookup` move into `hone.config.json` as they are.
 
-Before it measures, the upgrade runs version 1's own `project` once. A slice that no config root owns any more is removed by it. A refusal after that lists it under `version 1's own project removed these files, and the upgrade does not put them back; restore them from version control:`, since the upgrade did not write it.
+Before it measures, the upgrade runs version 1's own `project` once, which removes a slice that no config root owns any more, so a config that still loads such a slice refuses the upgrade. A refusal puts back every file that `project` wrote. It writes each removed slice again with its text and names it: if the slice was a symlink or had its own permissions, restore it from version control.
 
 A script whose text holds the projection's import, even inside a string, is taken for an ESLint config: its import is rewritten, and the upgrade refuses when the script names the projection anywhere else. Change such a script first.
 

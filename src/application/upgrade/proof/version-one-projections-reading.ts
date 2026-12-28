@@ -24,6 +24,7 @@ export type VersionOneProjectionSources = {
   readonly project: () => Promise<Result<readonly ProjectionWrite[], VersionOneProjectionFailure>>;
   readonly teamConfigsOf: (request: {
     readonly projections: readonly RepoPath[];
+    readonly removed: readonly RepoPath[];
   }) => Result<readonly VersionOneProjection[], TeamConfigRefusal>;
 };
 
@@ -45,7 +46,7 @@ const refusedWith = (request: {
   outcome: { outcome: "failed", error: request.refusal },
 });
 
-const readOver = (request: {
+const mapWritesToReading = (request: {
   readonly writes: readonly ProjectionWrite[];
   readonly sources: VersionOneProjectionSources;
 }): VersionOneProjectionsReading => {
@@ -61,6 +62,7 @@ const readOver = (request: {
   }
   const configs = request.sources.teamConfigsOf({
     projections: request.writes.flatMap(({ path, effect }) => (effect === "removed" ? [] : [path])),
+    removed,
   });
   return configs.outcome === "failed"
     ? refusedWith({
@@ -81,5 +83,5 @@ export const createVersionOneProjectionsReading =
           removed: [],
           refusal: { kind: "project-failed", failure: projected.error },
         })
-      : readOver({ writes: projected.value, sources });
+      : mapWritesToReading({ writes: projected.value, sources });
   };

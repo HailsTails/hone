@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import { teamConfigsOf, type TeamConfigsRequest } from "./team-config-finder.ts";
@@ -21,6 +22,7 @@ const createTeamConfigsRequest = (
   fileText: { read: vi.fn<FileTextPort["read"]>() },
   path: { join: vi.fn<PathPort["join"]>() },
   trackedPaths: [],
+  removed: [],
   ...overrides,
 });
 
@@ -318,6 +320,40 @@ describe("teamConfigsOf", () => {
         },
       ],
     });
+  });
+
+  it("reads every tracked script but the projection version 1's own project removes", () => {
+    const paths = {
+      projection: PROJECTION,
+      removed: "packages/b/disciplines.eslint.mjs",
+      config: "eslint.config.mjs",
+    } as const;
+    assert(areRepoPaths(paths));
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const join = vi.fn<PathPort["join"]>().mockReturnValue("/repo/eslint.config.mjs");
+
+    const found = teamConfigsOf(
+      createTeamConfigsRequest({
+        repoRoot: repoRoot.value,
+        projections: [paths.projection],
+        removed: [paths.removed],
+        trackedPaths: [paths.config, paths.removed],
+        fileText: fileTextHolding({ text: IMPORTING }),
+        path: { join },
+      }),
+    );
+
+    expect(found).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          projection: paths.projection,
+          teamConfigs: [{ file: paths.config, text: IMPORTING }],
+        },
+      ],
+    });
+    expect(join.mock.calls).toEqual([[{ segments: ["/repo", paths.config] }]]);
   });
 
   it("reads no script under node_modules", () => {

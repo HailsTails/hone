@@ -23,7 +23,6 @@ import type {
 } from "../../ports/upgrade/version-one-reading.ts";
 import {
   patchedProjectionsOf,
-  restoredOriginalProjections,
   type VersionOneImportsMapping,
 } from "../patching/projection-patching.ts";
 import {
@@ -95,7 +94,6 @@ const unplaceable = (request: { readonly file: RepoPath }): ProofRefusal => ({
   kind: "unplaceable-path",
   file: request.file,
   unrestored: [],
-  removedByVersionOne: [],
 });
 
 const absoluteOf = (request: {
@@ -255,11 +253,10 @@ const projectionsRefusalOf = (request: { readonly refusal: ProjectionsRefusal })
         kind: "version-one-project-failed",
         failure: refusal.failure,
         unrestored: [],
-        removedByVersionOne: [],
       };
     case "team-config-refused":
     case "slice-left-in-place":
-      return { kind: "plan-refused", refusal, unrestored: [], removedByVersionOne: [] };
+      return { kind: "plan-refused", refusal, unrestored: [] };
   }
 };
 
@@ -304,7 +301,6 @@ const mapCheckToVerdict = (request: {
         kind: "version-two-run-failed",
         failure: checked.error,
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -316,14 +312,13 @@ const mapCheckToVerdict = (request: {
         kind: "directives-name-no-check",
         directives: report.misnamed,
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
   return runVerdictOf({ report }) === "fail"
     ? {
         verdict: "refused",
-        refusal: { kind: "check-failed", failing, unrestored: [], removedByVersionOne: [] },
+        refusal: { kind: "check-failed", failing, unrestored: [] },
       }
     : { verdict: "passes" };
 };
@@ -430,7 +425,7 @@ const writtenAndChecked = async (
   if (writes.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "write-refused", ...writes.error, removedByVersionOne: [] },
+      error: { kind: "write-refused", ...writes.error },
     };
   }
   const written: UpgradeProofRequest & Written = { ...request, writes: writes.value };
@@ -459,7 +454,6 @@ const afterProjecting = async (
         kind: "plan-refused",
         refusal: replacements.error,
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -471,23 +465,10 @@ const afterProjecting = async (
   if (outside !== undefined) {
     return {
       outcome: "failed",
-      error: { kind: "removal-refused", failure: outside, unrestored: [], removedByVersionOne: [] },
+      error: { kind: "removal-refused", failure: outside, unrestored: [] },
     };
   }
   return writtenAndChecked({ ...request, placed: placed.value });
-};
-
-const withRemovedByVersionOne = <Value>(request: {
-  readonly result: Result<Value, ProofRefusal>;
-  readonly removed: readonly RepoPath[];
-}): Result<Value, ProofRefusal> => {
-  if (request.result.outcome === "ok") {
-    return request.result;
-  }
-  const { error } = request.result;
-  return error.kind === "removal-failed"
-    ? request.result
-    : { outcome: "failed", error: { ...error, removedByVersionOne: request.removed } };
 };
 
 const runProof = async (
@@ -503,7 +484,6 @@ const runProof = async (
         kind: "oracle-failed",
         failure: answered.error,
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -520,7 +500,7 @@ const runProof = async (
   if (plan.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "plan-refused", refusal: plan.error, unrestored: [], removedByVersionOne: [] },
+      error: { kind: "plan-refused", refusal: plan.error, unrestored: [] },
     };
   }
   const before = await request.runs.versionOne();
@@ -531,7 +511,6 @@ const runProof = async (
         kind: "version-one-run-failed",
         failure: before.error,
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -542,7 +521,6 @@ const runProof = async (
         kind: "version-one-uncovered",
         clauses: before.value.uncovered,
         unrestored: [],
-        removedByVersionOne: [],
       },
     };
   }
@@ -586,18 +564,13 @@ export const upgradeProof = async (
     return patches;
   }
   const projectionsReading = await request.versionOneProjectionsOf();
-  const proven = withRemovedByVersionOne({
-    result: await createProofCarriedOver({ ...request, projectionsReading }),
-    removed: projectionsReading.removed,
-  });
+  const proven = await createProofCarriedOver({ ...request, projectionsReading });
   return proven.outcome === "ok"
     ? proven
     : {
         outcome: "failed",
-        error: restoredOriginalProjections({
-          queries,
+        error: restoredAfterRefusal({
           effects,
-          repoRoot,
           writes: [...patches.value, ...projectionsReading.written],
           refusal: proven.error,
         }),
