@@ -3,6 +3,7 @@ import type { FieldRefused } from "../json-values/field-refused.ts";
 type WalkerContracts = readonly [
   "module-check",
   "prepared-check",
+  "per-file-check",
   "file-check",
   "observers",
   "hits",
@@ -13,6 +14,7 @@ export type WalkerContract = WalkerContracts[number];
 export const WALKER_CONTRACTS: WalkerContracts = [
   "module-check",
   "prepared-check",
+  "per-file-check",
   "file-check",
   "observers",
   "hits",

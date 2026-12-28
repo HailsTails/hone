@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { RenamedMember } from "../../../../domain/runner/runner-failure.ts";
 import type { WalkerContract } from "../../../../domain/runner/walker-piece-fault.ts";
 
-export type WalkerContractMember = Exclude<WalkerContract, "hits">;
+export type WalkerContractMember = Exclude<WalkerContract, "hits" | "per-file-check">;
 
 const WALKER_CONTRACT_RENAMES: Readonly<Record<WalkerContractMember, readonly RenamedMember[]>> = {
   "module-check": [{ old: "prepare", current: "createPreparedCheck" }],

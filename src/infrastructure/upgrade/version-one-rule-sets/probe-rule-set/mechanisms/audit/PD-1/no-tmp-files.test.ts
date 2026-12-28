@@ -1,9 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../../../domain/repository/changed-files.ts";
 import { createEdition } from "../../../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../../../domain/runner/check-binding.ts";
-import { textsDisk } from "../../../../../../engines/walker/runner/pieces/walker-disk.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -17,8 +15,6 @@ const loadedParsePort = await loadParsePort({
     installForm: "source",
   }),
 });
-
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
 const ADDRESS = "temporary-file#no-tmp-files";
 const CLAUSE = {
@@ -47,18 +43,12 @@ describe("probe PD-1 no-tmp-files path check", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const file = repoPathSchema.parse("src/scratch.tmp.ts");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [clause],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -81,18 +71,12 @@ describe("probe PD-1 no-tmp-files path check", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const file = repoPathSchema.parse("src/kept.ts");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [clause],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });

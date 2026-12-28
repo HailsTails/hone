@@ -188,17 +188,28 @@ describe("prepareWalkerPieces", () => {
     const preparation = await prepareWalkerPieces({
       selected: [{ modulePath: FIRST_MODULE, binding }],
       repository: { ...REPOSITORY, files: [alpha.value] },
-      mapBindingsToConventions: () => ({ layers }),
+      mapBindingsToConventions: () => ({
+        layers,
+        uncheckedFiles: [alpha.value],
+        generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+        fixtures: [{ folders: ["."], names: ["fixtures"] }],
+      }),
       syntaxApi: loadedParsePort.value.syntaxApi,
       modules: { load },
     });
 
-    expect(createPerFileCheck).toHaveBeenCalledWith({
-      bindings: [binding],
-      syntaxApi: loadedParsePort.value.syntaxApi,
-      testFiles: REPOSITORY.testFiles,
-      layers,
-    });
+    expect(createPerFileCheck.mock.calls).toEqual([
+      [
+        {
+          bindings: [binding],
+          syntaxApi: loadedParsePort.value.syntaxApi,
+          testFiles: REPOSITORY.testFiles,
+          layers,
+          generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+          fixtures: [{ folders: ["."], names: ["fixtures"] }],
+        },
+      ],
+    ]);
     expect(preparation).toEqual({
       outcome: "ok",
       value: [
@@ -559,6 +570,15 @@ describe("prepareWalkerPieces", () => {
       },
     },
     {
+      name: "both preparations",
+      namespace: { check: { createPerFileCheck: () => ({}), createPreparedCheck: () => ({}) } },
+      refused: {
+        kind: "field-refused",
+        path: ["check", "createPreparedCheck"],
+        refusal: { kind: "key-not-allowed" },
+      },
+    },
+    {
       name: "non-callable per-file preparation",
       namespace: { check: { createPerFileCheck: "createPerFileCheck" } },
       refused: {
@@ -642,6 +662,124 @@ describe("prepareWalkerPieces", () => {
         detail: "EACCES",
       },
     });
+  });
+
+  it.each([
+    {
+      name: "finishing hits",
+      returned: { outcome: "ok", value: { createFileCheck: () => ({}), readHits: () => ({}) } },
+      refused: { path: ["value", "readHits"], refusal: { kind: "key-not-allowed" } },
+    },
+    {
+      name: "no file check",
+      returned: { outcome: "ok", value: {} },
+      refused: { path: ["value", "createFileCheck"], refusal: { kind: "missing" } },
+    },
+  ])(
+    "refuses a per-file check returned with $name, naming createPerFileCheck",
+    async ({ returned, refused }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      assert(loadedParsePort.outcome === "ok");
+      const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+        outcome: "ok",
+        value: { check: { createPerFileCheck: () => returned } },
+      });
+
+      const preparation = await prepareWalkerPieces({
+        selected: [
+          { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
+        ],
+        repository: { ...REPOSITORY, files: [] },
+        mapBindingsToConventions: () => ({}),
+        syntaxApi: loadedParsePort.value.syntaxApi,
+        modules: { load },
+      });
+
+      expect(preparation).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: {
+            kind: "walker-answer-refused",
+            contract: "per-file-check",
+            fields: [{ kind: "field-refused", ...refused }],
+          },
+        },
+      });
+    },
+  );
+
+  it("refuses a per-file check on a piece that reads types", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const binding: CheckBinding = {
+      ...FIRST_BINDING,
+      settings: { module: "first.ts", types: "read" },
+      typeNeed: "needs-types",
+      edition: firstEdition.value,
+    };
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { check: { createPerFileCheck: () => ({}) } },
+    });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [{ modulePath: FIRST_MODULE, binding }],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: PIECE_ROOT,
+        detail: {
+          kind: "walker-answer-refused",
+          contract: "module-check",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["check", "createPerFileCheck"],
+              refusal: { kind: "left-out-when-types-read" },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("prepares a per-file check a piece holds on its prototype", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const createPerFileCheck = vi
+      .fn<PerFileWalkerPiece["createPerFileCheck"]>()
+      .mockReturnValue({ outcome: "ok", value: { createFileCheck: vi.fn() } });
+    const heldOnPrototype = {};
+    Reflect.setPrototypeOf(heldOnPrototype, { createPerFileCheck });
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { check: heldOnPrototype },
+    });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_BINDING, edition: firstEdition.value } },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(createPerFileCheck).toHaveBeenCalledOnce();
+    expect(preparation.outcome).toBe("ok");
   });
 
   it("refuses a malformed prepared check returned by an otherwise callable piece", async () => {

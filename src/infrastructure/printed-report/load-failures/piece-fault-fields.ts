@@ -10,6 +10,7 @@ import { mapRefusedFieldsToLines } from "./refused-fields-text.ts";
 const WALKER_ANSWER_REFUSALS: { readonly [Contract in WalkerContract]: string } = {
   "module-check": "the module's check export is refused:",
   "prepared-check": "what createPreparedCheck returned is refused:",
+  "per-file-check": "what createPerFileCheck returned is refused:",
   "file-check": "what createFileCheck returned is refused:",
   observers: "the observers createObservers returned are refused:",
   hits: "the hits the piece answered are refused:",

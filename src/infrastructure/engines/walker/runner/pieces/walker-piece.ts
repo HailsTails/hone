@@ -94,15 +94,14 @@ export type FileFacts = {
 };
 
 export type WholeRunWalkerPiece = {
-  readonly createPreparedCheck: (request: {
-    readonly bindings: readonly CheckBinding[];
-    readonly repository: WalkerRepository;
-    readonly syntaxApi: SyntaxApi;
-    readonly layers?: readonly Layer[];
-    readonly uncheckedFiles?: readonly RepoPath[];
-    readonly generated?: readonly GeneratedFiles[];
-    readonly fixtures?: readonly FolderFixtures[];
-  }) => Result<PreparedWalkerCheck, PieceFailure>;
+  readonly createPreparedCheck: (
+    request: Omit<FileFacts, "testFiles"> & {
+      readonly bindings: readonly CheckBinding[];
+      readonly repository: WalkerRepository;
+      readonly syntaxApi: SyntaxApi;
+      readonly uncheckedFiles?: readonly RepoPath[];
+    },
+  ) => Result<PreparedWalkerCheck, PieceFailure>;
 };
 
 export type PerFileWalkerPiece = {

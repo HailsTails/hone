@@ -153,6 +153,7 @@ describe("PIECE_FAULT_FIELDS", () => {
   it.each([
     { contract: "module-check", member: /\bcheck\b/u },
     { contract: "prepared-check", member: /\bcreatePreparedCheck\b/u },
+    { contract: "per-file-check", member: /\bcreatePerFileCheck\b/u },
     { contract: "file-check", member: /\bcreateFileCheck\b/u },
     { contract: "observers", member: /\bcreateObservers\b/u },
     { contract: "hits", member: /\bhits\b/u },

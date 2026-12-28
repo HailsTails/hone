@@ -4,12 +4,14 @@ import type {
   ModuleLoad,
   ModuleLoaderPort,
 } from "../../../../application/ports/host/module-loader-port.ts";
+import type { FieldPath, FieldRefusal } from "../../../../domain/json-values/field-refused.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
+import type { WalkerContract } from "../../../../domain/runner/walker-piece-fault.ts";
 import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
 import type { FolderFixtures } from "../../../../domain/settings/folder-fixtures.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
@@ -85,7 +87,19 @@ const perFileModuleSchema = z.object({
   check: z.object({ createPerFileCheck: preparationCallSchema }),
 });
 
-const checkMembersSchema = z.object({ check: z.record(z.string(), z.unknown()) });
+const declaredMemberSchema = z.unknown().refine((member) => member !== undefined);
+
+const perFileDeclarationSchema = z.object({
+  check: z.object({ createPerFileCheck: declaredMemberSchema }),
+});
+
+const wholeRunDeclarationSchema = z.object({
+  check: z.object({ createPreparedCheck: declaredMemberSchema }),
+});
+
+const finishingHitsDeclarationSchema = z.object({
+  value: z.object({ readHits: declaredMemberSchema }),
+});
 
 type RegisteredCheck =
   | z.output<typeof wholeRunModuleSchema>["check"]
@@ -174,6 +188,49 @@ const createScopedCheck = (request: {
   };
 };
 
+const createRefusedMemberFailure = (request: {
+  readonly pieceRoot: string;
+  readonly contract: WalkerContract;
+  readonly path: FieldPath;
+  readonly refusal: FieldRefusal;
+}): Result<never, RunnerFailure> =>
+  createPieceInvalidFailure({
+    pieceRoot: request.pieceRoot,
+    fault: {
+      kind: "walker-answer-refused",
+      contract: request.contract,
+      fields: [{ kind: "field-refused", path: request.path, refusal: request.refusal }],
+    },
+  });
+
+const readDeclaredJudges = (request: {
+  readonly pieceRoot: string;
+  readonly typeNeed: TypeNeed | undefined;
+  readonly module: unknown;
+}): Result<PieceJudges, RunnerFailure> => {
+  const { pieceRoot, typeNeed, module } = request;
+  if (!perFileDeclarationSchema.safeParse(module).success) {
+    return { outcome: "ok", value: "whole-run" };
+  }
+  if (wholeRunDeclarationSchema.safeParse(module).success) {
+    return createRefusedMemberFailure({
+      pieceRoot,
+      contract: "module-check",
+      path: ["check", "createPreparedCheck"],
+      refusal: { kind: "key-not-allowed" },
+    });
+  }
+  if (typeNeed === "needs-types") {
+    return createRefusedMemberFailure({
+      pieceRoot,
+      contract: "module-check",
+      path: ["check", "createPerFileCheck"],
+      refusal: { kind: "left-out-when-types-read" },
+    });
+  }
+  return { outcome: "ok", value: "per-file" };
+};
+
 const readPreparedCheck = (request: {
   readonly judges: PieceJudges;
   readonly pieceRoot: string;
@@ -188,9 +245,17 @@ const readPreparedCheck = (request: {
       answer: returned,
     });
   }
+  if (finishingHitsDeclarationSchema.safeParse(returned).success) {
+    return createRefusedMemberFailure({
+      pieceRoot,
+      contract: "per-file-check",
+      path: ["value", "readHits"],
+      refusal: { kind: "key-not-allowed" },
+    });
+  }
   return readPieceAnswer({
     pieceRoot,
-    contract: "prepared-check",
+    contract: "per-file-check",
     schema: perFilePreparationResultSchema,
     answer: returned,
   });
@@ -289,21 +354,26 @@ const mapLoadedModuleToPreparedPiece = (request: {
     contract: "module-check",
   });
   if (onOldNames !== undefined) return onOldNames;
-  const members = checkMembersSchema.safeParse(request.loaded.value);
-  const declaresPerFile = members.success && "createPerFileCheck" in members.data.check;
-  const parsed = declaresPerFile
-    ? readPieceAnswer({
-        pieceRoot,
-        contract: "module-check",
-        schema: perFileModuleSchema,
-        answer: request.loaded.value,
-      })
-    : readPieceAnswer({
-        pieceRoot,
-        contract: "module-check",
-        schema: wholeRunModuleSchema,
-        answer: request.loaded.value,
-      });
+  const judges = readDeclaredJudges({
+    pieceRoot,
+    typeNeed: request.selected.binding.typeNeed,
+    module: request.loaded.value,
+  });
+  if (judges.outcome === "failed") return judges;
+  const parsed =
+    judges.value === "per-file"
+      ? readPieceAnswer({
+          pieceRoot,
+          contract: "module-check",
+          schema: perFileModuleSchema,
+          answer: request.loaded.value,
+        })
+      : readPieceAnswer({
+          pieceRoot,
+          contract: "module-check",
+          schema: wholeRunModuleSchema,
+          answer: request.loaded.value,
+        });
   if (parsed.outcome === "failed") return parsed;
   try {
     return mapReturnedToPreparedPiece({

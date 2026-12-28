@@ -6,6 +6,7 @@ it("lists the walker contract's members whose answer the runner reads", () => {
   expect(WALKER_CONTRACTS).toEqual([
     "module-check",
     "prepared-check",
+    "per-file-check",
     "file-check",
     "observers",
     "hits",

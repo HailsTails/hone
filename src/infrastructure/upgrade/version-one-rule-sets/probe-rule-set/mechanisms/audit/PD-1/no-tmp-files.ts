@@ -1,7 +1,7 @@
-import type { WholeRunWalkerPiece } from "../../../../../../engines/walker/runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../../../../../engines/walker/runner/pieces/walker-piece.ts";
 
-export const check: WholeRunWalkerPiece = {
-  createPreparedCheck: ({ bindings }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => ({
@@ -17,7 +17,6 @@ export const check: WholeRunWalkerPiece = {
             : [],
         },
       }),
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };
