@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUnusedLocals": true,
+    "paths": {
+      "eslint": ["./delivery/architecture/eslint-outside-core.d.ts"],
+      "eslint/*": ["./delivery/architecture/eslint-outside-core.d.ts"],
+      "eslint-9": ["./delivery/architecture/eslint-outside-core.d.ts"],
+      "eslint-9/*": ["./delivery/architecture/eslint-outside-core.d.ts"],
+      "@typescript-eslint/parser": ["./delivery/architecture/eslint-outside-core.d.ts"],
+      "typescript-eslint-parser-floor": ["./delivery/architecture/eslint-outside-core.d.ts"],
+      "typescript-eslint-plugin-floor": ["./delivery/architecture/eslint-outside-core.d.ts"]
+    }
+  },
+  "exclude": [
+    "node_modules",
+    "**/*.test.ts",
+    "delivery/install-proof/consumer-proof",
+    "src/infrastructure/engines/eslint/runner/toolchain",
+    "src/infrastructure/engines/eslint/runner/runner.ts",
+    "src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts",
+    "src/eslint-plugin.ts",
+    "src/reused-eslint-rules.ts",
+    "src/reused-typescript-eslint-rules.ts",
+    "src/reused-typescript-eslint-extended-rules.ts"
+  ],
+  "include": ["*.ts", "src/**/*.ts", "delivery/**/*.ts"]
+}

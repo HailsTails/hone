@@ -9,6 +9,7 @@
       "eslint-9/use-at-your-own-risk": [
         "./node_modules/eslint/lib/types/use-at-your-own-risk.d.ts"
       ],
+      "eslint-9/*": ["./delivery/architecture/eslint-outside-core.d.ts"],
       "typescript-eslint-parser-floor": [
         "./node_modules/@typescript-eslint/parser/dist/index.d.ts"
       ],
@@ -21,5 +22,15 @@
     "node_modules",
     "delivery/install-proof/consumer-proof",
     "src/infrastructure/engines/eslint/runner/toolchain/eslint-9"
+  ],
+  "include": [
+    "src/infrastructure/engines/eslint/runner/toolchain/**/*.ts",
+    "src/infrastructure/engines/eslint/runner/runner.ts",
+    "src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts",
+    "src/eslint-plugin.ts",
+    "src/reused-eslint-rules.ts",
+    "src/reused-typescript-eslint-rules.ts",
+    "src/reused-typescript-eslint-extended-rules.ts",
+    "**/*.test.ts"
   ]
 }
