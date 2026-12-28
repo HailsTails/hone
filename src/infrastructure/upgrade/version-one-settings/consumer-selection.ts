@@ -55,7 +55,7 @@ type ResolvedClause = {
   readonly checks: readonly AddressedCheck[];
 };
 
-const failed = (
+const createFailedReading = (
   error: SelectionReadFailure,
 ): { readonly outcome: "failed"; readonly error: SelectionReadFailure } => ({
   outcome: "failed",
@@ -82,7 +82,7 @@ type DefinedClause = {
   readonly definition: MechanicalDefinition;
 };
 
-const disciplineOf = (
+const readDiscipline = (
   request: Omit<ClauseRequest, "mechanism">,
 ): Result<DisciplineFile, SelectionReadFailure> => {
   const held = request.ruleSetFiles.discipline({
@@ -94,7 +94,7 @@ const disciplineOf = (
     return held;
   }
   return held.value.held === "absent"
-    ? failed({
+    ? createFailedReading({
         kind: "unknown-discipline",
         address: clauseAddressText({ address: request.address }),
       })
@@ -103,11 +103,11 @@ const disciplineOf = (
 
 type JudgementRefusal = "judgement-clause-selected" | "judgement-clause-listed";
 
-const mechanicalClause = (
+const readMechanicalClause = (
   request: Omit<ClauseRequest, "mechanism"> & { readonly judgementRefusal: JudgementRefusal },
 ): Result<DefinedClause, SelectionReadFailure> => {
   const address = clauseAddressText({ address: request.address });
-  const discipline = disciplineOf(request);
+  const discipline = readDiscipline(request);
   if (discipline.outcome === "failed") {
     return discipline;
   }
@@ -115,21 +115,24 @@ const mechanicalClause = (
     (clause) => clause.id === request.address.clause,
   );
   if (definition === undefined) {
-    return failed({ kind: "unknown-clause", address });
+    return createFailedReading({ kind: "unknown-clause", address });
   }
   if (definition.kind === "judgement") {
-    return failed({ kind: request.judgementRefusal, address });
+    return createFailedReading({ kind: request.judgementRefusal, address });
   }
   return { outcome: "ok", value: { discipline: discipline.value, definition } };
 };
 
-const definedClause = (request: ClauseRequest): Result<DefinedClause, SelectionReadFailure> => {
-  const defined = mechanicalClause({ ...request, judgementRefusal: "judgement-clause-selected" });
+const readDefinedClause = (request: ClauseRequest): Result<DefinedClause, SelectionReadFailure> => {
+  const defined = readMechanicalClause({
+    ...request,
+    judgementRefusal: "judgement-clause-selected",
+  });
   if (defined.outcome === "failed") {
     return defined;
   }
   if (!defined.value.definition.mechanisms.includes(request.mechanism)) {
-    return failed({
+    return createFailedReading({
       kind: "mechanism-not-allowed",
       address: clauseAddressText({ address: request.address }),
       mechanism: request.mechanism,
@@ -140,13 +143,13 @@ const definedClause = (request: ClauseRequest): Result<DefinedClause, SelectionR
 
 type PieceRequest = ClauseRequest & { readonly discipline: DisciplineFile };
 
-const pieceMissing = (request: PieceRequest): SelectionReadFailure => ({
+const createPieceMissing = (request: PieceRequest): SelectionReadFailure => ({
   kind: "piece-missing",
   address: clauseAddressText({ address: request.address }),
   mechanism: request.mechanism,
 });
 
-const pieceOf = (request: PieceRequest): Result<LocatedPieceFile, SelectionReadFailure> => {
+const readPiece = (request: PieceRequest): Result<LocatedPieceFile, SelectionReadFailure> => {
   const held = request.ruleSetFiles.piece({
     ruleSetRoot: request.ruleSetRoot,
     installRoot: request.installRoot,
@@ -157,7 +160,7 @@ const pieceOf = (request: PieceRequest): Result<LocatedPieceFile, SelectionReadF
     return held;
   }
   return held.value.held === "absent"
-    ? failed(pieceMissing(request))
+    ? createFailedReading(createPieceMissing(request))
     : { outcome: "ok", value: held.value.file };
 };
 
@@ -169,16 +172,16 @@ type PieceEntry = {
   readonly editions: DeclaredEditions;
 };
 
-const pieceEntry = (request: PieceRequest): Result<PieceEntry, SelectionReadFailure> => {
+const readPieceEntry = (request: PieceRequest): Result<PieceEntry, SelectionReadFailure> => {
   const runner = request.ruleSetFiles.runner({
     installRoot: request.installRoot,
     mechanism: request.mechanism,
     moduleExtension: request.moduleExtension,
   });
   if (runner === "absent") {
-    return failed({ kind: "runner-missing", mechanism: request.mechanism });
+    return createFailedReading({ kind: "runner-missing", mechanism: request.mechanism });
   }
-  const piece = pieceOf(request);
+  const piece = readPiece(request);
   if (piece.outcome === "failed") {
     return piece;
   }
@@ -186,7 +189,7 @@ const pieceEntry = (request: PieceRequest): Result<PieceEntry, SelectionReadFail
     (candidate) => candidate.clause === request.address.clause,
   );
   if (entry === undefined) {
-    return failed(pieceMissing(request));
+    return createFailedReading(createPieceMissing(request));
   }
   return {
     outcome: "ok",
@@ -248,11 +251,11 @@ const resolveClause = (request: {
     return root;
   }
   const clauseRequest = { ...request, ruleSetRoot: root.value };
-  const defined = definedClause(clauseRequest);
+  const defined = readDefinedClause(clauseRequest);
   if (defined.outcome === "failed") {
     return defined;
   }
-  const entry = pieceEntry({ ...clauseRequest, discipline: defined.value.discipline });
+  const entry = readPieceEntry({ ...clauseRequest, discipline: defined.value.discipline });
   if (entry.outcome === "failed") {
     return entry;
   }
@@ -328,12 +331,12 @@ const createUnrunEntries = (request: {
       choice.state === "run" ? [] : [[clause, choice.state]],
   );
 
-const resolvedClauses = (
+const resolveClauses = (
   request: SelectionRequest,
 ): Result<readonly ResolvedClause[], SelectionReadFailure> =>
   createAdoptedEntries(request).reduce<Result<readonly ResolvedClause[], SelectionReadFailure>>(
     (sofar, [address, mechanism]) =>
-      appendedClause({
+      appendClause({
         sofar,
         resolve: () =>
           resolveClause({ ...request, ruleSets: request.file.ruleSets, address, mechanism }),
@@ -354,7 +357,7 @@ const readUnrunClause = (
   if (root.outcome === "failed") {
     return root;
   }
-  const defined = mechanicalClause({
+  const defined = readMechanicalClause({
     ...request,
     ruleSetRoot: root.value,
     judgementRefusal: "judgement-clause-listed",
@@ -371,12 +374,12 @@ const readUnrunClause = (
       };
 };
 
-const unrunClauses = (
+const readUnrunClauses = (
   request: SelectionRequest,
 ): Result<readonly UnrunClause[], SelectionReadFailure> =>
   createUnrunEntries(request).reduce<Result<readonly UnrunClause[], SelectionReadFailure>>(
     (sofar, [address, state]) =>
-      appendedClause({ sofar, resolve: () => readUnrunClause({ ...request, address, state }) }),
+      appendClause({ sofar, resolve: () => readUnrunClause({ ...request, address, state }) }),
     { outcome: "ok", value: [] },
   );
 
@@ -386,7 +389,7 @@ const mapIndexToAddresses = (request: {
 }): readonly ClauseAddress[] =>
   request.unrun.filter((unrun) => unrun.state === request.state).map(({ clause }) => clause);
 
-const appendedClause = <Clause>(request: {
+const appendClause = <Clause>(request: {
   readonly sofar: Result<readonly Clause[], SelectionReadFailure>;
   readonly resolve: () => Result<Clause, SelectionReadFailure>;
 }): Result<readonly Clause[], SelectionReadFailure> => {
@@ -476,7 +479,7 @@ const createClauseSettingRefusal = (request: {
   readonly refusal: DeclaredSettingRefusal;
 }): Result<never, SelectionReadFailure> => {
   const { clause, refusal } = request;
-  return failed({
+  return createFailedReading({
     kind: "file-malformed",
     path: request.path,
     detail: {
@@ -541,17 +544,17 @@ const applyClauseSettings = (request: {
 }): Result<readonly ResolvedClause[], SelectionReadFailure> =>
   request.resolved.reduce<Result<readonly ResolvedClause[], SelectionReadFailure>>(
     (sofar, clause) =>
-      appendedClause({
+      appendClause({
         sofar,
         resolve: () => createSettledClause({ clause, file: request.file, path: request.path }),
       }),
     { outcome: "ok", value: [] },
   );
 
-export const selectionFrom = (
+export const createSelection = (
   request: SelectionRequest,
 ): Result<SelectionReading, SelectionReadFailure> => {
-  const resolved = resolvedClauses(request);
+  const resolved = resolveClauses(request);
   if (resolved.outcome === "failed") {
     return resolved;
   }
@@ -563,7 +566,7 @@ export const selectionFrom = (
   if (settled.outcome === "failed") {
     return settled;
   }
-  const unrun = unrunClauses(request);
+  const unrun = readUnrunClauses(request);
   if (unrun.outcome === "failed") {
     return unrun;
   }
@@ -588,6 +591,6 @@ export const createSelectionRepository = (request: {
 }): SelectionRepository => ({
   read: () => {
     const file = request.selectionFile();
-    return file.outcome === "failed" ? file : selectionFrom({ ...request, file: file.value });
+    return file.outcome === "failed" ? file : createSelection({ ...request, file: file.value });
   },
 });

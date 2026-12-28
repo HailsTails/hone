@@ -12,7 +12,7 @@ import {
   rolledBackWrites,
   writtenProofFiles,
 } from "../proof-writes/proof-writes.ts";
-import { placedFilesOf } from "../proof/upgrade-proof.ts";
+import { createPlacedFiles } from "../proof/upgrade-proof.ts";
 import type { TeamLayoutPlan } from "./team-layout-plan.ts";
 
 export type TeamLayoutProofRequest = {
@@ -31,8 +31,8 @@ const refused = (failure: ProofRefusal): Result<never, UpgradeStop> => ({
   error: { stopped: "refused", failure },
 });
 
-const writtenLayoutOf = (request: TeamLayoutProofRequest): Result<ProofWrites, ProofRefusal> => {
-  const placed = placedFilesOf({
+const writeTeamLayout = (request: TeamLayoutProofRequest): Result<ProofWrites, ProofRefusal> => {
+  const placed = createPlacedFiles({
     queries: request.queries,
     repoRoot: request.repoRoot,
     files: request.plan.files,
@@ -57,7 +57,7 @@ const writtenLayoutOf = (request: TeamLayoutProofRequest): Result<ProofWrites, P
 export const runTeamLayoutProof = async (
   request: TeamLayoutProofRequest,
 ): Promise<Result<ProofCarriedOver, UpgradeStop>> => {
-  const writes = writtenLayoutOf(request);
+  const writes = writeTeamLayout(request);
   if (writes.outcome === "failed") {
     return refused(writes.error);
   }

@@ -22,7 +22,7 @@ export type VersionOneProjectionsOf = () => Promise<VersionOneProjectionsReading
 export type VersionOneProjectionSources = {
   readonly writes: () => ProofWrites;
   readonly project: () => Promise<Result<readonly ProjectionWrite[], VersionOneProjectionFailure>>;
-  readonly teamConfigsOf: (request: {
+  readonly findTeamConfigs: (request: {
     readonly projections: readonly RepoPath[];
     readonly removed: readonly RepoPath[];
   }) => Result<readonly VersionOneProjection[], TeamConfigRefusal>;
@@ -60,7 +60,7 @@ const mapWritesToReading = (request: {
       refusal: { kind: "slice-left-in-place", files: stale },
     });
   }
-  const configs = request.sources.teamConfigsOf({
+  const configs = request.sources.findTeamConfigs({
     projections: request.writes.flatMap(({ path, effect }) => (effect === "removed" ? [] : [path])),
     removed,
   });

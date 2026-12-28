@@ -29,7 +29,9 @@ export type VersionOneReadRequest = {
 export const readVersionOne = (
   request: VersionOneReadRequest,
 ): Result<VersionOneRead, VersionOneReadFailure> => {
-  const unreadable = (failure: VersionOneSourcesFailure): Result<never, VersionOneReadFailure> => ({
+  const createUnreadable = (
+    failure: VersionOneSourcesFailure,
+  ): Result<never, VersionOneReadFailure> => ({
     outcome: "failed",
     error: { kind: "version-one-unreadable", failure },
   });
@@ -38,15 +40,15 @@ export const readVersionOne = (
     path: createAbsolutePath({ root: request.repoRoot, file: request.versionOneSettingsFile }),
   });
   if (file.outcome === "failed") {
-    return unreadable(file.error);
+    return createUnreadable(file.error);
   }
   const selected = request.selectionRepository.read();
   if (selected.outcome === "failed") {
-    return unreadable(selected.error);
+    return createUnreadable(selected.error);
   }
   const entries = request.exceptionRepository.read();
   if (entries.outcome === "failed") {
-    return unreadable(entries.error);
+    return createUnreadable(entries.error);
   }
   const heads = headRecordsOf({
     entries: entries.value,

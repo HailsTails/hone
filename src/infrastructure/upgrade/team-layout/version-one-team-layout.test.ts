@@ -24,7 +24,7 @@ import { createPathPort } from "../../node/path-port.ts";
 import {
   readVersionOneTeamLayout,
   findUsedTeamRuleSets,
-  versionOneTeamLayoutsOf,
+  readVersionOneTeamLayouts,
 } from "./version-one-team-layout.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
@@ -496,7 +496,7 @@ const createSelection = (request: {
   checkEditions: "pinned",
 });
 
-describe("versionOneTeamLayoutsOf", () => {
+describe("readVersionOneTeamLayouts", () => {
   it("reads the layout of a used team rule set still in the version 1 layout", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
@@ -509,7 +509,7 @@ describe("versionOneTeamLayoutsOf", () => {
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
-    const layouts = versionOneTeamLayoutsOf({
+    const layouts = readVersionOneTeamLayouts({
       ...createHeldSources(
         { ...FILES, "/repo/acme/version-two-names.json": { outcome: "ok", value: NAMES } },
         { "/repo/acme/version-two-names.json": "present" },
@@ -541,7 +541,7 @@ describe("versionOneTeamLayoutsOf", () => {
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
-    const layouts = versionOneTeamLayoutsOf({
+    const layouts = readVersionOneTeamLayouts({
       ...createListedSources({
         files: {
           ...FILES,
@@ -602,7 +602,7 @@ describe("versionOneTeamLayoutsOf", () => {
     assert(acmeFolder.outcome === "ok");
     const names = "/repo/acme/rules/version-one-names.json";
 
-    const layouts = versionOneTeamLayoutsOf({
+    const layouts = readVersionOneTeamLayouts({
       ...createHeldSources(
         { ...FILES, [names]: { outcome: "ok", value: '{ "version": 1, "clauses": [] }' } },
         { [names]: "present" },
@@ -642,7 +642,7 @@ describe("versionOneTeamLayoutsOf", () => {
     const acmeFolder = createRepoPath(ACME_FOLDER);
     assert(acmeFolder.outcome === "ok");
 
-    const layouts = versionOneTeamLayoutsOf({
+    const layouts = readVersionOneTeamLayouts({
       ...createHeldSources(FILES),
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,

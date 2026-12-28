@@ -18,7 +18,7 @@ import type {
   VersionOneTeamClause,
   VersionOneTeamLayout,
 } from "../../ports/upgrade/version-one-team-layout.ts";
-import { type TeamLayoutPlanRequest, teamLayoutPlanOf } from "./team-layout-plan.ts";
+import { type TeamLayoutPlanRequest, mapTeamLayoutsToPlan } from "./team-layout-plan.ts";
 
 const mapTitleToItemFileTexts: CreateItemFileTexts = ({ title }) => [
   { extension: ".md", text: title },
@@ -313,7 +313,7 @@ const SHARED_PIECE_FILES = {
   draftModule: "draft.ts",
 };
 
-describe("teamLayoutPlanOf", () => {
+describe("mapTeamLayoutsToPlan", () => {
   it("writes the team's definitions, a page per check, the clauses' version 1 names, and each piece's folder through the import rewriter with its examples", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -342,7 +342,7 @@ describe("teamLayoutPlanOf", () => {
       draftCalls: draftCalls.value,
     });
 
-    const plan = teamLayoutPlanOf({ layouts: [layout], ...TITLED_PLAN_INPUTS });
+    const plan = mapTeamLayoutsToPlan({ layouts: [layout], ...TITLED_PLAN_INPUTS });
 
     assert(plan.outcome === "ok");
 
@@ -417,7 +417,7 @@ describe("teamLayoutPlanOf", () => {
     });
     const createFacts = vi.fn<TeamLayoutPlanRequest["createFactsText"]>().mockReturnValue("");
 
-    teamLayoutPlanOf({
+    mapTeamLayoutsToPlan({
       layouts: [layout],
       ...TITLED_PLAN_INPUTS,
       createFactsText: createFacts,
@@ -477,7 +477,7 @@ describe("teamLayoutPlanOf", () => {
     });
     const createFacts = vi.fn<TeamLayoutPlanRequest["createFactsText"]>().mockReturnValue("");
 
-    teamLayoutPlanOf({
+    mapTeamLayoutsToPlan({
       layouts: [layout],
       ...TITLED_PLAN_INPUTS,
       createFactsText: createFacts,
@@ -527,7 +527,7 @@ describe("teamLayoutPlanOf", () => {
     });
     const createFacts = vi.fn<TeamLayoutPlanRequest["createFactsText"]>().mockReturnValue("");
 
-    teamLayoutPlanOf({
+    mapTeamLayoutsToPlan({
       layouts: [layout],
       ...TITLED_PLAN_INPUTS,
       createFactsText: createFacts,
@@ -580,7 +580,7 @@ describe("teamLayoutPlanOf", () => {
       draftCalls: draftCalls.value,
     });
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [layout],
       toolChecks: [],
       createFactsText,
@@ -619,7 +619,7 @@ describe("teamLayoutPlanOf", () => {
     const acmeLayout = { ...LAYOUT, ruleSet: { name: acme.value }, namesFile: acmeNames.value };
     const webLayout = { ...LAYOUT, ruleSet: { name: web.value }, namesFile: webNames.value };
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [
         { ...acmeLayout, location: { location: "repo-root" }, versionOneFiles: [], clauses: [] },
         { ...webLayout, location: { location: "repo-root" }, versionOneFiles: [], clauses: [] },
@@ -651,7 +651,7 @@ describe("teamLayoutPlanOf", () => {
       versionOneFiles: [disciplineFile.value, pieceFile.value],
     };
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [{ ...teamLayout, location: { location: "repo-root" }, clauses: [] }],
       ...TITLED_PLAN_INPUTS,
     });
@@ -700,7 +700,7 @@ describe("teamLayoutPlanOf", () => {
     const check = { symptom: directConsole.value, check: draftCalls.value };
     const namedDraft: VersionOneTeamClause = { ...draft, naming: { ...DRAFT_NAMING, check } };
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [
         {
           ...teamLayout,
@@ -764,7 +764,7 @@ describe("teamLayoutPlanOf", () => {
       draftCalls: draftCalls.value,
     });
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [{ ...layout, definitions: [PRINCIPLE, CASE] }],
       toolChecks: [],
       createFactsText,
@@ -817,7 +817,7 @@ describe("teamLayoutPlanOf", () => {
       piecePaths: SHARED_PIECE_FILES,
     });
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [sharingLayout],
       ...UNREAD_PLAN_INPUTS,
     });
@@ -882,7 +882,7 @@ describe("teamLayoutPlanOf", () => {
       .fn<ImportsRewrittenOf>()
       .mockReturnValue({ outcome: "ok", value: "rewritten\n" });
 
-    teamLayoutPlanOf({
+    mapTeamLayoutsToPlan({
       layouts: [sharingLayout],
       ...UNREAD_PLAN_INPUTS,
       importsRewrittenOf,
@@ -927,7 +927,7 @@ describe("teamLayoutPlanOf", () => {
       piecePaths: SHARED_PIECE_FILES,
     });
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [sharingLayout],
       toolChecks: [],
       createFactsText,
@@ -979,7 +979,7 @@ describe("teamLayoutPlanOf", () => {
       draftCalls: draftCalls.value,
     });
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [layout],
       toolChecks: ["direct-console#console-calls"],
       createFactsText,
@@ -1031,7 +1031,7 @@ describe("teamLayoutPlanOf", () => {
     });
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
 
-    teamLayoutPlanOf({
+    mapTeamLayoutsToPlan({
       layouts: [layout],
       toolChecks: [],
       createFactsText,
@@ -1064,7 +1064,7 @@ describe("teamLayoutPlanOf", () => {
   it("writes nothing and removes nothing when no rule set needs converting", () => {
     const createItemFileTexts = vi.fn<CreateItemFileTexts>().mockReturnValue(ITEM_FILE_TEXTS);
 
-    const plan = teamLayoutPlanOf({
+    const plan = mapTeamLayoutsToPlan({
       layouts: [],
       toolChecks: [],
       createFactsText,

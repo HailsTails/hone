@@ -37,7 +37,7 @@ import { createFactsText } from "../infrastructure/upgrade/rule-set-items/facts-
 import { runRuleSetItemsUpgrade } from "../infrastructure/upgrade/rule-set-items/rule-set-items-upgrade.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { createItemFileTexts } from "../infrastructure/upgrade/team-layout/item-file-texts.ts";
-import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
+import { readVersionOneTeamLayouts } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
 import { readShippedCatalogue } from "../infrastructure/upgrade/version-one-clauses/shipped-catalogue.ts";
 import { readUpgradeRuleSetCatalogues } from "../infrastructure/upgrade/version-one-clauses/upgrade-rule-set-catalogues.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
@@ -241,8 +241,8 @@ export const createUpgradeInput = (
     runSettingsOf: ({ repoRoot }) =>
       readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
     readToolUpgradeContent: () => readToolUpgradeContent(createToolUpgradeReads(request)),
-    versionOneTeamLayoutsOf: (teamRuleSets) =>
-      versionOneTeamLayoutsOf({
+    readVersionOneTeamLayouts: (teamRuleSets) =>
+      readVersionOneTeamLayouts({
         ...located,
         ...teamRuleSets,
         fileText,

@@ -462,7 +462,7 @@ const readNeededLayouts = (request: PlacedTeamRuleSet): Read<readonly VersionOne
   return layout.outcome === "failed" ? layout : { outcome: "ok", value: [layout.value] };
 };
 
-export const versionOneTeamLayoutsOf = (
+export const readVersionOneTeamLayouts = (
   request: TeamLayoutSources & { readonly selection: ConsumerSelectionFile },
 ): Result<readonly VersionOneTeamLayout[], UpgradeReadFailure> => {
   const layouts = everyOk({

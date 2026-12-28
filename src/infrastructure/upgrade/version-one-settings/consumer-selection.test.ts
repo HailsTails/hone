@@ -25,7 +25,7 @@ import {
   clauseIdSchema,
   disciplineIdSchema,
 } from "../version-one-rule-sets/version-one-identifier-schemas.ts";
-import { createSelectionRepository, selectionFrom } from "./consumer-selection.ts";
+import { createSelectionRepository, createSelection } from "./consumer-selection.ts";
 
 const REPO_ROOT = "/repo";
 const INSTALL_ROOT = "/install";
@@ -289,7 +289,7 @@ const createClassSyntaxBinding = (request: { readonly classSyntax: ClauseAddress
   },
 });
 
-describe("selectionFrom selecting clauses", () => {
+describe("createSelection selecting clauses", () => {
   it("selects a named clause from a declared rule set", () => {
     const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
     assert(teamNoTmpFiles.outcome === "ok");
@@ -309,7 +309,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rulesReturning({
         disciplines: [present(TM_1)],
         pieces: [present(TM_1_PIECE)],
@@ -369,7 +369,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -419,7 +419,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    selectionFrom({
+    createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -471,7 +471,7 @@ describe("selectionFrom selecting clauses", () => {
       fileExceptionWhyChains: "optional",
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -526,7 +526,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -577,7 +577,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -623,7 +623,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -656,7 +656,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -710,7 +710,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -757,7 +757,7 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -784,7 +784,7 @@ describe("selectionFrom selecting clauses", () => {
   });
 });
 
-describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
+describe("createSelection refusing a selection the rule sets cannot meet", () => {
   it("is unknown-rule-set for a clause naming a rule set the file does not declare", () => {
     const teamNoTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
     assert(teamNoTmpFiles.outcome === "ok");
@@ -801,7 +801,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -833,7 +833,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -865,7 +865,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -899,7 +899,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -931,7 +931,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -963,7 +963,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -999,7 +999,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1046,7 +1046,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1094,7 +1094,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1124,7 +1124,7 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 });
 
-describe("selectionFrom with clauseSettings", () => {
+describe("createSelection with clauseSettings", () => {
   it("delivers the piece's declared defaults beside its untouched mechanism settings when disciplines.json sets none", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
@@ -1146,7 +1146,7 @@ describe("selectionFrom with clauseSettings", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1209,7 +1209,7 @@ describe("selectionFrom with clauseSettings", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1279,7 +1279,7 @@ describe("selectionFrom with clauseSettings", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rulesReturning({
         disciplines: [present(disciplineFile({ id: "TD-1", clauses: [auditClause("x")] }))],
         pieces: [present(td1Piece)],
@@ -1374,7 +1374,7 @@ describe("selectionFrom with clauseSettings", () => {
         }),
       };
 
-      const reading = selectionFrom({
+      const reading = createSelection({
         ruleSetFiles: rules,
         path: POSIX_PATH,
         repoRoot: repoRoot.value,
@@ -1438,7 +1438,7 @@ describe("selectionFrom with clauseSettings", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       ...roots,
@@ -1461,7 +1461,7 @@ describe("selectionFrom with clauseSettings", () => {
   });
 });
 
-describe("selectionFrom settling each clause's edition", () => {
+describe("createSelection settling each clause's edition", () => {
   it("runs each clause's default edition and reads only clauses with more than one edition", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
@@ -1483,7 +1483,7 @@ describe("selectionFrom settling each clause's edition", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1548,7 +1548,7 @@ describe("selectionFrom settling each clause's edition", () => {
       checkEditions: "latest",
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1615,7 +1615,7 @@ describe("selectionFrom settling each clause's edition", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1681,7 +1681,7 @@ describe("selectionFrom settling each clause's edition", () => {
       checkEditions: "latest",
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       ...roots,
@@ -1747,7 +1747,7 @@ describe("selectionFrom settling each clause's edition", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1814,7 +1814,7 @@ describe("selectionFrom settling each clause's edition", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1844,7 +1844,7 @@ describe("selectionFrom settling each clause's edition", () => {
   });
 });
 
-describe("selectionFrom with clauses not adopted", () => {
+describe("createSelection with clauses not adopted", () => {
   it("lists a not-adopted clause apart from the selected ones and binds no mechanism for it", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
@@ -1867,7 +1867,7 @@ describe("selectionFrom with clauses not adopted", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1911,7 +1911,7 @@ describe("selectionFrom with clauses not adopted", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -1960,7 +1960,7 @@ describe("selectionFrom with clauses not adopted", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -2003,7 +2003,7 @@ describe("selectionFrom with clauses not adopted", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -2068,7 +2068,7 @@ describe("selectionFrom with clauses not adopted", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -2082,7 +2082,7 @@ describe("selectionFrom with clauses not adopted", () => {
   });
 });
 
-describe("selectionFrom with clauses adopted but not run", () => {
+describe("createSelection with clauses adopted but not run", () => {
   it("lists a not-run clause apart from the selected and not-adopted ones and binds no mechanism for it", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
@@ -2105,7 +2105,7 @@ describe("selectionFrom with clauses adopted but not run", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -2149,7 +2149,7 @@ describe("selectionFrom with clauses adopted but not run", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -2198,7 +2198,7 @@ describe("selectionFrom with clauses adopted but not run", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
@@ -2253,7 +2253,7 @@ describe("selectionFrom with clauses adopted but not run", () => {
       }),
     };
 
-    const reading = selectionFrom({
+    const reading = createSelection({
       ruleSetFiles: rules,
       path: POSIX_PATH,
       repoRoot: repoRoot.value,
