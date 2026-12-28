@@ -25,6 +25,7 @@ describe("readListedPieces", () => {
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "pieces", kind: "directory" }] })
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "untyped-value", kind: "directory" }] })
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "explicit-any", kind: "directory" }] })
+      .mockReturnValueOnce({ outcome: "ok", value: [] })
       .mockReturnValueOnce({ outcome: "ok", value: [] });
     const exists = vi
       .fn<FileTextPort["exists"]>()
@@ -66,6 +67,7 @@ describe("readListedPieces", () => {
       [{ path: "/repo/src/infrastructure/engines/eslint" }],
       [{ path: "/repo/src/infrastructure/engines/eslint/untyped-value" }],
       [{ path: "/repo/src/infrastructure/engines/oxlint" }],
+      [{ path: "/repo/src/infrastructure/engines/review" }],
     ]);
   });
 

@@ -53,7 +53,12 @@ describe("createBlockFlagsPort", () => {
     };
 
     const flags = await createBlockFlagsPort({
-      runners: { walker, eslint, oxlint: { conform: vi.fn<ConformingRunner["conform"]>() } },
+      runners: {
+        walker,
+        eslint,
+        oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+        review: { conform: vi.fn<ConformingRunner["conform"]>() },
+      },
       blockFile: blockFile.value,
     }).read({ blocks: [BLOCK], bindings: [assertionSite, any] });
 
@@ -125,6 +130,7 @@ describe("createBlockFlagsPort", () => {
         walker: { conform: vi.fn<ConformingRunner["conform"]>() },
         eslint,
         oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+        review: { conform: vi.fn<ConformingRunner["conform"]>() },
       },
       blockFile: blockFile.value,
     }).read({ blocks: [BLOCK], bindings: [any, casts, anyAgain] });
@@ -160,6 +166,7 @@ describe("createBlockFlagsPort", () => {
         walker: { conform: vi.fn<ConformingRunner["conform"]>() },
         eslint,
         oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+        review: { conform: vi.fn<ConformingRunner["conform"]>() },
       },
       blockFile: blockFile.value,
     }).read({ blocks: [BLOCK], bindings: [any] });
@@ -201,6 +208,7 @@ describe("createBlockFlagsPort", () => {
         walker: { conform: vi.fn<ConformingRunner["conform"]>() },
         eslint,
         oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+        review: { conform: vi.fn<ConformingRunner["conform"]>() },
       },
       blockFile: blockFile.value,
     }).read({ blocks: [BLOCK], bindings: [any] });
@@ -249,6 +257,7 @@ describe("createBlockFlagsPort", () => {
         walker: { conform: vi.fn<ConformingRunner["conform"]>() },
         eslint,
         oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+        review: { conform: vi.fn<ConformingRunner["conform"]>() },
       },
       blockFile: blockFile.value,
     }).read({ blocks: [BLOCK], bindings: [any, casts] });
@@ -297,6 +306,7 @@ describe("createBlockFlagsPort", () => {
         walker: { conform: vi.fn<ConformingRunner["conform"]>() },
         eslint,
         oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+        review: { conform: vi.fn<ConformingRunner["conform"]>() },
       },
       blockFile: blockFile.value,
     }).read({ blocks: [BLOCK], bindings: [any, casts] });

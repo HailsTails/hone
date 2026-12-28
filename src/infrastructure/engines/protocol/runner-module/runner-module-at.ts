@@ -38,6 +38,7 @@ const STATIC_PEERS: Readonly<Record<EngineId, StaticPeers>> = {
     reportedAlongside: [TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT],
   },
   oxlint: { located: [], typescript: "unread", reportedAlongside: [] },
+  review: { located: [], typescript: "unread", reportedAlongside: [] },
 };
 
 type RunnerModulePeerPorts = {

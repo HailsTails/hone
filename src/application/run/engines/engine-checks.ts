@@ -1,3 +1,4 @@
+import { createReviewSources } from "../../../domain/language-layer/review-sources.ts";
 import {
   type HeldCheck,
   mapChecksToHeldChecks,
@@ -9,7 +10,7 @@ import type { Result } from "../../../domain/result.ts";
 import type { EngineCheck } from "../../ports/engine/engine-run.ts";
 
 export const mapHeldChecksToEngineChecks = (request: {
-  readonly checks: readonly HeldCheck<"title">[];
+  readonly checks: readonly HeldCheck<"title" | "sourceFile" | "mayIndicate">[];
 }): readonly EngineCheck[] =>
   request.checks.map((check) => ({
     name: check.name,
@@ -19,6 +20,7 @@ export const mapHeldChecksToEngineChecks = (request: {
       title: check.heldSymptom.title,
     },
     engines: check.engines,
+    review: createReviewSources({ symptom: check.heldSymptom }),
   }));
 
 export const mapContentToEngineChecks = (request: {

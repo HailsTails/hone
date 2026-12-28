@@ -150,7 +150,8 @@ const createAssemblyFileText = (): FileTextPort =>
       .mockReturnValueOnce({ outcome: "ok", value: "# Does one job\n" })
       .mockReturnValueOnce({
         outcome: "ok",
-        value: '{ "standing": "accepted", "owes": [{ "rule": "written-out-answers" }] }',
+        value:
+          '{ "standing": "accepted", "owes": [{ "rule": "written-out-answers" }, { "principle": "tests-are-ours" }] }',
       })
       .mockReturnValueOnce({
         outcome: "ok",
@@ -171,7 +172,7 @@ const createAssemblyFileText = (): FileTextPort =>
       .mockReturnValueOnce({
         outcome: "ok",
         value:
-          '{ "group": "The outside world reached directly", "seen": "Any use of Date.", "mayIndicate": [{ "case": "does-one-job", "points": [{ "rule": "written-out-answers" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": ["world-values-through-a-port"], "correctUses": [{ "situation": "correct use", "kind": "debt" }] }',
+          '{ "group": "The outside world reached directly", "seen": "Any use of Date.", "mayIndicate": [{ "case": "does-one-job", "points": [{ "rule": "written-out-answers" }, { "principle": "tests-are-ours" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": ["world-values-through-a-port"], "correctUses": [{ "situation": "correct use", "kind": "debt" }] }',
       })
       .mockReturnValueOnce({ outcome: "ok", value: "# Clock sources\n" })
       .mockReturnValueOnce({
@@ -192,7 +193,10 @@ const createAssembledReferences = () => {
   };
   const owedCase = {
     name: "does-one-job",
-    owes: [{ kind: "rule", rule }],
+    owes: [
+      { kind: "rule", rule },
+      { kind: "principle", principle },
+    ],
     ruleSet: acme,
     standing: "accepted",
     title: "Does one job",
@@ -213,7 +217,18 @@ const createAssembledReferences = () => {
     title: "Date used directly",
     seen: "Any use of Date.",
     breachUsuallySits: "in the unit",
-    mayIndicate: [{ case: owedCase, points: [{ kind: "rule", rule }] }],
+    mayIndicate: [
+      {
+        case: owedCase,
+        points: [
+          { kind: "rule", rule: { ...rule, sourceFile: "/content/rules/written-out-answers.md" } },
+          {
+            kind: "principle",
+            principle: { ...principle, sourceFile: "/content/principles/tests-are-ours.md" },
+          },
+        ],
+      },
+    ],
     correctUses: [{ kind: debt, situation: "correct use" }],
     recipes: [
       {

@@ -113,6 +113,7 @@ describe("createPublishedPackagePorts", () => {
       [{ path: "/p/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json" }],
       [{ path: "/p/src/infrastructure/engines/eslint/ambient-randomness/random-call/piece.json" }],
       [{ path: "/p/src/infrastructure/engines/oxlint/ambient-randomness/random-call/piece.json" }],
+      [{ path: "/p/src/infrastructure/engines/review/ambient-randomness/random-call/piece.json" }],
       [{ path: "/p/src/infrastructure/engines/walker/branch-in-a-test/test-body/piece.json" }],
     ]);
     expect(fileText.read).not.toHaveBeenCalled();

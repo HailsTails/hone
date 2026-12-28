@@ -307,6 +307,7 @@ const CLASS_KEYWORD_CHECK: EngineCheck = {
     title: "Authored class or this",
   },
   engines: [{ name: "walker" }, { name: "eslint" }],
+  review: { pointFiles: [], lenses: [] },
 };
 
 const CLASS_PROJECTED = {
@@ -2712,8 +2713,6 @@ describe("createRequestChecksRunner, projecting across Windows drives", () => {
     const { repoRoot, installRoot } = roots;
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
     const runner = createRequestChecksRunner({
@@ -2737,6 +2736,7 @@ describe("createRequestChecksRunner, projecting across Windows drives", () => {
           name: "parameter",
           symptom: { ruleSet: { name: teamRuleSet.value }, name: "rebinding", title: "Rebinding" },
           engines: [{ name: "eslint" }],
+          review: { pointFiles: [], lenses: [] },
         },
       ],
       bindings: [
@@ -2749,7 +2749,7 @@ describe("createRequestChecksRunner, projecting across Windows drives", () => {
           pieceRoot: "E:\\pieces\\rebinding",
           settings: { pluginNamespace: "team", pluginModule: "rebinding.ts", rule: "no-rebinding" },
           settingValues: {},
-          edition: firstEdition.value,
+          edition: editionSchema.parse("1"),
         },
       ],
     });
@@ -2803,8 +2803,18 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       const projected = await runnerOver[entry]({
         ...createClassCheckRequest({ kept: kept.value }),
         checks: [
-          { name: "parameter", symptom: teamSymptom, engines: [{ name: "eslint" }] },
-          { name: "argument", symptom: teamSymptom, engines: [{ name: "eslint" }] },
+          {
+            name: "parameter",
+            symptom: teamSymptom,
+            engines: [{ name: "eslint" }],
+            review: { pointFiles: [], lenses: [] },
+          },
+          {
+            name: "argument",
+            symptom: teamSymptom,
+            engines: [{ name: "eslint" }],
+            review: { pointFiles: [], lenses: [] },
+          },
         ],
         bindings: [
           { ...teamBinding, address: "rebinding#parameter" },
@@ -3164,6 +3174,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       name: check,
       symptom: { ruleSet: acme, name: "team-only", title: "Team only" },
       engines: [{ name: "eslint" }],
+      review: { pointFiles: [], lenses: [] },
     });
     const request: NamedEslintRunRequest = {
       ...createClassCheckRequest(paths),
@@ -3364,6 +3375,7 @@ describe("createRequestChecksRunner, over Hone's naming check bound at an editio
           name: "naming-convention",
           symptom: { ruleSet: TOOL_RULE_SET, name: "name-off-its-casing", title: "Name off" },
           engines: [{ name: "eslint" }],
+          review: { pointFiles: [], lenses: [] },
         },
       ],
       bindings: [
@@ -3403,6 +3415,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     name: "no-reassign",
     symptom: { ruleSet: request.acme, name: "team-only", title: "Team only" },
     engines: [{ name: "eslint" }],
+    review: { pointFiles: [], lenses: [] },
   });
 
   const createReusingBinding = (request: { readonly acme: TeamRuleSet }) =>

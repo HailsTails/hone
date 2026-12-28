@@ -9,11 +9,7 @@ import type {
   RecordKindItem,
   SymptomItem,
 } from "../../../domain/language-layer/authored-item-types.ts";
-import {
-  type PrincipleItem,
-  REVIEW_LENSES,
-  type RuleItem,
-} from "../../../domain/language-layer/lensed-item-types.ts";
+import type { PrincipleItem, RuleItem } from "../../../domain/language-layer/lensed-item-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import { readDocumentFields } from "../document-fields.ts";
@@ -29,17 +25,12 @@ import type { ItemPlace } from "./item-identity.ts";
 
 const OMITTED_NAME_AND_TITLE = { name: true, title: true } as const;
 
-const reviewLensSchema = z.enum(REVIEW_LENSES);
-
-const reviewLensesSchema = z.array(reviewLensSchema).min(1).optional();
-
-const principleFactsSchema = catalogueFileSchema.shape.principles.element
-  .omit(OMITTED_NAME_AND_TITLE)
-  .extend({ lenses: reviewLensesSchema });
+const principleFactsSchema =
+  catalogueFileSchema.shape.principles.element.omit(OMITTED_NAME_AND_TITLE);
 
 const ruleFactsSchema = catalogueFileSchema.shape.rules.element
   .omit(OMITTED_NAME_AND_TITLE)
-  .extend({ namedBans: z.array(z.string().min(1)).min(1).optional(), lenses: reviewLensesSchema });
+  .extend({ namedBans: z.array(z.string().min(1)).min(1).optional() });
 
 const caseFactsSchema = caseWireSchema.omit(OMITTED_NAME_AND_TITLE);
 

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "checks": [
+    {
+      "check": "port-named-for-a-mechanism#review",
+      "title": "Port named for a mechanism",
+      "symptom": "rules/typescript/symptoms/port-named-for-a-mechanism.md",
+      "rules": ["rules/rules/ports-declared-inside.md", "rules/rules/one-word-everywhere.md"],
+      "lenses": [
+        {
+          "name": "clean-architecture",
+          "file": "methods/lenses/clean-architecture.md"
+        },
+        {
+          "name": "function-first",
+          "file": "methods/lenses/function-first.md"
+        },
+        {
+          "name": "ports-handed-in",
+          "file": "methods/lenses/ports-handed-in.md"
+        },
+        {
+          "name": "test-structure",
+          "file": "methods/lenses/test-structure.md"
+        },
+        {
+          "name": "naming",
+          "file": "methods/lenses/naming.md"
+        }
+      ]
+    }
+  ]
+}

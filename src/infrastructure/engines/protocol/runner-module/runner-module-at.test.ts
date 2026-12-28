@@ -231,7 +231,7 @@ describe("createRunnerModuleAt", () => {
     });
   });
 
-  it.each([{ engine: "walker" }, { engine: "oxlint" }] as const)(
+  it.each([{ engine: "walker" }, { engine: "oxlint" }, { engine: "review" }] as const)(
     "looks for no package and reads no typescript before loading the $engine runner, which imports none statically",
     async ({ engine }) => {
       const installRoot = createAbsoluteRoot("/install");

@@ -319,6 +319,7 @@ const WALKER_JUDGED_LOOP = {
   name: "loops",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
   engines: [{ name: "walker" }],
+  review: { pointFiles: [], lenses: [] },
 };
 
 const EMPTY_TREE_RUN = {
@@ -342,6 +343,7 @@ const ESLINT_JUDGED_RUN = {
       name: "loops",
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
       engines: [{ name: "eslint" }],
+      review: { pointFiles: [], lenses: [] },
     },
   ],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
@@ -600,6 +602,7 @@ describe("createNamedVersionOneEnginePass", () => {
           name: "loops",
           symptom: { ruleSet: { name: "acme" }, name: "loop-keyword", title: "Loop keyword" },
           engines: [{ name: "walker" }],
+          review: { pointFiles: [], lenses: [] },
         },
       ],
     });

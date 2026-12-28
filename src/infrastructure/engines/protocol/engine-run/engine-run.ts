@@ -15,6 +15,7 @@ import type {
   RunnerLocation,
   RunnerModuleOf,
 } from "../../../../application/ports/engine/runner-location.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import { createBoundObservations } from "../../../../domain/runner/checked-observations.ts";
@@ -62,8 +63,19 @@ export const createRunnerLoader =
       : { outcome: "ok", value: loaded.value.namedChecksRunner };
   };
 
-const filesInScope = (scope: ParsedNamedRunner["fileScope"], request: NamedEngineRunRequest) =>
-  scope === "tracked" ? request.trackedPaths : request.files;
+const filesInScope = (
+  scope: ParsedNamedRunner["fileScope"],
+  request: NamedEngineRunRequest,
+): readonly RepoPath[] => {
+  switch (scope) {
+    case "tracked":
+      return request.trackedPaths;
+    case "typescript":
+      return request.files;
+    case "none":
+      return [];
+  }
+};
 
 const mapCallToRunnerRequest = (call: NamedEngineCall): NamedEngineRunRequest => ({
   ...call.request,

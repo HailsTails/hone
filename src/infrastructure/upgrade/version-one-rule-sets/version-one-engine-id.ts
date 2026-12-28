@@ -8,5 +8,5 @@ export const versionOneEngineIdSchema = z.union([
   z.literal("audit").transform((): EngineId => "walker"),
 ]);
 
-export const versionOneEngineNameOf = (engine: EngineId): "audit" | "eslint" | "oxlint" =>
+export const versionOneEngineNameOf = (engine: EngineId): "audit" | Exclude<EngineId, "walker"> =>
   engine === "walker" ? "audit" : engine;

@@ -123,7 +123,7 @@ describe("createCatalogueFile", () => {
     });
   });
 
-  it("keeps the review lenses off the principles and rules, which the lens methods read from the items themselves", () => {
+  it("keeps the review lenses on the principles and rules that name them", () => {
     const principle: PlacedItem = {
       ...PRINCIPLE,
       item: { kind: "principle", facts: { lenses: ["zod-boundary"] } },
@@ -142,13 +142,14 @@ describe("createCatalogueFile", () => {
       outcome: "ok",
       value: {
         ...EMPTY_FILE,
-        principles: [{ name: "tests-are-ours", title: "Tests are ours" }],
+        principles: [{ name: "tests-are-ours", title: "Tests are ours", lenses: ["zod-boundary"] }],
         rules: [
           {
             name: "written-out-answers",
             title: "Written-out answers",
             principle: "tests-are-ours",
             standing: "accepted",
+            lenses: ["test-structure"],
           },
         ],
       },

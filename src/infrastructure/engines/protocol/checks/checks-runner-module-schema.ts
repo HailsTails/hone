@@ -48,7 +48,7 @@ const unprojectedFolderSchema = z
 
 export const namedChecksRunnerModuleSchema = z.object({
   projectedKinds: z.array(nativeExceptionKindSchema),
-  fileScope: z.enum(["tracked", "typescript"]),
+  fileScope: z.enum(["tracked", "typescript", "none"]),
   run: runnerCallSchema,
   conform: runnerCallSchema,
   project: runnerCallSchema,

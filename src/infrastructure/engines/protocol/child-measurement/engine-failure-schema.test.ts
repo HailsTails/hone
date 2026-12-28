@@ -36,7 +36,7 @@ describe("engineFailureSchema", () => {
     expect(parsed.error.issues).toEqual([
       {
         code: "invalid_value",
-        values: ["walker", "eslint", "oxlint"],
+        values: ["walker", "eslint", "oxlint", "review"],
         path: ["engine"],
         message: expect.any(String),
       },

@@ -132,6 +132,20 @@ describe("namedChecksRunnerModuleSchema", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("accepts a module whose checks read no file, as a review module's do", () => {
+    const module = {
+      fileScope: "none",
+      projectedKinds: [],
+      run: () => Promise.resolve(undefined),
+      conform: () => Promise.resolve(undefined),
+      project: () => Promise.resolve(undefined),
+    };
+
+    const parsed = namedChecksRunnerModuleSchema.safeParse(module);
+
+    expect(parsed.success).toBe(true);
+  });
+
   it("rejects a module whose run is not a function", () => {
     const module = {
       fileScope: "tracked",

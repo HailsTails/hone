@@ -78,7 +78,7 @@ describe("createRunnerLoader", () => {
       refused: {
         kind: "field-refused",
         path: ["namedChecksRunner", "fileScope"],
-        refusal: { kind: "value-not-allowed", allowed: ["tracked", "typescript"] },
+        refusal: { kind: "value-not-allowed", allowed: ["tracked", "typescript", "none"] },
       },
     },
     {
@@ -275,6 +275,62 @@ describe("createNamedEnginePort", () => {
       installRoot: roots.installRoot,
     });
     expect(run).toHaveBeenCalledExactlyOnceWith({ ...request, bindings: [binding] });
+  });
+
+  it("hands a runner whose scope is none no candidate file, and records none it could have measured", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const file = createRepoPath(FILE_A);
+    assert(file.outcome === "ok");
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const binding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const request: NamedEngineRunRequest = {
+      ...createRequest({
+        file: file.value,
+        config: config.value,
+        repoRoot: repoRoot.value,
+        installRoot: installRoot.value,
+      }),
+      bindings: [binding],
+    };
+    const runner = {
+      fileScope: "none",
+      projectedKinds: [],
+      run: vi.fn<RunnerCall>().mockResolvedValue({
+        outcome: "ok",
+        value: { ...MEASURED_REPORT, measured: [], inapplicable: [] },
+      }),
+      conform: vi.fn(),
+      project: vi.fn(),
+    };
+    const runnerModuleOf = vi
+      .fn<RunnerModuleOf>()
+      .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: runner } });
+    const engine = await createNamedEnginePort({ runnerModuleOf }).load({
+      ...LOCATION,
+      engine: "oxlint",
+      installRoot: installRoot.value,
+    });
+    assert(engine.outcome === "ok");
+
+    const reported = await engine.value.run(request);
+
+    expect(reported).toEqual({
+      outcome: "ok",
+      value: {
+        ...MEASURED_REPORT,
+        measured: [],
+        engine: "oxlint",
+        coverableKinds: [],
+        coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
+        comparedOutputs: [],
+      },
+    });
   });
 
   it("honors the runner's TypeScript scope even when the engine is walker", async () => {

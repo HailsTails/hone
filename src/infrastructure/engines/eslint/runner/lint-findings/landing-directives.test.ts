@@ -36,6 +36,7 @@ it.each([
       name: "skipped-tests",
       symptom: { ruleSet: TOOL_RULE_SET, name: "test-switched-off", title: "Test switched off" },
       engines: [{ name: "eslint" }],
+      review: { pointFiles: [], lenses: [] },
     } as const;
 
     const read = mapLandingToEslintDirectives({
@@ -83,6 +84,7 @@ it("refuses to attribute a landing's directives when an ESLint binding's setting
     name: "skipped-tests",
     symptom: { ruleSet: TOOL_RULE_SET, name: "test-switched-off", title: "Test switched off" },
     engines: [{ name: "eslint" }],
+    review: { pointFiles: [], lenses: [] },
   } as const;
 
   const read = mapLandingToEslintDirectives({

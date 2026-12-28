@@ -83,6 +83,7 @@ const CHECKS: readonly EngineCheck[] = [
       title: "Authored class or this",
     },
     engines: [{ name: "walker" }, { name: "eslint" }],
+    review: { pointFiles: [], lenses: [] },
   },
   {
     name: "static-members-only",
@@ -92,6 +93,7 @@ const CHECKS: readonly EngineCheck[] = [
       title: "Authored class or this",
     },
     engines: [{ name: "eslint" }],
+    review: { pointFiles: [], lenses: [] },
   },
 ];
 

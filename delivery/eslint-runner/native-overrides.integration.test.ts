@@ -132,6 +132,7 @@ describe.each<EslintLineRow>([
           title: "Authored class or this",
         },
         engines: [{ name: "walker" }, { name: "eslint" }],
+        review: { pointFiles: [], lenses: [] },
       },
     ],
     declaredConfigRoots: [],

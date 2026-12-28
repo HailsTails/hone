@@ -1,3 +1,4 @@
+import type { ReviewSources } from "../../../domain/language-layer/review-sources.ts";
 import type { Engine, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { ChangedFiles } from "../../../domain/repository/changed-files.ts";
@@ -29,6 +30,7 @@ export type EngineCheck = {
   readonly name: string;
   readonly symptom: Pick<Symptom, "ruleSet" | "name" | "title">;
   readonly engines: readonly Engine[];
+  readonly review: ReviewSources;
 };
 
 export type NamedEngineRunRequest = {

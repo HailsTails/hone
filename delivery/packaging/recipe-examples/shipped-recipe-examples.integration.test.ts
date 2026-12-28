@@ -3,9 +3,10 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../../src/infrastructure/content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../../src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
-import { namedChecksRunner as eslintRunner } from "../../../src/infrastructure/engines/eslint/runner/runner.ts";
-import { namedChecksRunner as oxlintRunner } from "../../../src/infrastructure/engines/oxlint/runner/runner.ts";
-import { namedChecksRunner as walkerRunner } from "../../../src/infrastructure/engines/walker/runner/runner.ts";
+import { namedChecksRunner as eslint } from "../../../src/infrastructure/engines/eslint/runner/runner.ts";
+import { namedChecksRunner as oxlint } from "../../../src/infrastructure/engines/oxlint/runner/runner.ts";
+import { namedChecksRunner as review } from "../../../src/infrastructure/engines/review/runner/runner.ts";
+import { namedChecksRunner as walker } from "../../../src/infrastructure/engines/walker/runner/runner.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -74,7 +75,7 @@ describe("the examples on this repository's recipe pages", () => {
       pages: readExamplePages({ recipes, fileText }),
       typeErrors: createDefaultTypeErrorsPort({ syntaxApi: parse.value.syntaxApi, repoRoot }),
       flags: createBlockFlagsPort({
-        runners: { walker: walkerRunner, eslint: eslintRunner, oxlint: oxlintRunner },
+        runners: { walker, eslint, oxlint, review },
         blockFile: blockFile.value,
       }),
       configFlags: createConfigFlagsPort(flaggedSource),

@@ -46,6 +46,7 @@ const CAST_ENGINE_CHECK: EngineCheck = {
   name: "cast-expressions",
   symptom: { ruleSet: "hone", name: "claimed-type", title: "Claimed type" },
   engines: [ESLINT_ENGINE],
+  review: { pointFiles: [], lenses: [] },
 };
 
 const WALKER_BINDING = {

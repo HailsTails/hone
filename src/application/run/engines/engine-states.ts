@@ -71,14 +71,28 @@ export const createRunMeasurements = (request: {
   nestedRepositories: request.nestedRepositories,
 });
 
+const listFilesInScope = (request: {
+  readonly files: readonly RepoPath[];
+  readonly coverage: NamedEngineRun["coverage"];
+}): readonly RepoPath[] => {
+  const { coverage } = request;
+  if (coverage.kind === "scope-unavailable") return request.files;
+  const candidates = new Set(coverage.candidateFiles);
+  return request.files.filter((file) => candidates.has(file));
+};
+
 const measuredNothingOf = (request: {
   readonly engine: Engine;
   readonly measurement: RunMeasurement;
   readonly tracked: readonly RepoPath[];
   readonly comparedOutputs: readonly RepoPath[];
+  readonly coverage: NamedEngineRun["coverage"];
 }): readonly EngineNotRun[] => {
   const inReach = excludeProjectionOutputs({
-    files: typescriptFilesOf({ tracked: request.tracked }),
+    files: listFilesInScope({
+      files: typescriptFilesOf({ tracked: request.tracked }),
+      coverage: request.coverage,
+    }),
     outputs: new Set(request.comparedOutputs),
   });
   return engineMeasurementOf({ run: request.measurement, inReach }) === "measured-nothing"
@@ -117,6 +131,7 @@ const listEngineNotRuns = (request: {
         measurement: createRunMeasurement(request),
         tracked: request.tracked,
         comparedOutputs: request.run.comparedOutputs,
+        coverage: request.run.coverage,
       });
   }
 };

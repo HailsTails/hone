@@ -73,6 +73,7 @@ describe("mapToolCatalogueToEngineChecks", () => {
           name: "for-of",
           symptom: { ruleSet: "hone", name: "loop-keyword", title: "Loop keyword" },
           engines: [{ name: "walker" }],
+          review: { pointFiles: [], lenses: [] },
         },
       ],
     });

@@ -255,6 +255,7 @@ describe("createEslintRunnerModule", () => {
             name: "max-params",
             symptom: { ruleSet: { name: request.ruleSet }, name: "team-only", title: "Team only" },
             engines: [{ name: request.engine }],
+            review: { pointFiles: [], lenses: [] },
           },
         ],
         bindings: [

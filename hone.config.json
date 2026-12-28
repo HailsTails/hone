@@ -49,6 +49,7 @@
     "schema-past-its-adapter#schema-use": "walker",
     "part-of-a-value-asserted#test-body": "walker",
     "port-beside-its-adapter#adapter-type-imports": "walker",
+    "port-named-for-a-mechanism#review": "review",
     "positional-parameters#parameter-count": "eslint",
     "process-global-used-in-place#debugger-statement": "walker",
     "process-global-used-in-place#direct-global-use": "walker",

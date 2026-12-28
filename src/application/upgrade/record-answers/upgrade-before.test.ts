@@ -606,6 +606,7 @@ describe("createUpgradeBefore", () => {
         engines: [{ name: "eslint" }],
         name: "loops",
         symptom: { name: "loop-keyword", ruleSet: TOOL_RULE_SET, title: "Loop keyword" },
+        review: { pointFiles: [], lenses: [] },
       },
     ]);
     expect(changedFiles).toEqual({ measured: "no", base: { state: "not-given" } });

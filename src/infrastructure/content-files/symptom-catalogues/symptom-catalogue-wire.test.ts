@@ -356,6 +356,69 @@ describe("mapCatalogueFileToContent", () => {
     });
   });
 
+  it("keeps the review lenses each principle and rule names, wherever the catalogue points at it", () => {
+    const principle: Principle = { ...NO_HIDDEN_EFFECTS, lenses: ["function-first"] };
+    const rule: Rule = {
+      ...DOER_OR_ORCHESTRATOR,
+      principle,
+      lenses: ["decomposition", "naming"],
+    };
+    const makesANewValue: Case = { ...MAKES_A_NEW_VALUE, owes: [{ kind: "principle", principle }] };
+    const coordinatesOtherUnits: Case = {
+      ...COORDINATES_OTHER_UNITS,
+      owes: [
+        { kind: "principle", principle },
+        { kind: "rule", rule },
+      ],
+    };
+
+    const file = catalogueFileSchema.parse({
+      ...DOCUMENT,
+      principles: [
+        { name: "no-hidden-effects", title: "No hidden effects", lenses: ["function-first"] },
+      ],
+      rules: [
+        {
+          name: "doer-or-orchestrator",
+          title: "Doer or orchestrator",
+          principle: "no-hidden-effects",
+          standing: "accepted",
+          lenses: ["decomposition", "naming"],
+        },
+      ],
+      checks: [],
+    });
+
+    const content = mapCatalogueFileToContent({
+      ruleSet: "hone",
+      file,
+      inheritedRecordKinds: [],
+      additions: NO_ADDITIONS,
+    });
+
+    expect(content).toEqual({
+      outcome: "ok",
+      value: {
+        ...EMPTY_CATALOGUE_CONTENT,
+        principles: [principle],
+        rules: [rule],
+        cases: [makesANewValue, coordinatesOtherUnits],
+        recipes: [FUNCTIONAL_ITERATION],
+        symptoms: [
+          {
+            ...LOOP_KEYWORD,
+            mayIndicate: [
+              { case: makesANewValue, points: [{ kind: "principle", principle }] },
+              { case: coordinatesOtherUnits, points: [{ kind: "rule", rule }] },
+            ],
+            recipes: [FUNCTIONAL_ITERATION],
+          },
+        ],
+        namedBans: [{ outsideDependency: "lodash" }],
+      },
+    });
+  });
+
   it("keeps a recipe's examples, each naming the checks it answers by address", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");

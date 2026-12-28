@@ -15,8 +15,8 @@ const FOR_OF: Check = {
 };
 
 describe("mapHeldChecksToEngineChecks", () => {
-  it("gives each held check with the title of its held symptom", () => {
-    const checks: readonly HeldCheck<"title">[] = [
+  it("gives each held check with the title of its held symptom and the files and lenses a reviewer reads", () => {
+    const checks: readonly HeldCheck<"title" | "sourceFile" | "mayIndicate">[] = [
       {
         name: "for-of",
         symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
@@ -24,7 +24,35 @@ describe("mapHeldChecksToEngineChecks", () => {
         forms: [],
         findingSpecifics: [],
         engines: [{ name: "walker" }],
-        heldSymptom: { title: "Loop keyword" },
+        heldSymptom: {
+          title: "Loop keyword",
+          sourceFile: "/install/rules/typescript/symptoms/loop-keyword.md",
+          mayIndicate: [
+            {
+              case: {
+                ruleSet: TOOL_RULE_SET,
+                name: "repeats-work",
+                title: "Repeats work",
+                standing: "accepted",
+                owes: [],
+              },
+              points: [
+                {
+                  kind: "rule",
+                  rule: {
+                    ruleSet: TOOL_RULE_SET,
+                    name: "steps-named",
+                    sourceFile: "/install/rules/rules/steps-named.md",
+                    title: "Steps named",
+                    principle: { ruleSet: TOOL_RULE_SET, name: "one-reason", title: "One reason" },
+                    standing: "accepted",
+                    lenses: ["function-first"],
+                  },
+                },
+              ],
+            },
+          ],
+        },
       },
     ];
 
@@ -35,6 +63,11 @@ describe("mapHeldChecksToEngineChecks", () => {
         name: "for-of",
         symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
         engines: [{ name: "walker" }],
+        review: {
+          symptomFile: "/install/rules/typescript/symptoms/loop-keyword.md",
+          pointFiles: ["/install/rules/rules/steps-named.md"],
+          lenses: ["function-first"],
+        },
       },
     ]);
   });
@@ -86,11 +119,13 @@ describe("mapContentToEngineChecks", () => {
           name: "for-of",
           symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword", title: "Loop keyword" },
           engines: [{ name: "walker" }],
+          review: { pointFiles: [], lenses: [] },
         },
         {
           name: "class",
           symptom: { ruleSet: TOOL_RULE_SET, name: "class-keyword", title: "Class keyword" },
           engines: [{ name: "walker" }],
+          review: { pointFiles: [], lenses: [] },
         },
       ],
     });

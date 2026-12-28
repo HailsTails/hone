@@ -441,6 +441,7 @@ const STAGE_CHECKS: readonly EngineCheck[] = [
       title: "Date used directly",
     },
     engines: [WALKER],
+    review: { pointFiles: [], lenses: [] },
   },
   {
     name: "test-body",
@@ -450,11 +451,13 @@ const STAGE_CHECKS: readonly EngineCheck[] = [
       title: "Branch in a test",
     },
     engines: [WALKER],
+    review: { pointFiles: [], lenses: [] },
   },
   {
     name: "cast-expressions",
     symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type", title: "Claimed type" },
     engines: [ESLINT_ENGINE],
+    review: { pointFiles: [], lenses: [] },
   },
 ];
 
@@ -933,12 +936,14 @@ describe("runVersionTwo", () => {
         selected: [{ ...selected, binding: { ...selected.binding, conventions: ["generated"] } }],
       },
     };
+    const coverage = { kind: "scoped", candidateFiles: [source.value], inapplicable: [] } as const;
     const stages = createStubStages({
       edition: firstEdition.value,
       baseCommit: baseCommit.value,
       tracked: [source.value],
       settings: () => ({ outcome: "ok", value: reading }),
       records: () => ({ outcome: "ok", value: { ...RECORDS, records: [placed] } }),
+      engines: async () => ({ outcome: "ok", value: [{ ...RUN, coverage }] }),
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");

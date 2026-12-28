@@ -125,6 +125,20 @@ const INSTALLED_MAKES_A_NEW_VALUE: Case = {
 
 const INSTALLED_REBINDING: Symptom = {
   ...REBINDING,
+  mayIndicate: [
+    {
+      case: MAKES_A_NEW_VALUE,
+      points: [
+        {
+          kind: "principle",
+          principle: {
+            ...NO_HIDDEN_EFFECTS,
+            sourceFile: "/install/rules/principles/no-hidden-effects.md",
+          },
+        },
+      ],
+    },
+  ],
   sourceFile: "/install/rules/typescript/symptoms/rebinding.md",
 };
 
@@ -571,7 +585,13 @@ const createContentNamedByTheTeam = (request: {
         {
           case: createTeamMakesANewValue({ team: request.team }),
           points: [
-            { kind: "principle", principle: createTeamNoHiddenEffects({ team: request.team }) },
+            {
+              kind: "principle",
+              principle: {
+                ...createTeamNoHiddenEffects({ team: request.team }),
+                sourceFile: "/repo/team-rules/rules/principles/no-hidden-effects.md",
+              },
+            },
           ],
         },
       ],

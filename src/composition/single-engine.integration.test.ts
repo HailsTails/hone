@@ -205,6 +205,14 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
         detail: "Oxlint runner is unavailable to the fixture",
       },
     },
+    review: {
+      outcome: "failed",
+      error: {
+        kind: "module-unloadable",
+        path: "review/runner.ts",
+        detail: "Review runner is unavailable to the fixture",
+      },
+    },
   };
   return async ({ engine }) => replies[engine];
 };

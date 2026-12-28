@@ -190,13 +190,44 @@ describe("listUnmeasuredEngines, an engine that measured nothing", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
+    const coverage = { kind: "scoped", candidateFiles: [source.value], inapplicable: [] } as const;
+
     const engineUnmeasured = listUnmeasuredEngines({
-      runs: [ESLINT_RUN, createOutOfDateProjection(projectionFile.value)],
+      runs: [
+        { ...ESLINT_RUN, coverage },
+        { ...createOutOfDateProjection(projectionFile.value), coverage },
+      ],
       tracked: [source.value],
       selected: SELECTED,
     });
 
     expect(engineUnmeasured).toEqual([MEASURED_NOTHING, MEASURED_NOTHING]);
+  });
+
+  it("names an engine with selected checks that measured no file when its scope could not be read", () => {
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+
+    const engineUnmeasured = listUnmeasuredEngines({
+      runs: [{ ...ESLINT_RUN, coverage: { kind: "scope-unavailable" } }],
+      tracked: [source.value],
+      selected: SELECTED,
+    });
+
+    expect(engineUnmeasured).toEqual([MEASURED_NOTHING]);
+  });
+
+  it("names nothing for an engine with selected checks whose scope holds no file, though the tree holds TypeScript", () => {
+    const source = createRepoPath(TRACKED);
+    assert(source.outcome === "ok");
+
+    const engineUnmeasured = listUnmeasuredEngines({
+      runs: [ESLINT_RUN],
+      tracked: [source.value],
+      selected: SELECTED,
+    });
+
+    expect(engineUnmeasured).toEqual([]);
   });
 
   it("names nothing for an engine with selected checks when the tree holds no TypeScript file to measure", () => {
@@ -251,7 +282,17 @@ describe("listUnmeasuredEngines, an engine that measured nothing", () => {
       assert(file.outcome === "ok");
 
       const unmeasured = listUnmeasuredEngines({
-        runs: [{ ...ESLINT_RUN, comparedOutputs: [output.value] }],
+        runs: [
+          {
+            ...ESLINT_RUN,
+            comparedOutputs: [output.value],
+            coverage: {
+              kind: "scoped",
+              candidateFiles: [output.value, file.value],
+              inapplicable: [],
+            },
+          },
+        ],
         tracked: [output.value, file.value],
         selected: SELECTED,
       });

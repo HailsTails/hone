@@ -3,6 +3,7 @@ import type { RuleSetIdentity } from "../rule-set/rule-set-identity-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { RecordKindName, Standing } from "./authored-item-types.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
+import type { ReviewLens } from "./lensed-item-types.ts";
 import type { Specific } from "./specifics.ts";
 
 type TodaysRecordFormats = readonly ["authorised-location", "file-carve-out", "none-yet"];
@@ -20,6 +21,7 @@ export type Principle = {
   readonly name: string;
   readonly sourceFile?: string;
   readonly title: string;
+  readonly lenses?: readonly ReviewLens[];
 };
 
 export type Rule = {
@@ -29,6 +31,7 @@ export type Rule = {
   readonly title: string;
   readonly principle: Principle;
   readonly standing: Standing;
+  readonly lenses?: readonly ReviewLens[];
 };
 
 export type RecipeReason = { readonly text: string; readonly standing: Standing };

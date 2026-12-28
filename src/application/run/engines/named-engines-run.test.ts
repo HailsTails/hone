@@ -33,6 +33,7 @@ const CHECK: EngineCheck = {
   name: "named-check",
   symptom: { ruleSet: TOOL_RULE_SET, name: "held-value", title: "Held value" },
   engines: [{ name: "walker" }],
+  review: { pointFiles: [], lenses: [] },
 };
 const BINDING = {
   address: "held-value#named-check",

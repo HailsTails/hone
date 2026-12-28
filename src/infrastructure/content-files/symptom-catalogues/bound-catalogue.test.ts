@@ -236,7 +236,7 @@ describe("readBoundCatalogue", () => {
         page: "/install/rules/typescript/symptoms/rebinding/parameter-reassignment.md",
         forms: [],
         findingSpecifics: [],
-        engines: [{ name: "walker" }, { name: "eslint" }, { name: "oxlint" }],
+        engines: [{ name: "walker" }, { name: "eslint" }, { name: "oxlint" }, { name: "review" }],
       },
     ]);
   });

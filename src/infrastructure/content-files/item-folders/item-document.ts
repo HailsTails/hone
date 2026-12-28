@@ -99,12 +99,16 @@ const createCatalogueRecordKind = (request: {
     : { outcome: "failed", error: { kind: "record-kind-unknown", name: placed.name } };
 };
 
-const ruleOf = (placed: OfKind<"rule">): CatalogueFile["rules"][number] => ({
-  name: placed.name,
-  title: placed.title,
-  principle: placed.item.facts.principle,
-  standing: placed.item.facts.standing,
-});
+const ruleOf = (placed: OfKind<"rule">): CatalogueFile["rules"][number] => {
+  const { lenses } = placed.item.facts;
+  return {
+    name: placed.name,
+    title: placed.title,
+    principle: placed.item.facts.principle,
+    standing: placed.item.facts.standing,
+    ...(lenses === undefined ? {} : { lenses: [...lenses] }),
+  };
+};
 
 const createCatalogueCheck = (request: {
   readonly placed: OfKind<"check">;
@@ -202,9 +206,14 @@ export const createCatalogueFile = (request: {
     outcome: "ok",
     value: {
       version: SUPPORTED_VERSION,
-      principles: items
-        .filter(ofKind("principle"))
-        .map((placed) => ({ name: placed.name, title: placed.title })),
+      principles: items.filter(ofKind("principle")).map((placed) => {
+        const { lenses } = placed.item.facts;
+        return {
+          name: placed.name,
+          title: placed.title,
+          ...(lenses === undefined ? {} : { lenses: [...lenses] }),
+        };
+      }),
       rules: rules.map(ruleOf),
       cases: items
         .filter(ofKind("case"))

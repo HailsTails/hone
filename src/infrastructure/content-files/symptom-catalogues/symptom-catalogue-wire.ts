@@ -26,6 +26,7 @@ import {
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { createCheckForms } from "../../../domain/language-layer/check-forms.ts";
+import { REVIEW_LENSES } from "../../../domain/language-layer/lensed-item-types.ts";
 import {
   createUnowedPointFault,
   findOwedPoint,
@@ -166,15 +167,20 @@ export const recipeExampleWireSchema = z.strictObject({
   answers: z.array(z.strictObject({ check: checkNamesSchema, form: textSchema })).min(1),
 });
 
+const reviewLensesSchema = z.array(z.enum(REVIEW_LENSES)).min(1).optional();
+
 export const catalogueFileSchema = z.strictObject({
   version: z.literal(SUPPORTED_VERSION),
-  principles: z.array(z.strictObject({ name: catalogueNameSchema, title: textSchema })),
+  principles: z.array(
+    z.strictObject({ name: catalogueNameSchema, title: textSchema, lenses: reviewLensesSchema }),
+  ),
   rules: z.array(
     z.strictObject({
       name: catalogueNameSchema,
       title: textSchema,
       principle: catalogueNameSchema,
       standing: standingSchema,
+      lenses: reviewLensesSchema,
     }),
   ),
   cases: z.array(caseWireSchema),
@@ -269,7 +275,15 @@ type Definitions = Pointable & {
 const createPrinciple = (request: {
   readonly wire: PrincipleWire;
   readonly ruleSet: RuleSetIdentity;
-}): Principle => ({ ruleSet: request.ruleSet, name: request.wire.name, title: request.wire.title });
+}): Principle => {
+  const { lenses } = request.wire;
+  return {
+    ruleSet: request.ruleSet,
+    name: request.wire.name,
+    title: request.wire.title,
+    ...(lenses === undefined ? {} : { lenses }),
+  };
+};
 
 const ITEM_PAGE_EXTENSION = ".md";
 
@@ -341,6 +355,7 @@ const createRule = (request: {
       title: request.wire.title,
       principle,
       standing: request.wire.standing,
+      ...(request.wire.lenses === undefined ? {} : { lenses: request.wire.lenses }),
     }),
   });
 

@@ -37,10 +37,10 @@ import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../domain/repository/repo-paths.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
-import { createEdition } from "../domain/rule-set/create-edition.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
+import { editionSchema } from "../infrastructure/content-files/edition.ts";
 import { createSettingsSources } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createRecordsFolder } from "../infrastructure/hone-records-folder/folder-layout/records-folder.ts";
 import { createRecordsReader } from "../infrastructure/hone-records-folder/reading/records-reading.ts";
@@ -456,6 +456,7 @@ describe("mapEngineStageToEnginesRequest", () => {
             title: "Date used directly",
           },
           engines: [WALKER],
+          review: { pointFiles: [], lenses: [] },
         },
       ],
     } satisfies EngineStageRequest;
@@ -605,9 +606,12 @@ describe("createVersionTwoStages", () => {
     const paths = { ...STAGE_PATHS, clockFile: CLOCK_FILE };
     assert(areRepoPaths(paths));
     const { settingsFile, recordsFolder, clockFile } = paths;
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const check = { name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] };
+    const check = {
+      name: "clock-sources",
+      symptom: DATE_USED_DIRECTLY,
+      engines: [WALKER],
+      review: { pointFiles: [], lenses: [] },
+    };
     const onOldNames = { kind: "pieces-on-old-names", pieces: [] } as const;
     const failure = { kind: "engine-failed", engine: "walker", failures: [onOldNames] } as const;
     const run = vi
@@ -627,7 +631,9 @@ describe("createVersionTwoStages", () => {
     const outcome = await stages.engines({
       settings: {
         ...SETTINGS,
-        selection: { selected: [{ binding: { ...clockBinding, edition: firstEdition.value } }] },
+        selection: {
+          selected: [{ binding: { ...clockBinding, edition: editionSchema.parse("1") } }],
+        },
       },
       answered: [],
       tree: { tracked: [clockFile], unchecked: [], declaredConfigRoots: [] },
@@ -639,10 +645,7 @@ describe("createVersionTwoStages", () => {
     const [handed] = first;
 
     expect({ outcome, otherRuns, checks: handed.checks, files: handed.files }).toEqual({
-      outcome: {
-        outcome: "failed",
-        error: { context: "engines", failure },
-      },
+      outcome: { outcome: "failed", error: { context: "engines", failure } },
       otherRuns: [],
       checks: [check],
       files: ["src/clock.ts"],

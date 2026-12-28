@@ -8,6 +8,7 @@ import { mapCheckToAddressText } from "../../../domain/language-layer/check-addr
 import type {
   CatalogueContent,
   ContentHolding,
+  Pointed,
   Recipe,
   RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -186,6 +187,20 @@ const addSourceFile = <Item extends { readonly name: string }>(request: {
   return sourceFile === undefined ? request.item : { ...request.item, sourceFile };
 };
 
+const addPointedSourceFile = (request: {
+  readonly pointed: Pointed;
+  readonly ruleFiles: ReadonlyMap<string, string>;
+  readonly principleFiles: ReadonlyMap<string, string>;
+}): Pointed => {
+  const { pointed } = request;
+  return pointed.kind === "rule"
+    ? { ...pointed, rule: addSourceFile({ item: pointed.rule, files: request.ruleFiles }) }
+    : {
+        ...pointed,
+        principle: addSourceFile({ item: pointed.principle, files: request.principleFiles }),
+      };
+};
+
 const addExamplePages = (request: {
   readonly recipe: Recipe;
   readonly files: ReadonlyMap<string, string>;
@@ -224,7 +239,18 @@ const addSourceFiles = (request: {
     rules: content.rules.map((rule) => addSourceFile({ item: rule, files: ruleFiles })),
     cases: content.cases.map((owing) => addSourceFile({ item: owing, files: caseFiles })),
     symptoms: content.symptoms.map((symptom) =>
-      addSourceFile({ item: symptom, files: symptomFiles }),
+      addSourceFile({
+        item: {
+          ...symptom,
+          mayIndicate: symptom.mayIndicate.map((indication) => ({
+            ...indication,
+            points: indication.points.map((pointed) =>
+              addPointedSourceFile({ pointed, ruleFiles, principleFiles }),
+            ),
+          })),
+        },
+        files: symptomFiles,
+      }),
     ),
     recipes: content.recipes.map((recipe) =>
       addSourceFile({
