@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
-import type { TextForm } from "../../../domain/report/field-refused.ts";
+import type { TextForm } from "../../../domain/json-values/field-refused.ts";
 import type { VersionOneFieldRefused } from "../../../domain/report/upgrade/version-one-field-refused.ts";
 import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";

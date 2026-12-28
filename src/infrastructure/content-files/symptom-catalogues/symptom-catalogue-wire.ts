@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { CatalogueAdditions } from "../../../application/ports/catalogue-additions.ts";
+import type { TextForm } from "../../../domain/json-values/field-refused.ts";
 import {
   RECORD_KIND_NAMES,
   type RecordKindName,
@@ -59,7 +60,6 @@ import {
   type Symptom,
   type SymptomAddress,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { TextForm } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";

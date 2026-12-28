@@ -1,7 +1,7 @@
 import type { AnchorKind } from "../finding/anchor.ts";
+import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import type { Specific } from "../language-layer/specifics.ts";
 import type { ConventionReading, DeclaredLayer, GeneratedFiles } from "../settings/conventions.ts";
-import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
 
 type CheckExceptionChoices = readonly ["allowed", "refused"];
 

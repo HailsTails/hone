@@ -1,4 +1,4 @@
-import { TEXT_FORMS, type TextForm } from "../../../domain/report/field-refused.ts";
+import { TEXT_FORMS, type TextForm } from "../../../domain/json-values/field-refused.ts";
 import {
   VERSION_ONE_TEXT_FORMS,
   type VersionOneTextForm,

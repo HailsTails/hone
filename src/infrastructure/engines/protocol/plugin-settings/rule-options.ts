@@ -1,8 +1,8 @@
 import { z } from "zod";
 
+import type { JsonValue } from "../../../../domain/json-values/json-value.ts";
 import { mapEditionToReach } from "../../../../domain/rule-set/edition-reach.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
-import type { JsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { editionSchema } from "../../../content-files/edition.ts";
 
 type OptionArguments = readonly JsonValue[];

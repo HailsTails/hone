@@ -7,7 +7,7 @@ import {
   type StatedSetting,
   type VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
-import type { FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
+import type { FieldRefused, TextForm } from "../../domain/json-values/field-refused.ts";
 import type { Result } from "../../domain/result.ts";
 import { LOWERCASE_NAME, NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
 import {

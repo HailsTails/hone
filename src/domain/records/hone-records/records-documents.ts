@@ -1,6 +1,6 @@
-import { compareCodeUnits } from "../code-unit-order.ts";
-import type { RepoPath } from "../repository/repo-path-types.ts";
-import { RECORDS_VERSION } from "./hone-records/records-layout.ts";
+import { compareCodeUnits } from "../../code-unit-order.ts";
+import type { RepoPath } from "../../repository/repo-path-types.ts";
+import { RECORDS_VERSION } from "./records-layout.ts";
 
 type FiledRecord<Written> = { readonly file: RepoPath; readonly record: Written };
 

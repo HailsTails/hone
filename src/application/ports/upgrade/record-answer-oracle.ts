@@ -5,11 +5,11 @@ import type {
   CarveOutAnswer,
   LocationAnswer,
 } from "../../../domain/records/upgrade/records-mapping.ts";
-import type { VersionTwoReadFailure } from "../../../domain/records/upgrade/upgrade-read-failure.ts";
 import type {
   ClauseNameRefusals,
   UpgradeRefusals,
 } from "../../../domain/records/upgrade/upgrade-refusal.ts";
+import type { VersionTwoReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";

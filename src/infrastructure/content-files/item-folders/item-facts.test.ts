@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import type { FieldRefusal, FieldRefused } from "../../../domain/json-values/field-refused.ts";
 import { STANDINGS } from "../../../domain/language-layer/authored-item-types.ts";
 import { REVIEW_LENSES } from "../../../domain/language-layer/lensed-item-types.ts";
-import type { FieldRefusal, FieldRefused } from "../../../domain/report/field-refused.ts";
 import { readItemFacts } from "./item-facts.ts";
 import type { ItemPlace } from "./item-identity.ts";
 

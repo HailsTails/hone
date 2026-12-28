@@ -1,5 +1,5 @@
+import type { JsonValue } from "../../../../domain/json-values/json-value.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
-import type { JsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 
 export type RuleOptions = readonly JsonValue[];
 

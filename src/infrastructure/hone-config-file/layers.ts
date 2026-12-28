@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../domain/report/field-refused.ts";
+import type { TextForm } from "../../domain/json-values/field-refused.ts";
 import { type DeclaredLayer, LAYER_ROLES, type Layer } from "../../domain/settings/conventions.ts";
 import type { LayersFault } from "../../domain/settings/settings-fault.ts";
 import { literalRepoPathSchema } from "../hone-records-folder/repo-path.ts";

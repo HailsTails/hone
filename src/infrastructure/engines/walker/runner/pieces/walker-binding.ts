@@ -1,4 +1,4 @@
-import type { FieldRefused } from "../../../../../domain/report/field-refused.ts";
+import type { FieldRefused } from "../../../../../domain/json-values/field-refused.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { readDocumentFields } from "../../../../content-files/document-fields.ts";

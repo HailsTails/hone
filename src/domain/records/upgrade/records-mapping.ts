@@ -10,8 +10,11 @@ import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/upgrade/clause-address-types.ts";
 import { clauseAddressText } from "../../rule-set/upgrade/clause-address.ts";
 import type { NamedFolderKind } from "../hone-records/named-folder-kind.ts";
+import {
+  type FiledRecordsDocument,
+  createRecordsDocuments,
+} from "../hone-records/records-documents.ts";
 import { createNamedRecordsFile } from "../hone-records/records-layout.ts";
-import { type FiledRecordsDocument, createRecordsDocuments } from "../records-documents.ts";
 import { mapClauseToChecks } from "./clause-checks.ts";
 import type { ExceptionRecord } from "./discipline-exceptions/exception-record.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";

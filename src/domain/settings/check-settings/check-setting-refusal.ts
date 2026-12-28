@@ -1,7 +1,7 @@
+import type { JsonKind } from "../../json-values/json-kind.ts";
+import type { ReadonlyJsonValue } from "../../json-values/json-value.ts";
 import type { ParserText } from "../../report/parser-text.ts";
 import type { CheckSettingKind } from "../../rule-set/authored-rule-set-types.ts";
-import type { JsonKind } from "../json-values/json-kind.ts";
-import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 
 export type CheckSettingValueRefusal =
   | { readonly kind: "not-a-text-list"; readonly setting: string }

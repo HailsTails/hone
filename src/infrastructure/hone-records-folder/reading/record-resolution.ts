@@ -1,5 +1,6 @@
 import type { z } from "zod";
 
+import type { ReadonlyJsonValue } from "../../../domain/json-values/json-value.ts";
 import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
 import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import {
@@ -48,7 +49,6 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import type { OwnedName } from "../../../domain/rule-set/rule-set-identity.ts";
-import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
   carriedAuthorisedLocationWireSchema,
   carriedFormSchema,

@@ -1,5 +1,6 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
 import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
+import type { JsonValue } from "../../../../../domain/json-values/json-value.ts";
 import { CHECK_ADDRESS_SEPARATOR } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { Specific } from "../../../../../domain/language-layer/specifics.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
@@ -9,7 +10,6 @@ import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import { ownedNameText } from "../../../../../domain/rule-set/rule-set-identity.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
-import type { JsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
 import type { FolderOptions } from "../../../protocol/check-scope/folder-options.ts";

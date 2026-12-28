@@ -16,8 +16,8 @@ import {
   createRecountedDebt,
   type RecountedDebt,
 } from "../../domain/records/debt/recounted-debt.ts";
-import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
 import type { PlacedRecord, RecordPlace } from "../../domain/records/hone-records/hone-record.ts";
+import type { HoneRecordsFailure } from "../../domain/records/hone-records/hone-records-failure.ts";
 import { mapPlacedRecordsToDebtHolding } from "../../domain/records/hone-records/placed-debt.ts";
 import {
   mapAdditionsToDocuments,

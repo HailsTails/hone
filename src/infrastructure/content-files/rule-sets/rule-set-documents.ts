@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
+import type { FieldPath, FieldRefused } from "../../../domain/json-values/field-refused.ts";
+import { jsonKindOf, sameJsonValue } from "../../../domain/json-values/json-kind.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { AlongsideFile, SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
 import { RESERVED_EDITION_SETTING } from "../../../domain/settings/check-settings/edition-pin.ts";
-import { jsonKindOf, sameJsonValue } from "../../../domain/settings/json-values/json-kind.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,

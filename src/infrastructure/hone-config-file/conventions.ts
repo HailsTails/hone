@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TextForm } from "../../domain/report/field-refused.ts";
+import type { TextForm } from "../../domain/json-values/field-refused.ts";
 import type { Result } from "../../domain/result.ts";
 import type { FolderCasing } from "../../domain/settings/casing.ts";
 import {
