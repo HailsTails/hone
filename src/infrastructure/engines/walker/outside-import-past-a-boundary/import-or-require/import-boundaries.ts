@@ -97,6 +97,7 @@ const reportImport = (request: {
   const { packages, stdlib } = mapSpecifierToConfinement({
     parties: confined,
     reading: mapImportToReading(request),
+    builtIns: { kind: "node-scheme" },
     specifier,
   });
   const specifics = { "outside-party": specifier };

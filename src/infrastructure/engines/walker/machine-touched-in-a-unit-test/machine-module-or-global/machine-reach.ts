@@ -1,53 +1,54 @@
-import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
-import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import { mapSpecifierToPackageListing } from "../../../../../domain/runner/package-listing.ts";
-import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
-import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
-import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
 import {
-  mapSpecifierToBareNodeName,
-  readUnboundRequireSpecifier,
-} from "../../runner/pieces/node-built-in-import.ts";
+  type ConfinedBuiltIns,
+  type ConfinedModule,
+  mapSpecifierToConfinement,
+  mapSpecifierToParty,
+  type Party,
+  readConfinedUse,
+  readConfiguredParties,
+} from "../../runner/pieces/confinement.ts";
+import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
+import { readUnboundRequireSpecifier } from "../../runner/pieces/node-built-in-import.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
-const MACHINE_BUILT_INS: ReadonlySet<string> = new Set([
-  "fs",
-  "fs/promises",
-  "child_process",
-  "cluster",
-  "net",
-  "tls",
-  "dgram",
-  "http",
-  "https",
-  "http2",
-  "dns",
-  "dns/promises",
-  "os",
-]);
-const MACHINE_SCHEME_ONLY_BUILT_INS: ReadonlySet<string> = new Set(["node:sqlite"]);
-const MACHINE_GLOBALS: ReadonlySet<string> = new Set([
-  "fetch",
-  "WebSocket",
-  "EventSource",
-  "XMLHttpRequest",
-]);
-const GLOBAL_RECEIVERS: ReadonlySet<string> = new Set(["globalThis", "window", "self"]);
+const MACHINE_MODULES: ConfinedBuiltIns = {
+  kind: "listed",
+  names: [
+    "fs",
+    "fs/promises",
+    "child_process",
+    "cluster",
+    "net",
+    "tls",
+    "dgram",
+    "http",
+    "https",
+    "http2",
+    "dns",
+    "dns/promises",
+    "os",
+  ],
+  schemeOnly: ["node:sqlite"],
+};
+const MACHINE_GLOBALS: Party = {
+  kind: "global-invocation",
+  names: ["fetch", "WebSocket", "EventSource", "XMLHttpRequest"],
+  receivers: ["globalThis", "window", "self"],
+};
 
 type ReadDeclarations = (node: SyntaxNode) => readonly SyntaxNode[];
 type SiteRequest = {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
-  readonly readDeclarations: ReadDeclarations;
+  readonly declarationsOf: ReadDeclarations;
 };
 type MachineSite =
   | { readonly kind: "import"; readonly specifier: string; readonly node: SyntaxNode }
   | { readonly kind: "global"; readonly name: string; readonly node: SyntaxNode };
-type MachineCheck = { readonly binding: CheckBinding; readonly packages: readonly string[] };
 
 const mapImportToLoadKind = (request: {
   readonly syntaxApi: SyntaxApi;
@@ -69,7 +70,7 @@ const mapImportToLoadKind = (request: {
 };
 
 const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined => {
-  const { syntaxApi, node, readDeclarations } = request;
+  const { syntaxApi, node, declarationsOf } = request;
   if (syntaxApi.isImportDeclaration(node))
     return mapImportToLoadKind(request) === "type-only" ? undefined : node.moduleSpecifier;
   if (syntaxApi.isImportEqualsDeclaration(node))
@@ -81,25 +82,12 @@ const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined 
     return mapNodeToModuleMock({ syntaxApi, node: node.parent, receiver: "vi" }) === undefined
       ? node.arguments[0]
       : undefined;
-  return readUnboundRequireSpecifier({ syntaxApi, call: node, declarationsOf: readDeclarations });
+  return readUnboundRequireSpecifier({ syntaxApi, call: node, declarationsOf });
 };
 
 const mapNodeToGlobalName = (request: SiteRequest): string | undefined => {
-  const { syntaxApi, node, readDeclarations } = request;
-  if (!syntaxApi.isCallExpression(node) && !syntaxApi.isNewExpression(node)) return undefined;
-  const callee = node.expression;
-  if (syntaxApi.isIdentifier(callee))
-    return MACHINE_GLOBALS.has(callee.text) && readDeclarations(callee).length === 0
-      ? callee.text
-      : undefined;
-  if (!syntaxApi.isPropertyAccessExpression(callee)) return undefined;
-  const receiver = callee.expression;
-  return MACHINE_GLOBALS.has(callee.name.text) &&
-    syntaxApi.isIdentifier(receiver) &&
-    GLOBAL_RECEIVERS.has(receiver.text) &&
-    readDeclarations(receiver).length === 0
-    ? callee.name.text
-    : undefined;
+  const use = readConfinedUse(request, MACHINE_GLOBALS);
+  return use !== undefined && request.syntaxApi.isIdentifier(use) ? use.text : undefined;
 };
 
 const mapNodeToMachineSite = (request: SiteRequest): MachineSite | undefined => {
@@ -112,30 +100,24 @@ const mapNodeToMachineSite = (request: SiteRequest): MachineSite | undefined => 
   return name === undefined ? undefined : { kind: "global", name, node: request.node };
 };
 
-const mapSpecifierToMockIdentity = (specifier: string): string =>
-  MACHINE_SCHEME_ONLY_BUILT_INS.has(specifier) ? specifier : mapSpecifierToBareNodeName(specifier);
-
-const mapSpecifierToBuiltInReach = (specifier: string): "reaches-machine" | "reaches-no-machine" =>
-  MACHINE_BUILT_INS.has(mapSpecifierToBareNodeName(specifier)) ||
-  MACHINE_SCHEME_ONLY_BUILT_INS.has(specifier)
-    ? "reaches-machine"
-    : "reaches-no-machine";
-
-const mapSiteToReachingChecks = (request: {
+const mapSiteToReachingBindings = (request: {
   readonly site: MachineSite;
-  readonly checks: readonly MachineCheck[];
+  readonly checks: readonly ConfinedModule[];
   readonly mocked: ReadonlySet<string>;
   readonly stubbed: ReadonlySet<string>;
-}): readonly MachineCheck[] => {
-  const { site } = request;
-  if (site.kind === "global") return request.stubbed.has(site.name) ? [] : request.checks;
-  if (request.mocked.has(mapSpecifierToMockIdentity(site.specifier))) return [];
-  if (mapSpecifierToBuiltInReach(site.specifier) === "reaches-machine") return request.checks;
-  return request.checks.filter(
-    ({ packages }) =>
-      mapSpecifierToPackageListing({ specifier: site.specifier, packageNames: packages }) ===
-      "listed",
-  );
+}): readonly CheckBinding[] => {
+  const { site, checks } = request;
+  if (site.kind === "global")
+    return request.stubbed.has(site.name) ? [] : checks.map(({ binding }) => binding);
+  const { specifier } = site;
+  if (request.mocked.has(mapSpecifierToParty({ builtIns: MACHINE_MODULES, specifier }))) return [];
+  const { packages, stdlib } = mapSpecifierToConfinement({
+    parties: checks,
+    reading: "every-form",
+    builtIns: MACHINE_MODULES,
+    specifier,
+  });
+  return stdlib.length > 0 ? stdlib : packages;
 };
 
 const mapMockTargetToSpecifier = (request: {
@@ -157,7 +139,7 @@ const mapNodeToMockedModuleName = (request: {
   if (target === undefined) return undefined;
   const specifier = mapMockTargetToSpecifier({ syntaxApi: request.syntaxApi, target });
   return specifier !== undefined && request.syntaxApi.isStringLiteralLike(specifier)
-    ? mapSpecifierToMockIdentity(specifier.text)
+    ? mapSpecifierToParty({ builtIns: MACHINE_MODULES, specifier: specifier.text })
     : undefined;
 };
 
@@ -179,22 +161,15 @@ const mapNodeToStubbedGlobalName = (request: {
     : undefined;
 };
 
-const createMachineChecks = (request: {
-  readonly bindings: readonly CheckBinding[];
-}): Result<readonly MachineCheck[], PieceFailure> =>
-  gatheredOutcomes({
-    outcomes: request.bindings.map((binding): Result<readonly MachineCheck[], PieceFailure> => {
-      const packages = readCheckSetting({ binding, name: "machinePackages", kind: "text-list" });
-      if (packages.outcome === "failed") return packages;
-      return { outcome: "ok", value: [{ binding, packages: packages.value }] };
-    }),
-  });
-
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings, syntaxApi }) => {
-    const settled = createMachineChecks({ bindings });
-    if (settled.outcome === "failed") return settled;
-    const checks = settled.value;
+    const configured = readConfiguredParties({ bindings, setting: "machinePackages" });
+    if (configured.outcome === "failed") return configured;
+    const checks = configured.value.map(({ binding, names }): ConfinedModule => ({
+      binding,
+      packageNames: names,
+      reading: "every-form",
+    }));
     return {
       outcome: "ok",
       value: {
@@ -203,7 +178,7 @@ export const check: WalkerPiece = {
           value: {
             kind: "syntax",
             createObservers: ({ sourceFile, createAnchor }) => {
-              const readDeclarations = sourceValueLookupOf({ syntaxApi, sourceFile });
+              const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
               const sites: MachineSite[] = [];
               const mocked = new Set<string>();
               const stubbed = new Set<string>();
@@ -213,19 +188,15 @@ export const check: WalkerPiece = {
                   if (mockedName !== undefined) mocked.add(mockedName);
                   const stubbedName = mapNodeToStubbedGlobalName({ syntaxApi, node });
                   if (stubbedName !== undefined) stubbed.add(stubbedName);
-                  const site = mapNodeToMachineSite({ syntaxApi, node, readDeclarations });
+                  const site = mapNodeToMachineSite({ syntaxApi, node, declarationsOf });
                   if (site !== undefined) sites.push(site);
                 },
                 readHits: () =>
                   sites.flatMap((site): readonly PieceHit[] => {
                     const anchor = createAnchor({ position: site.node.getStart(sourceFile) });
                     const snippet = joinSnippetLines(site.node.getText(sourceFile));
-                    return mapSiteToReachingChecks({ site, checks, mocked, stubbed }).map(
-                      ({ binding }) => ({
-                        check: binding.address,
-                        anchor,
-                        snippet,
-                      }),
+                    return mapSiteToReachingBindings({ site, checks, mocked, stubbed }).map(
+                      ({ address }) => ({ check: address, anchor, snippet }),
                     );
                   }),
               };

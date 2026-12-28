@@ -17,7 +17,7 @@ import type { PieceHit, PreparedWalkerCheck, WalkerPiece } from "./walker-piece.
 
 type ConfinedMembers = "all" | readonly string[] | { readonly except: readonly string[] };
 
-type Party =
+export type Party =
   | { readonly kind: "global"; readonly name: string }
   | {
       readonly kind: "member";
@@ -25,7 +25,20 @@ type Party =
       readonly members: ConfinedMembers;
     }
   | { readonly kind: "call"; readonly receiver: string; readonly members: readonly string[] }
-  | { readonly kind: "global-call"; readonly names: readonly string[] };
+  | { readonly kind: "global-call"; readonly names: readonly string[] }
+  | {
+      readonly kind: "global-invocation";
+      readonly names: readonly string[];
+      readonly receivers: readonly string[];
+    };
+
+export type ConfinedBuiltIns =
+  | { readonly kind: "node-scheme" }
+  | {
+      readonly kind: "listed";
+      readonly names: readonly string[];
+      readonly schemeOnly: readonly string[];
+    };
 
 type Site = {
   readonly syntaxApi: SyntaxApi;
@@ -175,7 +188,27 @@ const readCall = (site: Site, party: Extract<Party, { kind: "call" }>): SyntaxNo
     : undefined;
 };
 
-const readUse = (site: Site, party: Party): SyntaxNode | undefined => {
+const readGlobalInvocation = (
+  { syntaxApi, node, declarationsOf }: Site,
+  party: Extract<Party, { kind: "global-invocation" }>,
+): SyntaxNode | undefined => {
+  if (!syntaxApi.isCallExpression(node) && !syntaxApi.isNewExpression(node)) return undefined;
+  const callee = node.expression;
+  if (syntaxApi.isIdentifier(callee))
+    return party.names.includes(callee.text) && declarationsOf(callee).length === 0
+      ? callee
+      : undefined;
+  if (!syntaxApi.isPropertyAccessExpression(callee)) return undefined;
+  const receiver = callee.expression;
+  return party.names.includes(callee.name.text) &&
+    syntaxApi.isIdentifier(receiver) &&
+    party.receivers.includes(receiver.text) &&
+    declarationsOf(receiver).length === 0
+    ? callee.name
+    : undefined;
+};
+
+export const readConfinedUse = (site: Site, party: Party): SyntaxNode | undefined => {
   switch (party.kind) {
     case "global":
       return readGlobal(site, party.name);
@@ -185,6 +218,8 @@ const readUse = (site: Site, party: Party): SyntaxNode | undefined => {
       return readGlobalCall(site, party.names);
     case "call":
       return readCall(site, party);
+    case "global-invocation":
+      return readGlobalInvocation(site, party);
   }
 };
 
@@ -209,9 +244,32 @@ export const mapOutsideImportToBindings = (request: {
     )
     .map(({ binding }) => binding);
 
+const mapSpecifierToBuiltInConfinement = (request: {
+  readonly builtIns: ConfinedBuiltIns;
+  readonly specifier: string;
+}): "confined" | "free" => {
+  const { builtIns, specifier } = request;
+  if (builtIns.kind === "node-scheme") return specifier.startsWith("node:") ? "confined" : "free";
+  return builtIns.names.includes(mapSpecifierToBareNodeName(specifier)) ||
+    builtIns.schemeOnly.includes(specifier)
+    ? "confined"
+    : "free";
+};
+
+export const mapSpecifierToParty = (request: {
+  readonly builtIns: ConfinedBuiltIns;
+  readonly specifier: string;
+}): string => {
+  const { builtIns, specifier } = request;
+  return builtIns.kind === "listed" && builtIns.schemeOnly.includes(specifier)
+    ? specifier
+    : mapSpecifierToBareNodeName(specifier);
+};
+
 export const mapSpecifierToConfinement = (request: {
   readonly parties: readonly ConfinedModule[];
   readonly reading: ConfinedModule["reading"];
+  readonly builtIns: ConfinedBuiltIns;
   readonly specifier: string;
 }) => {
   const { parties, reading, specifier } = request;
@@ -224,7 +282,10 @@ export const mapSpecifierToConfinement = (request: {
             "listed",
       )
       .map(({ binding }) => binding),
-    stdlib: specifier.startsWith("node:") ? parties.map(({ binding }) => binding) : [],
+    stdlib:
+      mapSpecifierToBuiltInConfinement(request) === "confined"
+        ? parties.map(({ binding }) => binding)
+        : [],
   };
 };
 
@@ -343,7 +404,7 @@ const createGlobalConfinement = (request: {
         const site = { syntaxApi, node, declarationsOf };
         active.forEach(({ party, bindings: reached }) => {
           if (reached.length === 0) return;
-          const use = readUse(site, party);
+          const use = readConfinedUse(site, party);
           if (use === undefined) return;
           const snippet = joinSnippetLines(use.getText(sourceFile));
           report({ bindings: reached, position: use.getStart(sourceFile), evidence: { snippet } });
