@@ -6,7 +6,9 @@ import type { ListedEntry } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
+import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
+import { DEFAULT_TEST_FILES } from "../../domain/settings/test-files.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -60,9 +62,8 @@ const createCheckedTree = (request: {
     path: POSIX,
     repoRoot: request.repoRoot,
     excluded: request.excluded,
-    fixtures: request.fixtures,
+    conventions: { ...DEFAULT_CONVENTIONS, fixtures: request.fixtures },
     eslintConfigRoots: request.roots,
-    scopedFolders: [],
     settingsFile: request.settingsFile,
   });
 
@@ -127,9 +128,8 @@ describe("readCheckedTree", () => {
       path: { join },
       repoRoot: repo.value,
       excluded: [],
-      fixtures: [],
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [] },
       eslintConfigRoots: [],
-      scopedFolders: [],
     });
 
     expect(checkedTree).toEqual({
@@ -164,9 +164,8 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [],
-      fixtures: [],
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [] },
       eslintConfigRoots: [],
-      scopedFolders: [],
     });
 
     expect(checkedTree).toEqual({
@@ -209,9 +208,8 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [dist, packagesWeb],
-      fixtures: [],
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [] },
       eslintConfigRoots: [],
-      scopedFolders: [],
     });
 
     expect(tree).toEqual({
@@ -315,9 +313,8 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [],
-      fixtures: [],
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [] },
       eslintConfigRoots: [],
-      scopedFolders: [],
     });
 
     expect(checkedTree).toEqual({
@@ -615,9 +612,8 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [],
-      fixtures: [{ folders: ["."], names: ["held"] }],
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [{ folders: ["."], names: ["held"] }] },
       eslintConfigRoots: [],
-      scopedFolders: [],
     });
 
     expect(tree).toEqual({
@@ -672,18 +668,71 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [src],
-      fixtures: [],
+      conventions: { ...DEFAULT_CONVENTIONS, casing: [{ folders: [src, web, docs] }] },
       eslintConfigRoots: [],
-      scopedFolders: [
-        { key: "casing", folder: src },
-        { key: "casing", folder: web },
-        { key: "casing", folder: docs },
-      ],
     });
 
     expect(tree).toEqual({
       outcome: "failed",
       error: { kind: "convention-folder-untracked", key: "casing", folder: "Src", settingsFile },
+    });
+  });
+
+  it("fails naming an untracked folder that a fixtures entry or a test files entry lists, with its key", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = {
+      source: A,
+      samples: "samples",
+      server: "server",
+      settingsFile: "hone.config.json",
+    };
+    assert(areRepoPaths(paths));
+    const { source, samples, server, settingsFile } = paths;
+    const git = createTrackedGit({ entries: [{ kind: "file", path: source }] });
+    const testFiles = {
+      ...DEFAULT_TEST_FILES,
+      inFolders: [{ ...DEFAULT_TEST_FILES, within: server }],
+    };
+
+    const fixturesTree = readCheckedTree({
+      settingsFile,
+      git,
+      fileText: ALL_PRESENT,
+      path: POSIX,
+      repoRoot: repo.value,
+      excluded: [],
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [{ folders: [samples], names: ["cases"] }] },
+      eslintConfigRoots: [],
+    });
+    const testFilesTree = readCheckedTree({
+      settingsFile,
+      git,
+      fileText: ALL_PRESENT,
+      path: POSIX,
+      repoRoot: repo.value,
+      excluded: [],
+      conventions: { ...DEFAULT_CONVENTIONS, testFiles },
+      eslintConfigRoots: [],
+    });
+
+    expect(fixturesTree).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "convention-folder-untracked",
+        key: "fixtures",
+        folder: "samples",
+        settingsFile,
+      },
+    });
+    expect(testFilesTree).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "convention-folder-untracked",
+        key: "testFiles",
+        folder: "server",
+        settingsFile,
+      },
     });
   });
 
@@ -701,9 +750,8 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [],
-      fixtures: [],
+      conventions: { ...DEFAULT_CONVENTIONS, casing: [{ folders: [web] }] },
       eslintConfigRoots: [],
-      scopedFolders: [{ key: "casing", folder: web }],
     });
 
     expect(tree).toEqual({
@@ -726,9 +774,8 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [vendor],
-      fixtures: [],
+      conventions: { ...DEFAULT_CONVENTIONS, casing: [{ folders: [vendor] }] },
       eslintConfigRoots: [],
-      scopedFolders: [{ key: "casing", folder: vendor }],
     });
 
     expect(tree.outcome).toBe("ok");

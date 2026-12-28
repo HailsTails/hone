@@ -14,6 +14,8 @@ export const FOLDER_SCOPED_KEYS: FolderScopedKeys = ["testFiles", "fixtures", "c
 
 export type ScopedFolder = { readonly key: FolderScopedKey; readonly folder: RepoPath };
 
+export type ScopedConventions = Pick<Conventions, FolderScopedKey>;
+
 const mapEntriesToScopedFolders = (request: {
   readonly key: FolderScopedKey;
   readonly entries: readonly { readonly folders: readonly RepositoryFolder[] }[];
@@ -23,7 +25,7 @@ const mapEntriesToScopedFolders = (request: {
   );
 
 export const mapConventionsToScopedFolders = (
-  conventions: Pick<Conventions, FolderScopedKey>,
+  conventions: ScopedConventions,
 ): readonly ScopedFolder[] => [
   ...(conventions.testFiles.inFolders ?? []).map(({ within }): ScopedFolder => ({
     key: "testFiles",
