@@ -173,7 +173,7 @@ it("reports a confined global called or constructed, directly or through a named
     },
   ]);
   const source =
-    "fetch(url);\nnew WebSocket(url);\nglobalThis.fetch(url);\nnew self.WebSocket(url);\nwindow.fetch(url);\nclient.fetch(url);\nconst read = (fetch: Fetch) => fetch(url);\nself.WebSocket;\nmake(url);\nconst send = (self: Client) => self.fetch(url);";
+    "fetch(url);\nnew WebSocket(url);\nglobalThis.fetch(url);\nnew self.WebSocket(url);\nwindow.fetch(url);\nclient.fetch(url);\nconst read = (fetch: Fetch) => fetch(url);\nself.WebSocket;\nmake(url);\nglobalThis.make(url);\nconst send = (self: Client) => self.fetch(url);";
   assert(parsed.outcome === "ok");
 
   const prepared = check.createPreparedCheck({
