@@ -25,7 +25,7 @@ jobs:
             warm-wall-allowance: 6
           - name: Oxlint
             settings: delivery/speed-baseline/oxlint-sample-settings.json
-            target-revision: 200b8659d8d69f8adcd4dd83b5ed7c24a49e22e0
+            target-revision: fafd535890bc5f9ad1fc4f2dead9a633db8fb513
             cold-cpu-allowance: 8
             cold-wall-allowance: 7
             warm-cpu-allowance: 6
