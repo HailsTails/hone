@@ -2209,6 +2209,56 @@ describe("createNamedRunReport, the selection and the settings", () => {
     expect(verdict).toBe("pass");
   });
 
+  it("notes each team recipe's example that answers a form its check does not declare", () => {
+    const fixtures = createReportFixtures();
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const teamCastCheck = {
+      ...CAST_CHECK,
+      symptom: { ruleSet: acme, name: "claimed-type" },
+      forms: [{ name: "a-cast", fix: "Type the value where it is made." }],
+    } satisfies Check;
+    const teamRecipe = {
+      ruleSet: acme,
+      name: "typed-source",
+      title: "Typed source",
+      standing: "accepted",
+      reason: { text: "the source knows its type", standing: "accepted" },
+      examples: [
+        {
+          name: "a-parsed-reply",
+          page: "typed-source/a-parsed-reply.md",
+          answers: [{ check: teamCastCheck, form: "a-double-cast" }],
+        },
+      ],
+    } satisfies Recipe;
+    const catalogue = {
+      ...fixtures.reportCatalogue,
+      symptoms: [{ ...CLAIMED_TYPE, ruleSet: acme }],
+      checks: [teamCastCheck],
+      recipes: [teamRecipe],
+    };
+
+    const report = createNamedRunReport({
+      ...fixtures.runRequest,
+      content: createRuleContent({ catalogues: [{ ruleSet: acme, catalogue }] }),
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      "settings-notes": [
+        {
+          kind: "example-form-undeclared",
+          recipe: "acme/typed-source",
+          example: "a-parsed-reply",
+          check: "acme/claimed-type#cast-expressions",
+          form: "a-double-cast",
+        },
+      ],
+    });
+  });
+
   it("notes each form a team check reports with no fix sentence", () => {
     const fixtures = createReportFixtures();
     const acmeName = createRuleSetName("acme");

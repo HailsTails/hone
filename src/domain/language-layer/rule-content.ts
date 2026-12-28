@@ -98,6 +98,7 @@ export type RuleContent<
   readonly formHome: (answered: AnsweredForm) => CheckContent | undefined;
   readonly checks: readonly Each[];
   readonly symptoms: readonly Symptom[];
+  readonly recipes: readonly Recipe[];
   readonly namedBans: readonly NamedBan[];
 } & ChainLookups;
 
@@ -108,7 +109,7 @@ export type RuleSetContent<Each extends CheckContent = CheckContent> = {
 
 const createRunItems = <Each extends CheckContent>(request: {
   readonly catalogues: readonly RuleSetContent<Each>[];
-}): Pick<RuleContent<keyof Symptom, Each>, "checks" | "symptoms" | "namedBans"> => {
+}): Pick<RuleContent<keyof Symptom, Each>, "checks" | "symptoms" | "recipes" | "namedBans"> => {
   const { gives = [], receives = [] } = Object.groupBy(
     request.catalogues,
     ({ ruleSet }) => createRuleSetFacts({ ruleSet }).sharedRecordKinds,
@@ -117,6 +118,7 @@ const createRunItems = <Each extends CheckContent>(request: {
   return {
     checks: all.flatMap(({ checks }) => checks),
     symptoms: all.flatMap(({ symptoms }) => symptoms),
+    recipes: all.flatMap(({ recipes }) => recipes),
     namedBans: gives[0]?.catalogue.namedBans ?? [],
   };
 };

@@ -68,6 +68,16 @@ describe("CATALOGUE_FAULT_FIELDS", () => {
     },
     {
       fault: {
+        kind: "example-form-undeclared",
+        recipe: "guard-clauses",
+        example: "an-else",
+        check: "loop-keyword#loops",
+        form: "a-while",
+      },
+      carried: /\ban-else of guard-clauses\b.*\ba-while\b.*\bloop-keyword#loops\b/u,
+    },
+    {
+      fault: {
         kind: "recipe-not-indicated",
         symptom: "rebinding",
         recipe: "guard-clauses",

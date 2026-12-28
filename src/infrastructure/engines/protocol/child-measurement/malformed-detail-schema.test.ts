@@ -165,6 +165,13 @@ describe("malformedDetailSchema", () => {
       serves: ["fail-fast"],
     },
     {
+      kind: "example-form-undeclared",
+      recipe: "guard-clauses",
+      example: "an-else",
+      check: "loop-keyword#loops",
+      form: "a-while",
+    },
+    {
       kind: "recipe-not-indicated",
       symptom: "rebinding",
       recipe: "guard-clauses",

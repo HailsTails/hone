@@ -173,6 +173,8 @@ export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }):
       return mapUnmatchedFixtureToText(note);
     case "form-without-a-fix":
       return `${note.check} reports the form ${note.form} with no fix; add its sentence under fixes in the check's .json`;
+    case "example-form-undeclared":
+      return `the example ${note.example} of ${note.recipe} answers the form ${note.form}, but ${note.check} has no form of its own by that name; add it to that check's piece.json, or answer a form it has`;
   }
 };
 

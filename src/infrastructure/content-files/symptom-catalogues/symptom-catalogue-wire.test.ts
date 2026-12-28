@@ -1406,7 +1406,14 @@ describe("mapCatalogueFileToContent", () => {
             ],
           },
         ],
-        checks: [{ symptom: "work-inside-a-condition", name: "useless-else" }],
+        checks: [
+          {
+            symptom: "work-inside-a-condition",
+            name: "useless-else",
+            forms: ["an-else"],
+            fixes: { "an-else": "Drop the else." },
+          },
+        ],
       },
       faults: [
         {
@@ -1416,6 +1423,45 @@ describe("mapCatalogueFileToContent", () => {
           check: "work-inside-a-condition#useless-else",
           symptom: "work-inside-a-condition",
           serves: ["no-hidden-effects"],
+        },
+      ],
+    },
+    {
+      name: "a recipe example answering a form its check does not declare",
+      document: {
+        ...SYMPTOM_HOLDING_DOCUMENT,
+        recipes: [
+          {
+            name: "guard-clauses",
+            title: "Guard clauses",
+            serves: [{ principle: "one-place-decides" }],
+            standing: "accepted",
+            reason: { text: '"it reads flat"', standing: "accepted" },
+            examples: [
+              {
+                name: "an-else",
+                title: "An else",
+                answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
+              },
+            ],
+          },
+        ],
+        checks: [
+          {
+            symptom: "work-inside-a-condition",
+            name: "useless-else",
+            forms: ["an-else-after-a-return"],
+            fixes: { "an-else-after-a-return": "Drop the else." },
+          },
+        ],
+      },
+      faults: [
+        {
+          kind: "example-form-undeclared",
+          recipe: "guard-clauses",
+          example: "an-else",
+          check: "work-inside-a-condition#useless-else",
+          form: "an-else",
         },
       ],
     },

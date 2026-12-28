@@ -1,6 +1,9 @@
 import type { CheckFinding } from "../../domain/finding/governance.ts";
-import { mapCheckToAddressText } from "../../domain/language-layer/check-address-text.ts";
-import { qualifiedAddressOf } from "../../domain/language-layer/check-address.ts";
+import { qualifiedCheckAddressOf } from "../../domain/language-layer/check-address.ts";
+import {
+  listUndeclaredForms,
+  type UndeclaredForm,
+} from "../../domain/language-layer/recipe-examples.ts";
 import type {
   CheckEngines,
   HeldCheck,
@@ -61,7 +64,7 @@ import {
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
-  readonly content: Pick<RuleContent, "symptom" | "namedBans" | "checks">;
+  readonly content: Pick<RuleContent, "symptom" | "namedBans" | "checks" | "recipes" | "check">;
   readonly engines: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly FolderFixtures[];
@@ -154,16 +157,24 @@ const mapChecksToFormNotes = (checks: RuleContent["checks"]): readonly SettingsN
         ? [
             {
               kind: "form-without-a-fix",
-              check: qualifiedAddressOf({
-                ruleSet: check.symptom.ruleSet,
-                address: mapCheckToAddressText({ check }),
-              }),
+              check: qualifiedCheckAddressOf({ check }),
               form: form.name,
             },
           ]
         : [],
     ),
   );
+
+const mapUndeclaredFormToNote = (undeclared: UndeclaredForm): SettingsNote => {
+  const { check, form } = undeclared.answered;
+  return {
+    kind: "example-form-undeclared",
+    recipe: ownedNameText(undeclared.recipe),
+    example: undeclared.example,
+    check: qualifiedCheckAddressOf({ check }),
+    form,
+  };
+};
 
 const createRunReport = (
   request: ReportInputs & {
@@ -215,6 +226,7 @@ const createRunReport = (
       ...request.notes,
       ...request.bindings.flatMap(mapBindingToConfinedPackageNotes),
       ...mapChecksToFormNotes(request.content.checks),
+      ...listUndeclaredForms(request).map(mapUndeclaredFormToNote),
       ...request.unmatchedFixtures.map((unmatched): SettingsNote => ({
         kind: "unmatched-fixture",
         ...unmatched,
