@@ -265,7 +265,7 @@ This repository is self-contained: it holds its own configuration and its own lo
 
 | Script | Runs |
 | --- | --- |
-| `typecheck` | `tsc` three times: `tsconfig.core.json` compiles the source outside the ESLint side with no ESLint types, and `tsconfig.eslint-9.json` and `tsconfig.eslint-10.json` compile the ESLint side and the tests against each major |
+| `typecheck` | `tsc` three times: `tsconfig.core.json` compiles the source outside the ESLint side with no ESLint types and writes its declarations to `artefacts/`, and `tsconfig.eslint-9.json` and `tsconfig.eslint-10.json` compile the ESLint side and the tests against those declarations and their own major. `typecheck:eslint-9` and `typecheck:eslint-10` compile the core first. A run after no change takes about ten seconds |
 | `format` | oxfmt with `.oxfmtrc.json`, writing the formatted files |
 | `test` | Vitest with `vitest.config.ts` |
 | `check` | typecheck, the oxfmt check and the tests in that order |
