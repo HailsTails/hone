@@ -1,6 +1,6 @@
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
@@ -85,8 +85,8 @@ const mutationRootOf = (request: {
   return undefined;
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {
@@ -140,7 +140,6 @@ export const check: WalkerPiece = {
           },
         };
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

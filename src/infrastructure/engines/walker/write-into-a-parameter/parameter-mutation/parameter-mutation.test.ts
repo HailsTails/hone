@@ -1,7 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -9,15 +8,13 @@ import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./parameter-mutation.ts";
 
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const parsed = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -57,15 +54,9 @@ describe("existing parameter mutation capability", () => {
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -90,15 +81,9 @@ describe("existing parameter mutation capability", () => {
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -117,15 +102,9 @@ describe("existing parameter mutation capability", () => {
     const source = "function f(first = (later.x = 1), { later }) { later.y = 2; }";
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -149,8 +128,6 @@ describe("existing parameter mutation capability", () => {
 
     assert(observed.outcome === "ok");
 
-    const finished = prepared.value.readHits();
-
     expect(observed.value.hits).toEqual([
       {
         file: FILE,
@@ -165,8 +142,6 @@ describe("existing parameter mutation capability", () => {
         snippet: "later.y = 2; }",
       },
     ]);
-
-    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains outer names inside an arrow and removes its inner names on leave", () => {
@@ -179,15 +154,9 @@ describe("existing parameter mutation capability", () => {
       "function f(outer) { const inner = (local) => { outer.x = 1; local.y = 2; }; outer.z = 3; local.z = 4; }";
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -243,15 +212,9 @@ describe("existing parameter mutation capability", () => {
       "function f({ key: { input } }, [, item, ...rest]) { input.x = 1; item.push(1); rest.sort(); key.x = 2; }";
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -306,15 +269,9 @@ describe("existing parameter mutation capability", () => {
     const source = "function f(input) { input.deep[0].x = 1; delete input.deep[0].x; }";
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -364,15 +321,9 @@ describe("existing parameter mutation capability", () => {
       "function f(input) { input = other; input.x += 1; input.x++; delete input; input['push'](1); input.set('k', 1); const copy = input; copy.x = 2; (input).x = 3; }";
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -409,15 +360,9 @@ describe("existing parameter mutation capability", () => {
       "function f(input) { input.a = 1; }\n01234567890123456789012345678901234567890123456789012345678901234567890123456789";
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");

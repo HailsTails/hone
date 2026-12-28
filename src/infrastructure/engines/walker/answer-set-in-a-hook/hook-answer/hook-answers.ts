@@ -1,5 +1,5 @@
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
 type SyntaxRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
@@ -43,8 +43,8 @@ const answerSetter = ({ syntaxApi, node }: SyntaxRequest): SyntaxNode | undefine
     : undefined;
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: () => ({
@@ -70,7 +70,6 @@ export const check: WalkerPiece = {
           },
         },
       }),
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

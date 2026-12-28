@@ -2,12 +2,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -20,8 +18,6 @@ const parsed = await loadParsePort({
     installForm: "source",
   }),
 });
-
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 
 const FILE = "src/casts.ts";
 const ADDRESS: CheckAddressText = "claimed-type#cast-to-any";
@@ -57,18 +53,12 @@ describe("existing any-cast capability", () => {
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -96,18 +86,12 @@ describe("existing any-cast capability", () => {
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -136,18 +120,12 @@ describe("existing any-cast capability", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi,
     });
@@ -170,8 +148,6 @@ describe("existing any-cast capability", () => {
 
     const finishedObservations = observers.readHits();
 
-    const finished = prepared.value.readHits();
-
     expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
@@ -181,8 +157,6 @@ describe("existing any-cast capability", () => {
       },
     ]);
     expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
-
-    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("returns every violating observation in order including an angle-bracket any assertion", () => {
@@ -194,18 +168,12 @@ describe("existing any-cast capability", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi,
     });
@@ -247,18 +215,12 @@ describe("existing any-cast capability", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi,
     });
@@ -302,18 +264,12 @@ describe("existing any-cast capability", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi,
     });
@@ -355,18 +311,12 @@ describe("existing any-cast capability", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi,
     });
@@ -423,18 +373,12 @@ describe("existing any-cast capability", () => {
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi,
     });

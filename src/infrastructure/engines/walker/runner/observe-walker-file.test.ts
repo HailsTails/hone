@@ -10,7 +10,11 @@ import { FIRST_EDITION } from "../../../content-files/edition.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { CodeLine } from "./pieces/code-text.ts";
 import type { PieceHit, SourceObservers, WalkerFile } from "./pieces/walker-piece.ts";
-import type { LoadedPreparedWalkerCheck, PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
+import type {
+  LoadedPreparedWalkerCheck,
+  LoadedWholeRunCheck,
+  PreparedWalkerPiece,
+} from "./prepare-walker-pieces.ts";
 import {
   defaultTypeScriptModules,
   type SyntaxTree,
@@ -90,7 +94,7 @@ const preparedPiece = (request: {
   readonly modulePath: string;
   readonly bindings: readonly CheckBinding[];
   readonly createFileCheck: LoadedPreparedWalkerCheck["createFileCheck"];
-}): PreparedWalkerPiece => ({
+}): PreparedWalkerPiece & { readonly check: LoadedWholeRunCheck } => ({
   modulePath: request.modulePath,
   bindings: request.bindings,
   check: {

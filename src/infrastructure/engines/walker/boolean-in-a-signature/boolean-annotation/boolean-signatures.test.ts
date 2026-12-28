@@ -2,20 +2,17 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./boolean-signatures.ts";
 
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const parsed = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -34,13 +31,6 @@ const BINDING = {
   settingValues: {},
   settings: { module: "boolean-signatures.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-
-const REPOSITORY = {
-  readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-  disk: EMPTY_DISK,
-  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-} satisfies Omit<WalkerRepository, "files">;
 
 describe("the typescript line", () => {
   it("loads TypeScript 6 from the development install", () => {
@@ -65,18 +55,12 @@ describe("existing authored boolean signatures", () => {
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -102,18 +86,12 @@ describe("existing authored boolean signatures", () => {
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -134,14 +112,13 @@ describe("existing authored boolean signatures", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository = { ...REPOSITORY, files: [filePath.value] };
     const source = "function f(flag: boolean): boolean {}\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -170,8 +147,6 @@ describe("existing authored boolean signatures", () => {
 
     const hits = observers.readHits();
 
-    const finished = prepared.value.readHits();
-
     expect(readText).not.toHaveBeenCalled();
     expect(hits).toEqual([
       {
@@ -182,8 +157,6 @@ describe("existing authored boolean signatures", () => {
       { check: ADDRESS, anchor: { line: 1, column: 11 }, snippet: "flag: boolean): boolean {} " },
     ]);
     expect(createAnchor.mock.calls).toEqual([[{ position: 0 }], [{ position: 11 }]]);
-
-    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains a boolean with both nullish members on an authored property signature", () => {
@@ -191,14 +164,13 @@ describe("existing authored boolean signatures", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository = { ...REPOSITORY, files: [filePath.value] };
     const source = "interface Input { enabled: boolean | null | undefined }";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -241,14 +213,13 @@ describe("existing authored boolean signatures", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository = { ...REPOSITORY, files: [filePath.value] };
     const source = "interface Factory { enabled(): boolean; (value): boolean | undefined; }";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -305,12 +276,11 @@ describe("existing authored boolean signatures", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
-    const repository = { ...REPOSITORY, files: [filePath.value] };
     const syntaxApi = parsed.value.syntaxApi;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -357,12 +327,11 @@ describe("existing authored boolean signatures", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
-    const repository = { ...REPOSITORY, files: [filePath.value] };
     const syntaxApi = parsed.value.syntaxApi;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -397,15 +366,14 @@ describe("existing authored boolean signatures", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const repository = { ...REPOSITORY, files: [filePath.value] };
     const source =
       "function f(): boolean {}\n0123456789012345678901234567890123456789012345678901234567890123456789";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi,
     });
     assert(prepared.outcome === "ok");

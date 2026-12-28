@@ -2,7 +2,7 @@ import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.
 import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
-import type { TypedFile, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { TypedFile, WholeRunWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   CallExpression,
   Expression,
@@ -191,7 +191,7 @@ const mapCallToOutcome = (request: {
     : outcome;
 };
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({ bindings, syntaxApi, generated = [] }) => {
     const listBindings = bindings.filter(
       ({ edition }) =>

@@ -1,12 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
@@ -14,7 +12,6 @@ import {
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./categorical-paths.ts";
 
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const loadedParsePort = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -50,18 +47,12 @@ describe("existing categorical path checks", () => {
     assert(file.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -72,8 +63,6 @@ describe("existing categorical path checks", () => {
     });
 
     const observation = prepared.value.createFileCheck({ file: file.value, readText });
-
-    const finished = prepared.value.readHits();
 
     expect(observation).toEqual({
       outcome: "ok",
@@ -94,8 +83,6 @@ describe("existing categorical path checks", () => {
       },
     });
     expect(readText).not.toHaveBeenCalled();
-
-    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it.each(["src/account-types.ts", "src/Types.ts", "src/types.tsx"])(
@@ -111,18 +98,12 @@ describe("existing categorical path checks", () => {
 
       assert(loadedParsePort.outcome === "ok");
 
-      const prepared = check.createPreparedCheck({
+      const prepared = check.createPerFileCheck({
         bindings: [{ ...BINDING, edition: firstEdition.value }],
-        repository: {
-          files: [file],
-          readPresence: vi.fn().mockReturnValue("present"),
-          disk: EMPTY_DISK,
-          testFiles: {
-            suffixes: ["test", "spec"],
-            folders: [],
-            integrationSuffixes: ["integration"],
-          },
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
         },
         syntaxApi: loadedParsePort.value.syntaxApi,
       });
@@ -299,18 +280,12 @@ describe("existing categorical path checks", () => {
 
     assert(loadedParsePort.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
@@ -355,15 +330,9 @@ describe("drawer-names edition 2", () => {
     const file = repoPathSchema.parse(fileName);
     assert(loadedParsePort.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: bindingEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -386,18 +355,12 @@ describe("drawer-names edition 2", () => {
     assert(file.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [
         { ...BINDING, address: "drawer-path#first", edition: firstEdition.value },
         { ...BINDING, address: "drawer-path#second", edition: secondEdition.value },
       ],
-      repository: {
-        files: [file.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");

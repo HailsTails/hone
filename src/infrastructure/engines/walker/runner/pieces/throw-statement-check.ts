@@ -1,8 +1,8 @@
 import { sourceSnippetOf } from "./source-snippet.ts";
-import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
+import type { PieceHit, PerFileWalkerPiece } from "./walker-piece.ts";
 
-export const THROW_STATEMENT_PIECE: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => ({
+export const THROW_STATEMENT_PIECE: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: () => ({
@@ -23,7 +23,6 @@ export const THROW_STATEMENT_PIECE: WalkerPiece = {
           },
         },
       }),
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

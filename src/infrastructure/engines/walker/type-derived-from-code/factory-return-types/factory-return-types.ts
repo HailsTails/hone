@@ -1,6 +1,6 @@
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
@@ -10,8 +10,8 @@ const sourceEligibility = (request: { readonly file: string }): "eligible" | "ex
 
 const RETURN_TYPE_TYPEOF = /\bReturnType\s*<\s*typeof\b/;
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {
@@ -35,7 +35,6 @@ export const check: WalkerPiece = {
           },
         };
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

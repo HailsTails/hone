@@ -1,12 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -37,15 +35,9 @@ describe("call of a call", () => {
     const source = "checkoutOf({ clock })({ order });\n(anotherOf(1, ({ clock })))(order);";
     assert(loadedParse.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [TEST_FILE],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -78,15 +70,9 @@ describe("call of a call", () => {
       'const checkout = checkoutOf({ clock });\ncheckout(order);\ncheckoutOf(ports)(order);\nit.each([1])("order", () => {});\n(() => run())();';
     assert(loadedParse.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [TEST_FILE],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -105,15 +91,9 @@ describe("call of a call", () => {
     const source = "checkoutOf({ clock })({ order })(item);";
     assert(loadedParse.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [TEST_FILE],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -140,15 +120,9 @@ describe("call of a call", () => {
     const source = "checkoutOf({ clock })(order);";
     assert(loadedParse.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -170,15 +144,9 @@ describe("call of a call", () => {
     const source = "checkoutOf({ clock })(order);";
     assert(loadedParse.outcome === "ok");
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");

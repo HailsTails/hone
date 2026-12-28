@@ -1,13 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
 import { THROW_STATEMENT_PIECE } from "./throw-statement-check.ts";
-import { textsDisk } from "./walker-disk.ts";
 
 describe("THROW_STATEMENT_PIECE", () => {
   it.each(["src/orders.ts", "src/orders.mts", "src/orders.test.ts", "src/orders.spec.mts"])(
@@ -32,15 +30,9 @@ describe("THROW_STATEMENT_PIECE", () => {
         'throw new Error(\r\n  "1234567890123456789012345678901234567890123456789012345678901234567890",\r\n);';
       assert(loadedParse.outcome === "ok");
       const { syntaxApi } = loadedParse.value;
-      const prepared = THROW_STATEMENT_PIECE.createPreparedCheck({
+      const prepared = THROW_STATEMENT_PIECE.createPerFileCheck({
         bindings: [binding],
-        repository: {
-          files: [file],
-          readPresence: () => "present",
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-          disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: DEFAULT_TEST_FILES,
-        },
+        testFiles: DEFAULT_TEST_FILES,
         syntaxApi,
       });
       assert(prepared.outcome === "ok");

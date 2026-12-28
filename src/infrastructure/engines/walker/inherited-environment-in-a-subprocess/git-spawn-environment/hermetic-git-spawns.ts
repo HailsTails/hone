@@ -2,7 +2,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { mapFileToRole, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const TEST_EXTENSION = /\.(?:tsx?|mjs|js)$/;
 
@@ -31,12 +31,12 @@ const mapLineToSpawnPlacement = (request: {
     ? "in-code"
     : "outside-code";
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, repository }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, testFiles }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {
-        if (mapFileToTestEligibility({ file, testFiles: repository.testFiles }) === "skipped") {
+        if (mapFileToTestEligibility({ file, testFiles }) === "skipped") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
         return {
@@ -61,7 +61,6 @@ export const check: WalkerPiece = {
           },
         };
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

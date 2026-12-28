@@ -24,7 +24,11 @@ import { createPathPort } from "../../../node/path-port.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
 import { createWalkerBinding } from "./pieces/walker-binding.ts";
 import { CASE_ROOT } from "./pieces/walker-disk.ts";
-import type { PreparedFileCheck, PreparedWalkerCheck, WalkerPiece } from "./pieces/walker-piece.ts";
+import type {
+  PreparedFileCheck,
+  PreparedWalkerCheck,
+  WholeRunWalkerPiece,
+} from "./pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
 import {
   createParsePort,
@@ -146,7 +150,7 @@ const SKIPPED_FILE: Result<PreparedFileCheck, PieceFailure> = {
   value: { kind: "skipped" },
 };
 
-const createLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
+const createLetKeywordPiece = (config: RepoPath): WholeRunWalkerPiece => ({
   createPreparedCheck: () => ({
     outcome: "ok",
     value: {
@@ -210,7 +214,7 @@ const runnerWith = (request: {
   });
 
 const createSkippingCheck = () =>
-  vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
+  vi.fn<WholeRunWalkerPiece["createPreparedCheck"]>().mockReturnValue({
     outcome: "ok",
     value: {
       createFileCheck: vi
@@ -305,6 +309,58 @@ describe("createWalkerRunner run", () => {
         ],
       },
     });
+  });
+
+  it("reports a per-file piece's hits for each file it checks and no finishing hits", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding = createBinding({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const runner = runnerWith({
+      fileText: fileTextOf({
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SOURCE }),
+      }),
+      modules: modulesOf({
+        check: {
+          createPerFileCheck: () => ({
+            outcome: "ok",
+            value: {
+              createFileCheck: () => ({
+                outcome: "ok",
+                value: {
+                  kind: "complete",
+                  hits: [{ check: FIRST, anchor: { line: 1, column: 0 }, snippet: "const a = 1;" }],
+                },
+              }),
+            },
+          }),
+        },
+      }),
+    });
+
+    const runOutcome = await runner.run({
+      ...RUN,
+      repoRoot: repoRoot.value,
+      installRoot: installRoot.value,
+      files: [alpha.value],
+      trackedPaths: [alpha.value],
+      uncheckedPaths: [],
+      bindings: [binding],
+    });
+
+    assert(runOutcome.outcome === "ok");
+    expect(runOutcome.value.hits).toEqual([
+      { check: FIRST, file: ALPHA, anchor: { line: 1, column: 0 }, snippet: "const a = 1;" },
+    ]);
   });
 
   it("names a checked file whose types nothing covers, and no unchecked file", async () => {
@@ -1060,7 +1116,7 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const throwingPiece: WalkerPiece = {
+    const throwingPiece: WholeRunWalkerPiece = {
       createPreparedCheck: () => ({
         outcome: "ok",
         value: {
@@ -1114,7 +1170,7 @@ describe("createWalkerRunner run", () => {
       anchor: { line: 1, column: 0 },
       snippet: "let a = 1;",
     };
-    const refusedPiece: WalkerPiece = {
+    const refusedPiece: WholeRunWalkerPiece = {
       createPreparedCheck: () => ({
         outcome: "ok",
         value: {
@@ -1237,8 +1293,8 @@ const SYNTAX_FILE: Result<PreparedFileCheck, PieceFailure> = {
   value: { kind: "syntax", createObservers: () => ({ readHits: () => [] }) },
 };
 
-const pieceReadingAlphaThenBeta = (): WalkerPiece => ({
-  createPreparedCheck: vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
+const pieceReadingAlphaThenBeta = (): WholeRunWalkerPiece => ({
+  createPreparedCheck: vi.fn<WholeRunWalkerPiece["createPreparedCheck"]>().mockReturnValue({
     outcome: "ok",
     value: {
       createFileCheck: vi
@@ -1565,7 +1621,7 @@ describe("createWalkerRunner conform", () => {
       edition: firstEdition.value,
     });
     const read = vi.fn<FileTextPort["read"]>();
-    const createPreparedCheck: WalkerPiece["createPreparedCheck"] = () => ({
+    const createPreparedCheck: WholeRunWalkerPiece["createPreparedCheck"] = () => ({
       outcome: "ok",
       value: {
         createFileCheck: () => ({
@@ -1631,7 +1687,7 @@ describe("createWalkerRunner conform", () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const binding = createBinding({ address: FIRST, module: "shared.ts", edition: edition.value });
-    const createPreparedCheck: WalkerPiece["createPreparedCheck"] = () => ({
+    const createPreparedCheck: WholeRunWalkerPiece["createPreparedCheck"] = () => ({
       outcome: "ok",
       value: {
         createFileCheck: () => ({
@@ -1691,27 +1747,29 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createPreparedCheck = vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        createFileCheck: () => ({
-          outcome: "ok",
-          value: {
-            kind: "syntax",
-            createObservers: ({ createAnchor }) => ({
-              readHits: () => [
-                {
-                  check: SECOND,
-                  anchor: createAnchor({ position: LET_POSITION }),
-                  snippet: "let b = 2;",
-                },
-              ],
-            }),
-          },
-        }),
-        readHits: () => ({ outcome: "ok", value: [] }),
-      },
-    });
+    const createPreparedCheck = vi
+      .fn<WholeRunWalkerPiece["createPreparedCheck"]>()
+      .mockReturnValue({
+        outcome: "ok",
+        value: {
+          createFileCheck: () => ({
+            outcome: "ok",
+            value: {
+              kind: "syntax",
+              createObservers: ({ createAnchor }) => ({
+                readHits: () => [
+                  {
+                    check: SECOND,
+                    anchor: createAnchor({ position: LET_POSITION }),
+                    snippet: "let b = 2;",
+                  },
+                ],
+              }),
+            },
+          }),
+          readHits: () => ({ outcome: "ok", value: [] }),
+        },
+      });
     const runner = runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
@@ -1745,21 +1803,23 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createPreparedCheck = vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        createFileCheck: vi
-          .fn<PreparedWalkerCheck["createFileCheck"]>()
-          .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
-        readHits: () => ({
-          outcome: "ok",
-          value: [
-            { check: FIRST, file: alpha, anchor: { line: 2, column: 0 }, snippet: "/x/" },
-            { check: FIRST, file: beta, anchor: { line: 3, column: 0 }, snippet: "/x/" },
-          ],
-        }),
-      },
-    });
+    const createPreparedCheck = vi
+      .fn<WholeRunWalkerPiece["createPreparedCheck"]>()
+      .mockReturnValue({
+        outcome: "ok",
+        value: {
+          createFileCheck: vi
+            .fn<PreparedWalkerCheck["createFileCheck"]>()
+            .mockReturnValue({ outcome: "ok", value: { kind: "skipped" } }),
+          readHits: () => ({
+            outcome: "ok",
+            value: [
+              { check: FIRST, file: alpha, anchor: { line: 2, column: 0 }, snippet: "/x/" },
+              { check: FIRST, file: beta, anchor: { line: 3, column: 0 }, snippet: "/x/" },
+            ],
+          }),
+        },
+      });
 
     const conformance = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),

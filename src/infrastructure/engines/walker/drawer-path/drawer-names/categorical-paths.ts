@@ -2,7 +2,7 @@ import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
@@ -69,8 +69,8 @@ const mapBindingToHits = (request: {
   }));
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {
@@ -81,7 +81,6 @@ export const check: WalkerPiece = {
         const hits = bindings.flatMap((binding) => mapBindingToHits({ binding, segments }));
         return { outcome: "ok", value: { kind: "complete", hits } };
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

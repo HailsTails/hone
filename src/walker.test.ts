@@ -141,7 +141,11 @@ it("keeps a team's fixed call and applies extra names only to their binding", as
   const source = "charge();\nrefund();\nfunction local(charge, refund) { charge(); refund(); }";
   const { syntaxApi } = parsed.value;
 
-  const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
+  const prepared = check.createPerFileCheck({
+    bindings,
+    testFiles: repository.testFiles,
+    syntaxApi,
+  });
   assert(prepared.outcome === "ok");
   const modulePath = `${first.pieceRoot}/calls.ts`;
   const observed = observeWalkerFile({

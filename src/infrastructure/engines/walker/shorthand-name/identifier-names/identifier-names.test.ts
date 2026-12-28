@@ -1,21 +1,18 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./identifier-names.ts";
 
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const parsed = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -58,18 +55,12 @@ describe("existing binding-name capability", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -96,18 +87,12 @@ describe("existing binding-name capability", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: parsed.value.syntaxApi,
     });
@@ -132,17 +117,14 @@ describe("existing binding-name capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
-    const repository: WalkerRepository = {
-      files: [filePath.value],
-      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    };
     const source = "const data = 1;\nfunction cb(value: number) {}\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createPreparedCheck({ bindings: [binding], repository, syntaxApi });
+    const prepared = check.createPerFileCheck({
+      bindings: [binding],
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      syntaxApi,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -161,8 +143,6 @@ describe("existing binding-name capability", () => {
       parse: parsed.value,
       escapes: [],
     });
-
-    const checkHits = prepared.value.readHits();
 
     assert(observed.outcome === "ok");
 
@@ -186,7 +166,6 @@ describe("existing binding-name capability", () => {
         snippet: "value: number) {} ",
       },
     ]);
-    expect(checkHits).toEqual({ outcome: "ok", value: [] });
   });
 
   it("retains case-sensitive domain and unused names while excluding nonbinding identifiers", () => {
@@ -195,18 +174,15 @@ describe("existing binding-name capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
-    const repository: WalkerRepository = {
-      files: [filePath.value],
-      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    };
     const source =
       "const Data = 1;\nconst _data = 2;\nfunction render(accountData: number) {}\nconst profile = { data: 1 };\nprofile.data;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createPreparedCheck({ bindings: [binding], repository, syntaxApi });
+    const prepared = check.createPerFileCheck({
+      bindings: [binding],
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      syntaxApi,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -237,18 +213,15 @@ describe("existing binding-name capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
-    const repository: WalkerRepository = {
-      files: [filePath.value],
-      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    };
     const source =
       "const { data: accountData, profile: { body }, ...payload } = response;\nconst [, info, ...details] = records;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createPreparedCheck({ bindings: [binding], repository, syntaxApi });
+    const prepared = check.createPerFileCheck({
+      bindings: [binding],
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      syntaxApi,
+    });
     assert(prepared.outcome === "ok");
     const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: source });
     const pieces = [
@@ -301,18 +274,15 @@ describe("existing binding-name capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
-    const repository: WalkerRepository = {
-      files: [filePath.value],
-      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    };
     const source =
       "const { data = (() => { const result = 1; return result; })(), body } = report;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createPreparedCheck({ bindings: [binding], repository, syntaxApi });
+    const prepared = check.createPerFileCheck({
+      bindings: [binding],
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      syntaxApi,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -362,18 +332,15 @@ describe("existing binding-name capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...BINDING, edition: firstEdition.value };
-    const repository: WalkerRepository = {
-      files: [filePath.value],
-      readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    };
     const source =
       "const data = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createPreparedCheck({ bindings: [binding], repository, syntaxApi });
+    const prepared = check.createPerFileCheck({
+      bindings: [binding],
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      syntaxApi,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()

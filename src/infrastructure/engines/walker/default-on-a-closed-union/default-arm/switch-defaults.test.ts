@@ -1,14 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
@@ -16,7 +14,6 @@ import {
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./switch-defaults.ts";
 
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const TEST_FILES: TestFiles = {
   suffixes: ["test", "spec"],
   folders: [],
@@ -57,15 +54,9 @@ describe("switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -105,15 +96,9 @@ describe("switch default arms on code text", () => {
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -122,8 +107,6 @@ describe("switch default arms on code text", () => {
     assert(selected.value.kind === "code-lines");
 
     const hits = selected.value.mapCodeLinesToHits({ codeLines });
-
-    const finished = prepared.value.readHits();
 
     expect(hits).toEqual([
       { check: ADDRESS, anchor: { line: 3, column: 0 }, snippet: "default: first;" },
@@ -134,7 +117,6 @@ describe("switch default arms on code text", () => {
       },
     ]);
     expect(readText).not.toHaveBeenCalled();
-    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("preserves same-line opener ordering, one hit per line, numeric close depth and arm boundaries", () => {
@@ -159,15 +141,9 @@ describe("switch default arms on code text", () => {
       { source: "default: final; }", code: "default: final; }" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -215,15 +191,9 @@ describe("switch default arms on code text", () => {
       { source: "default: still observed; }", code: "default: still observed; }" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -257,15 +227,9 @@ describe("switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -299,15 +263,9 @@ describe("switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -335,15 +293,9 @@ describe("switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -371,15 +323,9 @@ describe("switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -407,15 +353,9 @@ describe("switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -451,15 +391,9 @@ describe("switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -499,15 +433,9 @@ describe("switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -530,15 +458,9 @@ describe("switch default arms on code text", () => {
     assert(secondEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi, parse } = loadedParsePort.value;
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: secondEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -591,18 +513,12 @@ describe("switch default arms on code text", () => {
     assert(second.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi, parse } = loadedParsePort.value;
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [
         { ...BINDING, edition: first.value },
         { ...BINDING, address: "acme/switches#default-arm", edition: second.value },
       ],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -668,15 +584,9 @@ describe("switch default arms on code text", () => {
     const written = createEdition(edition);
     assert(written.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: written.value }],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -753,15 +663,9 @@ describe("switch default arms on code text", () => {
       const file = repoPathSchema.parse(fileName);
       const readText = vi.fn<WalkerFile["readText"]>();
       assert(loadedParsePort.outcome === "ok");
-      const prepared = check.createPreparedCheck({
+      const prepared = check.createPerFileCheck({
         bindings: [{ ...BINDING, edition: firstEdition.value }],
-        repository: {
-          files: [file],
-          readPresence: vi.fn().mockReturnValue("present"),
-          disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        },
+        testFiles: TEST_FILES,
         syntaxApi: loadedParsePort.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");

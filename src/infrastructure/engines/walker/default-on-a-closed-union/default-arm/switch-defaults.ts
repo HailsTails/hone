@@ -8,7 +8,11 @@ import {
 } from "../../runner/pieces/source-scope.ts";
 import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
-import type { PieceHit, PreparedFileCheck, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type {
+  PieceHit,
+  PreparedOwnFileCheck,
+  PerFileWalkerPiece,
+} from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
 const SYNTAX_EDITION: WrittenEdition = "2";
@@ -81,7 +85,7 @@ const readLineText = (request: {
 const createSyntaxCheck = (request: {
   readonly judging: BindingsByReading;
   readonly syntaxApi: SyntaxApi;
-}): PreparedFileCheck => {
+}): PreparedOwnFileCheck => {
   const { judging, syntaxApi } = request;
   return {
     kind: "syntax",
@@ -117,8 +121,8 @@ const createSyntaxCheck = (request: {
   };
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {
@@ -135,7 +139,6 @@ export const check: WalkerPiece = {
           },
         };
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

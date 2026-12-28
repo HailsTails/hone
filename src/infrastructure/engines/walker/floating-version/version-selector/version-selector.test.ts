@@ -1,12 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
 import { DEPENDENCY_SECTIONS } from "../../runner/pieces/dependency-files.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -205,18 +203,12 @@ describe("version-selector", () => {
   ])("$name", ({ edition, file, source, expected }) => {
     assert(loadedParse.outcome === "ok");
     const binding = { ...BINDING, edition };
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: loadedParse.value.syntaxApi,
     });
@@ -284,18 +276,12 @@ describe("version-selector", () => {
       { ...BINDING, address: "team#version-selector", edition: FIRST_EDITION },
       BINDING,
     ];
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings,
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: loadedParse.value.syntaxApi,
     });
@@ -321,18 +307,12 @@ describe("version-selector", () => {
   it("leaves a workspace catalog unjudged at edition 1, as inapplicable and without parsing it", () => {
     assert(loadedParse.outcome === "ok");
     const firstEditionBinding = { ...BINDING, edition: FIRST_EDITION };
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [firstEditionBinding],
-      repository: {
-        files: [WORKSPACE],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      testFiles: {
+        suffixes: ["test", "spec"],
+        folders: [],
+        integrationSuffixes: ["integration"],
       },
       syntaxApi: loadedParse.value.syntaxApi,
     });
@@ -370,18 +350,12 @@ describe("version-selector", () => {
     (section) => {
       const source = `{\n  "private": true,\n  "${section}": {\n    "some-tool": "^1.2.3"\n  }\n}`;
       assert(loadedParse.outcome === "ok");
-      const prepared = check.createPreparedCheck({
+      const prepared = check.createPerFileCheck({
         bindings: [BINDING],
-        repository: {
-          files: [MANIFEST],
-          readPresence: () => "present",
-          disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: {
-            suffixes: ["test", "spec"],
-            folders: [],
-            integrationSuffixes: ["integration"],
-          },
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
         },
         syntaxApi: loadedParse.value.syntaxApi,
       });

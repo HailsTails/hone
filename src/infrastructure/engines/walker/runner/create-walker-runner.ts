@@ -185,12 +185,14 @@ const readFinishedHits = (request: {
   readonly piece: PreparedWalkerPiece;
 }): RunnerOutcome<readonly CheckHit[]> => {
   const pieceRoot = mapPieceToRoot(request.piece);
+  const { check } = request.piece;
+  if (!("readHits" in check)) return { outcome: "ok", value: [] };
   try {
     const answer = readPieceAnswer({
       pieceRoot,
       contract: "hits",
       schema: finishedHitsSchema,
-      answer: request.piece.check.readHits(),
+      answer: check.readHits(),
     });
     return answer.outcome === "failed" ? answer : answer.value;
   } catch (thrown) {

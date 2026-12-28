@@ -6,7 +6,7 @@ import {
   trackedChecksOf,
   trackingReference,
 } from "../../runner/pieces/tracker-patterns.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const TYPESCRIPT_FILE = /\.(?:ts|tsx|mts|cts)$/;
 const TODO = /^TODO(?=\()/i;
@@ -55,8 +55,8 @@ const reportingChecksOf = (request: {
   return checks.filter((tracked) => trackingReference({ tracked, reference }) === "untracked");
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => {
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings }) => {
     const configured = trackedChecksOf({ bindings });
     if (configured.outcome === "failed") return configured;
     return {
@@ -93,7 +93,6 @@ export const check: WalkerPiece = {
             },
           };
         },
-        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

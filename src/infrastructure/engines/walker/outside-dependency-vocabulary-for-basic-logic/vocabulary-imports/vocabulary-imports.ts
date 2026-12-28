@@ -8,7 +8,7 @@ import {
   type ReadModuleOriginInRepository,
 } from "../../runner/own-modules.ts";
 import { mapFileToScriptEligibility } from "../../runner/pieces/source-scope.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, WholeRunWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const VOCABULARY_PACKAGES = ["neverthrow", "ts-pattern", "fp-ts", "type-fest", "lodash"] as const;
 
@@ -36,7 +36,7 @@ const mapImportToHits = (request: {
   }));
 };
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({ bindings, repository, syntaxApi }) => {
     const readModuleOrigin = createModuleOriginReader({ repository, syntaxApi });
     return {

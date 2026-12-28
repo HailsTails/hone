@@ -1,7 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
@@ -10,7 +9,6 @@ import type { PieceFailure } from "../../../../../domain/runner/piece-failure-ty
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { PreparedFileCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
@@ -18,7 +16,6 @@ import {
 } from "../../runner/toolchain/typescript-toolchain.ts";
 import { check } from "./factory-return-types.ts";
 
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const TEST_FILES: TestFiles = {
   suffixes: ["test", "spec"],
   folders: [],
@@ -63,15 +60,9 @@ describe("factory-type query check on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -112,15 +103,9 @@ describe("factory-type query check on code text", () => {
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -129,8 +114,6 @@ describe("factory-type query check on code text", () => {
     assert(selected.value.kind === "code-lines");
 
     const hits = selected.value.mapCodeLinesToHits({ codeLines });
-
-    const finished = prepared.value.readHits();
 
     expect(hits).toEqual([
       {
@@ -145,7 +128,6 @@ describe("factory-type query check on code text", () => {
       },
     ]);
     expect(readText).not.toHaveBeenCalled();
-    expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
   it("reports one hit per line and ignores partial matches, comments, strings and owned types", () => {
@@ -185,15 +167,9 @@ describe("factory-type query check on code text", () => {
       { source: "type Runtime = typeof factory;", code: "type Runtime = typeof factory;" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -232,15 +208,9 @@ describe("factory-type query check on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -274,15 +244,9 @@ describe("factory-type query check on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -310,15 +274,9 @@ describe("factory-type query check on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -352,15 +310,9 @@ describe("factory-type query check on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: TEST_FILES,
       syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -452,15 +404,9 @@ describe("factory-type query check on code text", () => {
       const file = repoPathSchema.parse(fileName);
       const readText = vi.fn<WalkerFile["readText"]>();
       assert(loadedParsePort.outcome === "ok");
-      const prepared = check.createPreparedCheck({
+      const prepared = check.createPerFileCheck({
         bindings: [{ ...BINDING, edition: firstEdition.value }],
-        repository: {
-          files: [file],
-          readPresence: vi.fn().mockReturnValue("present"),
-          disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        },
+        testFiles: TEST_FILES,
         syntaxApi: loadedParsePort.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");

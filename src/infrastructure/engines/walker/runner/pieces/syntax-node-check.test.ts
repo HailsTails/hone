@@ -1,6 +1,5 @@
-import { assert, describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
@@ -11,8 +10,6 @@ import { observeWalkerFile } from "../observe-walker-file.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
 import { typeScriptSourceEligibility } from "./source-scope.ts";
 import { createSyntaxNodeCheck } from "./syntax-node-check.ts";
-import { textsDisk } from "./walker-disk.ts";
-import type { WalkerRepository } from "./walker-piece.ts";
 
 const BINDING: CheckBinding = {
   address: "example-symptom#example-check",
@@ -24,13 +21,6 @@ const BINDING: CheckBinding = {
   edition: FIRST_EDITION,
   settings: { module: "example-check.ts" },
 };
-
-const REPOSITORY = {
-  readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-  disk: textsDisk({ root: "/repo", texts: {} }),
-  testFiles: DEFAULT_TEST_FILES,
-} satisfies Omit<WalkerRepository, "files">;
 
 const PIECE = createSyntaxNodeCheck({
   eligibility: typeScriptSourceEligibility,
@@ -49,9 +39,9 @@ describe("createSyntaxNodeCheck", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = PIECE.createPreparedCheck({
+    const prepared = PIECE.createPerFileCheck({
       bindings: [BINDING],
-      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -92,9 +82,9 @@ describe("createSyntaxNodeCheck", () => {
       eligibility: typeScriptSourceEligibility,
       found: mapVisitToCallOfACallSight,
     });
-    const prepared = callOfACallPiece.createPreparedCheck({
+    const prepared = callOfACallPiece.createPerFileCheck({
       bindings: [BINDING],
-      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -131,9 +121,9 @@ describe("createSyntaxNodeCheck", () => {
     const declarationFile = createRepoPath("src/example.d.ts");
     assert(declarationFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = PIECE.createPreparedCheck({
+    const prepared = PIECE.createPerFileCheck({
       bindings: [BINDING],
-      repository: { ...REPOSITORY, files: [declarationFile.value] },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -151,9 +141,9 @@ describe("createSyntaxNodeCheck", () => {
     assert(declarationFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
     const scopedPiece = createSyntaxNodeCheck({ found: mapVisitToDebuggerSight });
-    const prepared = scopedPiece.createPreparedCheck({
+    const prepared = scopedPiece.createPerFileCheck({
       bindings: [BINDING],
-      repository: { ...REPOSITORY, files: [declarationFile.value] },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -174,9 +164,9 @@ describe("createSyntaxNodeCheck", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = PIECE.createPreparedCheck({
+    const prepared = PIECE.createPerFileCheck({
       bindings: [BINDING, otherBinding],
-      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -222,9 +212,9 @@ describe("createSyntaxNodeCheck", () => {
     const sourceFile = createRepoPath("src/example.ts");
     assert(sourceFile.outcome === "ok");
     assert(loadedParse.outcome === "ok");
-    const prepared = PIECE.createPreparedCheck({
+    const prepared = PIECE.createPerFileCheck({
       bindings: [],
-      repository: { ...REPOSITORY, files: [sourceFile.value] },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loadedParse.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");

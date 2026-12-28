@@ -1,7 +1,7 @@
 import { sourceBindingsOf } from "../../runner/pieces/source-bindings.ts";
 import { calleeRootOf } from "../../runner/pieces/syntax-callee-root.ts";
 import { vitestImportedNameOf } from "../../runner/pieces/vitest-import.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
 const VITEST_TEST_NAMES = new Set(["test", "it", "suite", "describe"]);
@@ -28,8 +28,8 @@ const testAliasSites = (request: {
   });
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: () => ({
@@ -60,7 +60,6 @@ export const check: WalkerPiece = {
           },
         },
       }),
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

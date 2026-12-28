@@ -15,7 +15,7 @@ import {
 } from "../../../../kernel/jsonc-parse.ts";
 import { type ConfigReach, createConfigReach } from "../../runner/pieces/config-reach.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, WholeRunWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   CompilerOptionsResolution,
   CompilerOptionsResolutionOf,
@@ -310,7 +310,7 @@ const createReachForFlags = (request: {
 export const createCompilerOverridesCheck = (options: {
   readonly jsonc: JsoncParsePort<unknown>;
   readonly resolutionOf: CompilerOptionsResolutionOf;
-}): WalkerPiece => ({
+}): WholeRunWalkerPiece => ({
   createPreparedCheck: ({ bindings, repository, syntaxApi }) => {
     const flags = mapBindingsToSelectedFlags({ bindings });
     const resolution = options.resolutionOf({ syntaxApi, disk: repository.disk });

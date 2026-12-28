@@ -2,7 +2,7 @@ import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
 const JEST_FACTORY_EDITION: WrittenEdition = "2";
@@ -40,8 +40,8 @@ const createStubBindingSelector = (request: {
   };
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => {
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => {
     const selectBindings = createStubBindingSelector({ bindings, syntaxApi });
     return {
       outcome: "ok",
@@ -79,7 +79,6 @@ export const check: WalkerPiece = {
             },
           },
         }),
-        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

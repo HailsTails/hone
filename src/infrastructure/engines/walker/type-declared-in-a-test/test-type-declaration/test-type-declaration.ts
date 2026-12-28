@@ -1,5 +1,5 @@
 import { type SyntaxVisit, createSyntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   Identifier,
   SyntaxApi,
@@ -213,8 +213,8 @@ const rowVerdictOf = (request: {
     : "flagged";
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: (request) => {
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: (request) => {
     const importedNames = new WeakMap<SyntaxTree, ReadonlySet<string>>();
     const importedNamesIn = (
       visit: Pick<SyntaxVisit, "syntaxApi" | "sourceFile">,
@@ -243,6 +243,6 @@ export const check: WalkerPiece = {
         if (verdict === "spared") return undefined;
         return { at: node, snippet: node.name.getText(sourceFile) };
       },
-    }).createPreparedCheck(request);
+    }).createPerFileCheck(request);
   },
 };

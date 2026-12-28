@@ -12,7 +12,7 @@ import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
 import { readUnboundRequireSpecifier } from "../../runner/pieces/node-built-in-import.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
 const MACHINE_MODULES: ListedBuiltIns = {
@@ -164,8 +164,8 @@ const mapNodeToStubbedGlobalName = (request: {
     : undefined;
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => {
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => {
     const configured = readConfiguredParties({ bindings, setting: "machinePackages" });
     if (configured.outcome === "failed") return configured;
     const checks = configured.value.map(({ binding, names }): ConfinedModule => ({
@@ -206,7 +206,6 @@ export const check: WalkerPiece = {
             },
           },
         }),
-        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

@@ -3,7 +3,7 @@ import type { WrittenEdition } from "../../../../../domain/rule-set/edition-type
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { compactSourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
@@ -32,8 +32,8 @@ const createLoopReader = (binding: CheckBinding): LoopReader => ({
       : FIRST_EDITION_HEADERS,
 });
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => {
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings }) => {
     const readers = bindings.map(createLoopReader);
     return {
       outcome: "ok",
@@ -62,7 +62,6 @@ export const check: WalkerPiece = {
             },
           };
         },
-        readHits: () => ({ outcome: "ok", value: [] }),
       },
     };
   },

@@ -16,7 +16,7 @@ import {
   mapFileToLayeredScript,
   mapImportToTarget,
 } from "../../runner/layered-imports.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, WholeRunWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
 const DECLARED_TARGETS_EDITION: WrittenEdition = "2";
@@ -77,7 +77,7 @@ const mapNodeToHits = (
     });
   });
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({
     bindings,
     repository,

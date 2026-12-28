@@ -1,7 +1,7 @@
 import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { WholeRunWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 import {
   createRepeatedPatternHits,
@@ -23,7 +23,7 @@ const mapNodeToPatternText = (request: {
 }): string | undefined =>
   request.syntaxApi.isRegularExpressionLiteral(request.node) ? request.node.text : undefined;
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({ bindings, syntaxApi }) => {
     const filesPatterns: FilePatterns[] = [];
     return {

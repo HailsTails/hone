@@ -1,6 +1,6 @@
-import type { WalkerPiece } from "../../../../../../engines/walker/runner/pieces/walker-piece.ts";
+import type { WholeRunWalkerPiece } from "../../../../../../engines/walker/runner/pieces/walker-piece.ts";
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {

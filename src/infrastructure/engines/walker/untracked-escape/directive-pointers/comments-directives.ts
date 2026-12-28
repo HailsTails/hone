@@ -1,7 +1,11 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { typeDirectiveReaderFor } from "../../runner/pieces/type-directives.ts";
-import type { PieceHit, SourceObservers, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type {
+  PieceHit,
+  SourceObservers,
+  WholeRunWalkerPiece,
+} from "../../runner/pieces/walker-piece.ts";
 import type {
   CommentRange,
   SyntaxApi,
@@ -142,7 +146,7 @@ const createSourceObservers = (
   };
 };
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({ bindings, repository, syntaxApi, uncheckedFiles = [] }) => {
     const checks = readLocatedChecks({ bindings });
     if (checks.outcome === "failed") return checks;

@@ -30,10 +30,17 @@ export type SelectedWalkerBinding = {
   readonly binding: CheckBinding;
 };
 
-export type LoadedPreparedWalkerCheck = {
+export type LoadedPerFileCheck = {
   readonly createFileCheck: (request: WalkerFile) => unknown;
+};
+
+export type LoadedWholeRunCheck = LoadedPerFileCheck & {
   readonly readHits: () => unknown;
 };
+
+export type LoadedPreparedWalkerCheck = LoadedPerFileCheck | LoadedWholeRunCheck;
+
+type PieceJudges = "per-file" | "whole-run";
 
 export type PreparedWalkerPiece = {
   readonly typeNeed?: TypeNeed;
@@ -70,9 +77,19 @@ const preparationCallSchema = z.function({
   output: z.unknown(),
 });
 
-const registeredWalkerPieceModuleSchema = z.object({
+const wholeRunModuleSchema = z.object({
   check: z.object({ createPreparedCheck: preparationCallSchema }),
 });
+
+const perFileModuleSchema = z.object({
+  check: z.object({ createPerFileCheck: preparationCallSchema }),
+});
+
+const checkMembersSchema = z.object({ check: z.record(z.string(), z.unknown()) });
+
+type RegisteredCheck =
+  | z.output<typeof wholeRunModuleSchema>["check"]
+  | z.output<typeof perFileModuleSchema>["check"];
 
 const oldEntryModuleSchema = z.object({
   check: z.object({ createCheck: preparationCallSchema }),
@@ -89,6 +106,12 @@ const loadedPreparedWalkerCheckSchema = z.object({
 
 const walkerPreparationResultSchema = createPieceResultSchema({
   value: loadedPreparedWalkerCheckSchema,
+});
+
+const perFilePreparationResultSchema = createPieceResultSchema({
+  value: z.object({
+    createFileCheck: z.function({ input: [z.unknown()], output: z.unknown() }),
+  }),
 });
 
 type ImplementationGroup = {
@@ -143,15 +166,38 @@ const createScopedCheck = (request: {
   const { check, scope, testFiles } = request;
   if (scope === undefined) return check;
   return {
+    ...check,
     createFileCheck: (file) =>
       mapFileToCheckScopes({ file: file.file, testFiles }).includes(scope)
         ? check.createFileCheck(file)
         : SKIPPED_FILE,
-    readHits: check.readHits,
   };
 };
 
+const readPreparedCheck = (request: {
+  readonly judges: PieceJudges;
+  readonly pieceRoot: string;
+  readonly returned: unknown;
+}): Result<Result<LoadedPreparedWalkerCheck, RunnerFailure>, RunnerFailure> => {
+  const { judges, pieceRoot, returned } = request;
+  if (judges === "whole-run") {
+    return readPieceAnswer({
+      pieceRoot,
+      contract: "prepared-check",
+      schema: walkerPreparationResultSchema,
+      answer: returned,
+    });
+  }
+  return readPieceAnswer({
+    pieceRoot,
+    contract: "prepared-check",
+    schema: perFilePreparationResultSchema,
+    answer: returned,
+  });
+};
+
 const mapReturnedToPreparedPiece = (request: {
+  readonly judges: PieceJudges;
   readonly returned: unknown;
   readonly selected: SelectedWalkerBinding;
   readonly bindings: readonly CheckBinding[];
@@ -165,11 +211,10 @@ const mapReturnedToPreparedPiece = (request: {
     contract: "prepared-check",
   });
   if (onOldNames !== undefined) return onOldNames;
-  const parsed = readPieceAnswer({
+  const parsed = readPreparedCheck({
+    judges: request.judges,
     pieceRoot,
-    contract: "prepared-check",
-    schema: walkerPreparationResultSchema,
-    answer: request.returned,
+    returned: request.returned,
   });
   if (parsed.outcome === "failed") return parsed;
   if (parsed.value.outcome === "failed") return parsed.value;
@@ -185,6 +230,33 @@ const mapReturnedToPreparedPiece = (request: {
         testFiles: request.testFiles,
       }),
     },
+  };
+};
+
+const callPreparation = (request: {
+  readonly check: RegisteredCheck;
+  readonly bindings: readonly CheckBinding[];
+  readonly repository: WalkerRepository;
+  readonly syntaxApi: SyntaxApi;
+  readonly conventions: PieceConventions;
+}): { readonly judges: PieceJudges; readonly returned: unknown } => {
+  const { check, bindings, repository, syntaxApi, conventions } = request;
+  if ("createPreparedCheck" in check) {
+    return {
+      judges: "whole-run",
+      returned: check.createPreparedCheck({ bindings, repository, syntaxApi, ...conventions }),
+    };
+  }
+  return {
+    judges: "per-file",
+    returned: check.createPerFileCheck({
+      bindings,
+      syntaxApi,
+      testFiles: repository.testFiles,
+      ...(conventions.layers === undefined ? {} : { layers: conventions.layers }),
+      ...(conventions.generated === undefined ? {} : { generated: conventions.generated }),
+      ...(conventions.fixtures === undefined ? {} : { fixtures: conventions.fixtures }),
+    }),
   };
 };
 
@@ -217,20 +289,30 @@ const mapLoadedModuleToPreparedPiece = (request: {
     contract: "module-check",
   });
   if (onOldNames !== undefined) return onOldNames;
-  const parsed = readPieceAnswer({
-    pieceRoot,
-    contract: "module-check",
-    schema: registeredWalkerPieceModuleSchema,
-    answer: request.loaded.value,
-  });
+  const members = checkMembersSchema.safeParse(request.loaded.value);
+  const declaresPerFile = members.success && "createPerFileCheck" in members.data.check;
+  const parsed = declaresPerFile
+    ? readPieceAnswer({
+        pieceRoot,
+        contract: "module-check",
+        schema: perFileModuleSchema,
+        answer: request.loaded.value,
+      })
+    : readPieceAnswer({
+        pieceRoot,
+        contract: "module-check",
+        schema: wholeRunModuleSchema,
+        answer: request.loaded.value,
+      });
   if (parsed.outcome === "failed") return parsed;
   try {
     return mapReturnedToPreparedPiece({
-      returned: parsed.value.check.createPreparedCheck({
+      ...callPreparation({
+        check: parsed.value.check,
         bindings: request.bindings,
         repository: request.repository,
         syntaxApi: request.syntaxApi,
-        ...request.mapBindingsToConventions({ bindings: request.bindings }),
+        conventions: request.mapBindingsToConventions({ bindings: request.bindings }),
       }),
       selected: request.selected,
       bindings: request.bindings,

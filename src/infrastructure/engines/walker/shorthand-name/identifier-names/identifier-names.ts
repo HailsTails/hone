@@ -6,9 +6,9 @@ import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import type {
   PieceHit,
-  PreparedFileCheck,
+  PreparedOwnFileCheck,
   SourceObservers,
-  WalkerPiece,
+  PerFileWalkerPiece,
 } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
@@ -149,11 +149,11 @@ const createNameObservers = (request: NameSource): SourceObservers => {
   };
 };
 
-const createPreparedFileCheck = (request: {
+const createPreparedOwnFileCheck = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly syntaxApi: SyntaxApi;
   readonly file: string;
-}): Result<PreparedFileCheck, PieceFailure> =>
+}): Result<PreparedOwnFileCheck, PieceFailure> =>
   mapFileToSourceEligibility(request) === "excluded"
     ? { outcome: "ok", value: { kind: "skipped" } }
     : {
@@ -170,12 +170,11 @@ const createPreparedFileCheck = (request: {
         },
       };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
-      createFileCheck: ({ file }) => createPreparedFileCheck({ bindings, syntaxApi, file }),
-      readHits: () => ({ outcome: "ok", value: [] }),
+      createFileCheck: ({ file }) => createPreparedOwnFileCheck({ bindings, syntaxApi, file }),
     },
   }),
 };

@@ -36,8 +36,12 @@ export type {
 } from "./infrastructure/engines/walker/runner/toolchain/typescript-parse.ts";
 export type { CodeLine } from "./infrastructure/engines/walker/runner/pieces/code-text.ts";
 export type {
+  FileFacts,
+  PerFileWalkerPiece,
   PieceHit,
   PreparedFileCheck,
+  PreparedOwnFileCheck,
+  PreparedPerFileCheck,
   PreparedWalkerCheck,
   SourceObservers,
   TypedFile,
@@ -45,6 +49,7 @@ export type {
   WalkerFile,
   WalkerPiece,
   WalkerRepository,
+  WholeRunWalkerPiece,
 } from "./infrastructure/engines/walker/runner/pieces/walker-piece.ts";
 
 export const mapFileToFolderScope = sourceScope.mapFileToFolderScope;

@@ -26,7 +26,7 @@ import {
   mapFileToTestEligibility,
 } from "../../runner/pieces/source-scope.ts";
 import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
-import type { WalkerPiece, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import type { WholeRunWalkerPiece, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 import { createSchemaReader, SCHEMA_CHECK } from "./schema-use.ts";
 import { createTextReader, type ImportSide, TEXT_CHECK } from "./text-use.ts";
@@ -224,7 +224,7 @@ const readParties = (bindings: readonly CheckBinding[]) => {
   return { outcome: "ok", value: [...configured.value, ...schema.value, ...text] } as const;
 };
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({
     bindings,
     syntaxApi,
@@ -242,45 +242,48 @@ export const check: WalkerPiece = {
     );
     return {
       outcome: "ok",
-      value: createPreparedConfinement({
-        kind: "syntax",
-        mapFileToParties: (file) => mapFileToJudgingChecks({ file, confined }),
-        createReader: ({ active, sourceFile, report, file }) => {
-          const byEdition = Object.groupBy(active, ({ binding }) =>
-            mapEditionToReach({ edition: binding.edition, introducedIn: "4" }),
-          );
-          const outside =
-            byEdition.reached === undefined
-              ? undefined
-              : createOutsideReader({
-                  file,
-                  sourceFile,
-                  report,
-                  syntaxApi,
-                  parties: byEdition.reached,
-                  layers,
-                  generated,
-                  declaredTargets,
-                  files,
-                  repository,
-                });
-          return ({ node }) => {
-            outside?.readNode(node);
-            mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).forEach((written) => {
-              const earlier =
-                byEdition["not-reached"] === undefined
-                  ? "unreported"
-                  : reportImport({
-                      confined: byEdition["not-reached"],
-                      tree: sourceFile,
-                      written,
-                      report,
-                    });
-              outside?.readImport(written, earlier);
-            });
-          };
-        },
-      }),
+      value: {
+        ...createPreparedConfinement({
+          kind: "syntax",
+          mapFileToParties: (file) => mapFileToJudgingChecks({ file, confined }),
+          createReader: ({ active, sourceFile, report, file }) => {
+            const byEdition = Object.groupBy(active, ({ binding }) =>
+              mapEditionToReach({ edition: binding.edition, introducedIn: "4" }),
+            );
+            const outside =
+              byEdition.reached === undefined
+                ? undefined
+                : createOutsideReader({
+                    file,
+                    sourceFile,
+                    report,
+                    syntaxApi,
+                    parties: byEdition.reached,
+                    layers,
+                    generated,
+                    declaredTargets,
+                    files,
+                    repository,
+                  });
+            return ({ node }) => {
+              outside?.readNode(node);
+              mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).forEach((written) => {
+                const earlier =
+                  byEdition["not-reached"] === undefined
+                    ? "unreported"
+                    : reportImport({
+                        confined: byEdition["not-reached"],
+                        tree: sourceFile,
+                        written,
+                        report,
+                      });
+                outside?.readImport(written, earlier);
+              });
+            };
+          },
+        }),
+        readHits: () => ({ outcome: "ok", value: [] }),
+      },
     };
   },
 };

@@ -1,20 +1,17 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./hermetic-git-spawns.ts";
 
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
-const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = "tests/git.test.ts";
 const ADDRESS: CheckAddressText = "inherited-environment-in-a-subprocess#git-spawn-environment";
 const BINDING = {
@@ -34,15 +31,9 @@ describe("existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: SYNTAX_API,
     });
     const codeLines: readonly CodeLine[] = [
@@ -83,15 +74,9 @@ describe("existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: SYNTAX_API,
     });
     const blankLine: CodeLine = { source: "", code: "" };
@@ -152,15 +137,9 @@ describe("existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: SYNTAX_API,
     });
     const codeLines: readonly CodeLine[] = [
@@ -185,15 +164,9 @@ describe("existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: SYNTAX_API,
     });
     const codeLines: readonly CodeLine[] = [
@@ -229,15 +202,9 @@ describe("existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: SYNTAX_API,
     });
     const codeLines: readonly CodeLine[] = [
@@ -264,15 +231,9 @@ describe("existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: SYNTAX_API,
     });
     const codeLines: readonly CodeLine[] = [
@@ -298,15 +259,9 @@ describe("existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [filePath.value],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: SYNTAX_API,
     });
     const codeLines: readonly CodeLine[] = [
@@ -368,15 +323,9 @@ describe("existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
@@ -396,18 +345,12 @@ describe("the repository's declared test files", () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
-      const prepared = check.createPreparedCheck({
+      const prepared = check.createPerFileCheck({
         bindings: [{ ...BINDING, edition: firstEdition.value }],
-        repository: {
-          files: [file],
-          readPresence: () => "present",
-          disk: EMPTY_DISK,
-          testFiles: {
-            suffixes: ["spec"],
-            folders: ["__tests__"],
-            integrationSuffixes: ["integration"],
-          },
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        testFiles: {
+          suffixes: ["spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
         },
         syntaxApi: SYNTAX_API,
       });
@@ -432,18 +375,12 @@ describe("the repository's declared test files", () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const file = repoPathSchema.parse(fileName);
-      const prepared = check.createPreparedCheck({
+      const prepared = check.createPerFileCheck({
         bindings: [{ ...BINDING, edition: firstEdition.value }],
-        repository: {
-          files: [file],
-          readPresence: () => "present",
-          disk: EMPTY_DISK,
-          testFiles: {
-            suffixes: ["spec"],
-            folders: ["__tests__"],
-            integrationSuffixes: ["integration"],
-          },
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        testFiles: {
+          suffixes: ["spec"],
+          folders: ["__tests__"],
+          integrationSuffixes: ["integration"],
         },
         syntaxApi: SYNTAX_API,
       });

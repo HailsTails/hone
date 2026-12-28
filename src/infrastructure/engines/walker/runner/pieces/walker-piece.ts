@@ -63,6 +63,12 @@ export type PreparedWalkerCheck = {
   readonly readHits: () => Result<readonly CheckHit[], PieceFailure>;
 };
 
+export type PreparedOwnFileCheck = Exclude<PreparedFileCheck, { readonly kind: "typed" }>;
+
+export type PreparedPerFileCheck = {
+  readonly createFileCheck: (request: WalkerFile) => Result<PreparedOwnFileCheck, PieceFailure>;
+};
+
 export type WalkerDisk = {
   readonly root: string;
   readonly readKind: (request: { readonly path: string }) => "file" | "directory" | "absent";
@@ -80,7 +86,14 @@ export type WalkerRepository = {
   readonly readChangedFiles: () => ChangedFiles;
 };
 
-export type WalkerPiece = {
+export type FileFacts = {
+  readonly testFiles: TestFiles;
+  readonly layers?: readonly Layer[];
+  readonly generated?: readonly GeneratedFiles[];
+  readonly fixtures?: readonly FolderFixtures[];
+};
+
+export type WholeRunWalkerPiece = {
   readonly createPreparedCheck: (request: {
     readonly bindings: readonly CheckBinding[];
     readonly repository: WalkerRepository;
@@ -91,3 +104,14 @@ export type WalkerPiece = {
     readonly fixtures?: readonly FolderFixtures[];
   }) => Result<PreparedWalkerCheck, PieceFailure>;
 };
+
+export type PerFileWalkerPiece = {
+  readonly createPerFileCheck: (
+    request: FileFacts & {
+      readonly bindings: readonly CheckBinding[];
+      readonly syntaxApi: SyntaxApi;
+    },
+  ) => Result<PreparedPerFileCheck, PieceFailure>;
+};
+
+export type WalkerPiece = WholeRunWalkerPiece | PerFileWalkerPiece;

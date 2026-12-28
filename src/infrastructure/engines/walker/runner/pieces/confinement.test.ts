@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";
@@ -16,7 +15,6 @@ import {
   mapSpecifierToConfinement,
   mapSpecifierToParty,
 } from "./confinement.ts";
-import { textsDisk } from "./walker-disk.ts";
 
 it("reports dialogs only to edition two and passes ordinary globals to both bindings", async () => {
   const file = repoPathSchema.parse("src/read-settings.ts");
@@ -40,15 +38,9 @@ it("reports dialogs only to edition two and passes ordinary globals to both bind
   const bindings = [first, later];
   assert(parsed.outcome === "ok");
 
-  const prepared = check.createPreparedCheck({
+  const prepared = check.createPerFileCheck({
     bindings,
-    repository: {
-      files: [file],
-      readPresence: () => "present",
-      disk: textsDisk({ root: "/repo", texts: {} }),
-      testFiles: DEFAULT_TEST_FILES,
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    },
+    testFiles: DEFAULT_TEST_FILES,
     syntaxApi: parsed.value.syntaxApi,
   });
   assert(prepared.outcome === "ok");
@@ -87,16 +79,10 @@ it("names the binding whose additional calls setting is undeclared", async () =>
   assert(parsed.outcome === "ok");
   const check = createConfinedGlobalCallCheck({ name: "charge", setting: "extraCalls" });
 
-  const prepared = check.createPreparedCheck({
+  const prepared = check.createPerFileCheck({
     bindings: [binding],
     syntaxApi: parsed.value.syntaxApi,
-    repository: {
-      files: [],
-      readPresence: () => "absent",
-      disk: textsDisk({ root: "/repo", texts: {} }),
-      testFiles: DEFAULT_TEST_FILES,
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    },
+    testFiles: DEFAULT_TEST_FILES,
   });
 
   expect(prepared).toEqual({
@@ -176,15 +162,9 @@ it("reports a confined global called or constructed, directly or through a named
     "fetch(url);\nnew WebSocket(url);\nglobalThis.fetch(url);\nnew self.WebSocket(url);\nwindow.fetch(url);\nclient.fetch(url);\nconst read = (fetch: Fetch) => fetch(url);\nself.WebSocket;\nmake(url);\nglobalThis.make(url);\nconst send = (self: Client) => self.fetch(url);";
   assert(parsed.outcome === "ok");
 
-  const prepared = check.createPreparedCheck({
+  const prepared = check.createPerFileCheck({
     bindings: [binding],
-    repository: {
-      files: [file],
-      readPresence: () => "present",
-      disk: textsDisk({ root: "/repo", texts: {} }),
-      testFiles: DEFAULT_TEST_FILES,
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    },
+    testFiles: DEFAULT_TEST_FILES,
     syntaxApi: parsed.value.syntaxApi,
   });
   assert(prepared.outcome === "ok");

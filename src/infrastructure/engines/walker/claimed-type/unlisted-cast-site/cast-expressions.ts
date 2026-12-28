@@ -10,7 +10,7 @@ import {
   mapAssertionToUnknownOperand,
 } from "../../runner/pieces/cast-shape.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 import { mapTypeNodeToTargetText } from "./cast-target.ts";
 
@@ -88,8 +88,8 @@ const mapCastToPieceHits = (request: {
       );
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings, syntaxApi }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {
@@ -117,7 +117,6 @@ export const check: WalkerPiece = {
           },
         };
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

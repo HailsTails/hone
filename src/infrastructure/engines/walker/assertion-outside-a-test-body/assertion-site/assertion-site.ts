@@ -10,7 +10,7 @@ import {
   withoutParentheses,
 } from "../../runner/pieces/syntax-parentheses.ts";
 import { vitestImportedNameOf } from "../../runner/pieces/vitest-import.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   Identifier,
   ImportSpecifier,
@@ -173,8 +173,8 @@ const mapTargetToImportedSite = (
   return declarations.includes(imported.declaration) ? createSite(root) : undefined;
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: (request) => {
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: (request) => {
     const sourceImports = new WeakMap<SyntaxTree, VitestAssertions>();
     const fileBindingsOf = sourceBindingsPerFile();
     const mapVisitToVitestAssertions = ({
@@ -199,12 +199,12 @@ export const check: WalkerPiece = {
         };
         const eligibility = mapFileToTestEligibility({
           file,
-          testFiles: request.repository.testFiles,
+          testFiles: request.testFiles,
         });
         const globalSite = mapTargetToGlobalSite({ ...context, eligibility });
         if (globalSite !== "not-global") return globalSite;
         return mapTargetToImportedSite({ ...context, imports: mapVisitToVitestAssertions(visit) });
       },
-    }).createPreparedCheck(request);
+    }).createPerFileCheck(request);
   },
 };

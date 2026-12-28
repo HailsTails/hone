@@ -3,7 +3,7 @@ import type { WrittenEdition } from "../../../../../domain/rule-set/edition-type
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { createPreparedConfinement } from "../../runner/pieces/confinement.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 const WHOLE_CLOCK_EDITION: WrittenEdition = "2";
 
@@ -29,8 +29,8 @@ const mapBindingToClockReads = (request: { readonly binding: CheckBinding }): re
     ? WHOLE_CLOCK_READS
     : FIRST_EDITION_CLOCK_READS;
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings }) => ({
     outcome: "ok",
     value: createPreparedConfinement({
       kind: "code-lines",

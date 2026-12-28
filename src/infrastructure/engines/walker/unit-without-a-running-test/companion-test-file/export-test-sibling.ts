@@ -6,7 +6,7 @@ import {
 } from "../../../../../domain/settings/test-files.ts";
 import { mapFileToRole, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { WholeRunWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 type TestFilesRequest = { readonly file: RepoPath; readonly testFiles: TestFiles };
 
@@ -34,7 +34,7 @@ const mapFileToTestSiblings = (request: {
 const createMissingSiblingSnippet = (names: TestFileNames): string =>
   `missing co-located *.${names.suffixes[0]}.ts(x) sibling`;
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {

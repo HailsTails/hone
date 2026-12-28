@@ -2,7 +2,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../toolchain/typescript-parse.ts";
 import { sourceSnippetOf } from "./source-snippet.ts";
-import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
+import type { PerFileWalkerPiece, PieceHit } from "./walker-piece.ts";
 
 export type SyntaxVisit = {
   readonly file: RepoPath;
@@ -19,13 +19,12 @@ export const createSyntaxNodeCheck = (request: {
   readonly found: (
     visit: SyntaxVisit,
   ) => { readonly at: SyntaxNode; readonly snippet: string } | undefined;
-}): WalkerPiece => ({
-  createPreparedCheck: ({ bindings, repository, syntaxApi }) => ({
+}): PerFileWalkerPiece => ({
+  createPerFileCheck: ({ bindings, testFiles, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) =>
-        request.eligibility?.({ file, testFiles: repository.testFiles }) === "skipped" ||
-        bindings.length === 0
+        request.eligibility?.({ file, testFiles }) === "skipped" || bindings.length === 0
           ? { outcome: "ok", value: { kind: "skipped" } }
           : {
               outcome: "ok",
@@ -51,7 +50,6 @@ export const createSyntaxNodeCheck = (request: {
                 },
               },
             },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 });

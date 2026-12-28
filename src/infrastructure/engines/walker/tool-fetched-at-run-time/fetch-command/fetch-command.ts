@@ -8,7 +8,7 @@ import {
   PACKAGE_MANIFEST,
   WORKFLOW,
 } from "../../runner/pieces/dependency-files.ts";
-import type { WalkerFile, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 type Command = { readonly text: string; readonly anchor: Anchor; readonly snippet: string };
 type CommandFile = "shell" | "workflow" | "gitlab";
@@ -186,8 +186,8 @@ const fileCommandsOf = (file: WalkerFile & { readonly kind: CommandFile }): Comm
       };
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: (file) => {
@@ -208,7 +208,6 @@ export const check: WalkerPiece = {
           );
         return { outcome: "ok", value: { kind: "complete", hits } };
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

@@ -1,11 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -35,15 +33,9 @@ describe("machine reach in a unit test", () => {
     };
     const source =
       'import { Client } from "pg";\nimport { Pool } from "pg/lib";\nimport { pgTable } from "pgx";';
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -100,15 +92,9 @@ describe("machine reach in a unit test", () => {
     };
     const source =
       'vi.mock("pg");\nimport { Client } from "pg";\nimport { Pool } from "pg/lib";\nvi.mock("sqlite");\nimport { DatabaseSync } from "node:sqlite";';
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -158,15 +144,9 @@ describe("machine reach in a unit test", () => {
     };
     const source =
       'vi.stubGlobal("fetch", () => "stubbed");\nawait fetch("https://example.com");\nwindow.fetch("https://example.com");\nglobalThis.fetch("https://example.com");\nspy.stubGlobal("WebSocket", () => "stubbed");\nnew WebSocket("wss://example.com");\nvi.stubEnv("EventSource", "stubbed");\nnew EventSource("/events");\nvi.stubGlobal(XMLHttpRequest, () => "stubbed");\nnew XMLHttpRequest();';
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -222,15 +202,9 @@ describe("machine reach in a unit test", () => {
     };
     const source =
       'import "fs";\nvi.mock("node:net");\nimport "net";\nvi.mock("dns");\nimport "node:dns";\nself.fetch("u");';
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -269,15 +243,9 @@ describe("machine reach in a unit test", () => {
       settings: { module: "machine-reach.ts" },
     };
     const source = 'import { readFileSync } from "node:fs";';
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["slow"] },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["slow"] },
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -319,15 +287,9 @@ describe("machine reach in a unit test", () => {
       settings: { module: "machine-reach.ts" },
     };
 
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [binding],
-      repository: {
-        files: [],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       syntaxApi: parsed.value.syntaxApi,
     });
 

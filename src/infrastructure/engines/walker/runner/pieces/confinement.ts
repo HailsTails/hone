@@ -18,7 +18,7 @@ import { builtInImportOf, mapSpecifierToBareNodeName } from "./node-built-in-imp
 import { sourceValueLookupOf } from "./source-bindings.ts";
 import { typeScriptSourceEligibility } from "./source-scope.ts";
 import { joinSnippetLines } from "./source-snippet.ts";
-import type { PieceHit, PreparedWalkerCheck, WalkerPiece } from "./walker-piece.ts";
+import type { PieceHit, PreparedPerFileCheck, PerFileWalkerPiece } from "./walker-piece.ts";
 
 type ConfinedMembers = "all" | readonly string[] | { readonly except: readonly string[] };
 
@@ -347,7 +347,7 @@ type ConfinementReader<Active> =
 
 export const createPreparedConfinement = <Active>(
   request: ConfinementReader<Active>,
-): PreparedWalkerCheck => ({
+): PreparedPerFileCheck => ({
   createFileCheck: ({ file }) => {
     if (request.kind === "code-lines") {
       if (request.sourceEligibility({ file }) === "excluded")
@@ -395,13 +395,12 @@ export const createPreparedConfinement = <Active>(
       },
     };
   },
-  readHits: () => ({ outcome: "ok", value: [] }),
 });
 
 const createGlobalConfinement = (request: {
   readonly active: readonly ActiveParty[];
   readonly syntaxApi: SyntaxApi;
-}): PreparedWalkerCheck =>
+}): PreparedPerFileCheck =>
   createPreparedConfinement({
     kind: "syntax",
     mapFileToParties: (file) =>
@@ -424,8 +423,8 @@ const createGlobalConfinement = (request: {
 
 export const createConfinementCheck = (
   parties: readonly (Party & { readonly introducedIn: WrittenEdition })[],
-): WalkerPiece => ({
-  createPreparedCheck: ({ bindings, syntaxApi }) => {
+): PerFileWalkerPiece => ({
+  createPerFileCheck: ({ bindings, syntaxApi }) => {
     const active = parties.map((party) => ({
       party,
       bindings: bindings.filter(
@@ -441,8 +440,8 @@ export const createConfinementCheck = (
 export const createConfinedGlobalCallCheck = (request: {
   readonly name: string;
   readonly setting: string;
-}): WalkerPiece => ({
-  createPreparedCheck: ({ bindings, syntaxApi }) => {
+}): PerFileWalkerPiece => ({
+  createPerFileCheck: ({ bindings, syntaxApi }) => {
     const configured = readConfiguredParties({ bindings, setting: request.setting });
     if (configured.outcome === "failed") return configured;
     const active = configured.value.map(({ binding, names }): ActiveParty => ({

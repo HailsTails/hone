@@ -5,7 +5,7 @@ import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts"
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
 import { findSatisfiesOperand } from "../../runner/pieces/syntax-satisfies.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, WholeRunWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
 type Members = ReadonlySet<string>;
@@ -168,7 +168,7 @@ const createRestatementHits = (request: {
   });
 };
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({ bindings, repository, syntaxApi }) => {
     const files: ReadonlySet<string> = new Set(repository.files);
     const filesLists: FileLists[] = [];

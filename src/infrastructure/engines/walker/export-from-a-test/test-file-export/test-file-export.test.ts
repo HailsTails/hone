@@ -1,12 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptPeers,
@@ -35,15 +33,9 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [TEST_FILE],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -93,15 +85,9 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [TEST_FILE],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -152,15 +138,9 @@ describe("test-file exports", () => {
     });
     assert(loaded.outcome === "ok");
     const file = repoPathSchema.parse("src/order.test.tsx");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [file],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -199,15 +179,9 @@ describe("test-file exports", () => {
       });
       assert(loaded.outcome === "ok");
       const file = repoPathSchema.parse(name);
-      const prepared = check.createPreparedCheck({
+      const prepared = check.createPerFileCheck({
         bindings: [BINDING],
-        repository: {
-          files: [file],
-          readPresence: vi.fn().mockReturnValue("present"),
-          disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: DEFAULT_TEST_FILES,
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        },
+        testFiles: DEFAULT_TEST_FILES,
         syntaxApi: loaded.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
@@ -246,15 +220,9 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [TEST_FILE],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
@@ -286,15 +254,9 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createPreparedCheck({
+    const prepared = check.createPerFileCheck({
       bindings: [BINDING],
-      repository: {
-        files: [TEST_FILE],
-        readPresence: vi.fn().mockReturnValue("present"),
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
+      testFiles: DEFAULT_TEST_FILES,
       syntaxApi: loaded.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");

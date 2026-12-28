@@ -14,7 +14,7 @@ import {
   readPnpmCatalogSpecifiers,
   WORKFLOW,
 } from "../../runner/pieces/dependency-files.ts";
-import type { WalkerFile, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile, PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
 type Floating = "floating" | "fixed";
 
@@ -129,8 +129,8 @@ const readFloatingVersions = (request: {
 const mapBindingToCatalogReach = (binding: CheckBinding): EditionReach =>
   mapEditionToReach({ edition: binding.edition, introducedIn: CATALOG_EDITION });
 
-export const check: WalkerPiece = {
-  createPreparedCheck: ({ bindings }) => ({
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: (file) => {
@@ -158,7 +158,6 @@ export const check: WalkerPiece = {
         });
         return { outcome: "ok", value: { kind: "complete", hits } };
       },
-      readHits: () => ({ outcome: "ok", value: [] }),
     },
   }),
 };

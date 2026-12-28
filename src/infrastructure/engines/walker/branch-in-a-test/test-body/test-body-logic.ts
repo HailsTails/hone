@@ -4,7 +4,7 @@ import { mapMemberToConfinement } from "../../runner/pieces/confinement.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import { findSatisfiesOperand } from "../../runner/pieces/syntax-satisfies.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PieceHit, WholeRunWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   CallExpression,
   Identifier,
@@ -984,7 +984,7 @@ export const testBodyFormOf = (request: BodyRequest): TestBodyForm | undefined =
     : form;
 };
 
-export const check: WalkerPiece = {
+export const check: WholeRunWalkerPiece = {
   createPreparedCheck: ({ bindings, repository, syntaxApi }) => {
     const readModuleOriginInRepository = createModuleOriginReader({ repository, syntaxApi });
     const formFinders = listBoundFormFinders({ bindings });

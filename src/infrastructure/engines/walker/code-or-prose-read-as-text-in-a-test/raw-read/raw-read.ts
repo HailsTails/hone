@@ -1,7 +1,7 @@
 import { sourceBindingsPerFile } from "../../runner/pieces/source-bindings.ts";
 import { type SyntaxVisit, createSyntaxNodeCheck } from "../../runner/pieces/syntax-node-check.ts";
 import { withoutParentheses } from "../../runner/pieces/syntax-parentheses.ts";
-import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { PerFileWalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
   Identifier,
   SyntaxNode,
@@ -250,14 +250,14 @@ const readPathOf = (
   return mapVisitToRawGlobPath(request);
 };
 
-export const check: WalkerPiece = {
-  createPreparedCheck: (request) => {
+export const check: PerFileWalkerPiece = {
+  createPerFileCheck: (request) => {
     const fileBindingsOf = sourceBindingsPerFile();
     return createSyntaxNodeCheck({
       found: (visit) => {
         const at = readPathOf({ ...visit, bindingsOf: () => fileBindingsOf(visit) });
         return at === undefined ? undefined : { at, snippet: at.getText(visit.sourceFile) };
       },
-    }).createPreparedCheck(request);
+    }).createPerFileCheck(request);
   },
 };
