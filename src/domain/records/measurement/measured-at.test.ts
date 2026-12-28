@@ -183,7 +183,10 @@ describe("mapPlaceToMeasurement", () => {
   }>([
     { expected: "gone", createSetting: () => ({}) },
     { expected: "excluded", createSetting: (folder) => ({ excluded: [folder] }) },
-    { expected: "fixture", createSetting: (folder) => ({ fixtures: [folder] }) },
+    {
+      expected: "fixture",
+      createSetting: (folder) => ({ fixtures: [{ folders: ["."], names: [folder] }] }),
+    },
     {
       expected: "nested-repository",
       createSetting: (folder) => ({ nestedRepositories: [folder] }),
@@ -292,7 +295,7 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [],
       generated: [],
       excluded: [],
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
     };
 
     const measurement = mapPlaceToMeasurement({
@@ -315,7 +318,7 @@ describe("mapPlaceToMeasurement", () => {
       nestedRepositories: [],
       generated: [],
       excluded: [srcFolder.value],
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
     };
 
     const measurement = mapPlaceToMeasurement({

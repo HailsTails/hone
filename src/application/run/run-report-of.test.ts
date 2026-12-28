@@ -1537,7 +1537,7 @@ describe("createNamedRunReport, findings and records", () => {
     const report = createNamedRunReport({
       ...runRequest,
       selection: selectsCast,
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
       fixtureFiles: [orderFixture.value, refundFixture.value],
       notInGit: [{ kind: "file", path: fileB.value }],
       tracked: [fileB.value],
@@ -2248,11 +2248,14 @@ describe("createNamedRunReport, the selection and the settings", () => {
   it("notes each fixtures name the checked tree found unmatched", () => {
     const { runRequest } = createReportFixtures();
 
-    const report = createNamedRunReport({ ...runRequest, unmatchedFixtures: ["test-data"] });
+    const report = createNamedRunReport({
+      ...runRequest,
+      unmatchedFixtures: [{ folders: ["."], name: "test-data" }],
+    });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      "settings-notes": [{ kind: "unmatched-fixture", name: "test-data" }],
+      "settings-notes": [{ kind: "unmatched-fixture", folders: ["."], name: "test-data" }],
     });
   });
 
@@ -3136,7 +3139,11 @@ describe("mapSettingsToReportSettings", () => {
       eslintConfigLookup: { lookup: "detected" },
       eslintProjectionKind: "mjs",
       target: undefined,
-      conventions: { ...DEFAULT_CONVENTIONS, generated, fixtures: ["testdata"] },
+      conventions: {
+        ...DEFAULT_CONVENTIONS,
+        generated,
+        fixtures: [{ folders: ["."], names: ["testdata"] }],
+      },
       notes,
       available,
       selection,
@@ -3147,7 +3154,7 @@ describe("mapSettingsToReportSettings", () => {
     expect(reportSettings).toEqual({
       selection,
       excluded: [dist.value],
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
       generated,
       notes,
       available,

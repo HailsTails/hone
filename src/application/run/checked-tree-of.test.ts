@@ -6,6 +6,7 @@ import type { ListedEntry } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
+import type { FolderFixtures } from "../../domain/settings/folder-fixtures.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -49,7 +50,7 @@ const createCheckedTree = (request: {
   readonly repoRoot: AbsolutePath;
   readonly entries: readonly ListedEntry[];
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly roots: readonly RepoPath[];
   readonly settingsFile: RepoPath;
 }) =>
@@ -243,7 +244,7 @@ describe("readCheckedTree", () => {
         { kind: "unheld", name: "test/test-data/z\uDCFF.ts" },
       ],
       excluded: [vendor],
-      fixtures: ["test-data"],
+      fixtures: [{ folders: ["."], names: ["test-data"] }],
       roots: [],
     });
 
@@ -459,7 +460,7 @@ describe("readCheckedTree", () => {
         { kind: "file", path: orderFixture },
       ],
       excluded: [],
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
       roots: [],
     });
 
@@ -499,7 +500,7 @@ describe("readCheckedTree", () => {
         { kind: "file", path: webFixture },
       ],
       excluded: [dist],
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
       roots: [],
     });
 
@@ -536,7 +537,7 @@ describe("readCheckedTree", () => {
         { kind: "file", path: sample },
       ],
       excluded: [],
-      fixtures: ["fixtures", "samples", "test-data"],
+      fixtures: [{ folders: ["."], names: ["fixtures", "samples", "test-data"] }],
       roots: [],
     });
 
@@ -545,7 +546,7 @@ describe("readCheckedTree", () => {
       value: {
         tree: { tracked: [A], unchecked: ["src/samples/user.json"], declaredConfigRoots: [] },
         unmatchedExcludes: [],
-        unmatchedFixtures: ["test-data"],
+        unmatchedFixtures: [{ folders: ["."], name: "test-data" }],
         nestedRepositories: [],
         fixtureFiles: ["src/samples/user.json"],
       },
@@ -576,7 +577,7 @@ describe("readCheckedTree", () => {
         { kind: "file", path: webShelved },
       ],
       excluded: [dist],
-      fixtures: ["held", "shelved"],
+      fixtures: [{ folders: ["."], names: ["held", "shelved"] }],
       roots: [],
     });
 
@@ -614,7 +615,7 @@ describe("readCheckedTree", () => {
       path: POSIX,
       repoRoot: repo.value,
       excluded: [],
-      fixtures: ["held"],
+      fixtures: [{ folders: ["."], names: ["held"] }],
       eslintConfigRoots: [],
       scopedFolders: [],
     });

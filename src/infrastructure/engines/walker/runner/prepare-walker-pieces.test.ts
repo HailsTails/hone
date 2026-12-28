@@ -1023,7 +1023,7 @@ describe("createConventionsByReaders", () => {
       layers,
       uncheckedFiles: [proof.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -1041,7 +1041,7 @@ describe("createConventionsByReaders", () => {
       layers: [],
       uncheckedFiles: [],
       generated,
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -1063,7 +1063,7 @@ describe("createConventionsByReaders", () => {
       layers: [],
       uncheckedFiles: [proof.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -1082,7 +1082,7 @@ describe("createConventionsByReaders", () => {
       layers: [],
       uncheckedFiles: [orderFixture.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -1090,7 +1090,7 @@ describe("createConventionsByReaders", () => {
     });
 
     expect(pieceConventions).toEqual({
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
       uncheckedFiles: [orderFixture.value],
     });
   });

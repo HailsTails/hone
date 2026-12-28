@@ -124,15 +124,20 @@ describe("mapConventionReadersToSettingsOutcome", () => {
   });
 
   it.each([
-    { name: "none are declared", declared: [] },
-    { name: "an empty list is declared", declared: ["fixtures"] },
-  ] as const)("refuses a check that reads fixtures when $name", ({ declared }) => {
+    { name: "none are declared", declared: [], fixtures: [] },
+    { name: "an empty list is declared", declared: ["fixtures"], fixtures: [] },
+    {
+      name: "no entry names a folder",
+      declared: ["fixtures"],
+      fixtures: [{ folders: ["."], names: [] }],
+    },
+  ] as const)("refuses a check that reads fixtures when $name", ({ declared, fixtures }) => {
     const readers = [
       { address: "fixture-outside-a-test#fixture-imports", conventions: ["fixtures"] },
     ] as const;
 
     const notes = mapConventionReadersToSettingsOutcome({
-      reading: { conventions: { ...DEFAULT_CONVENTIONS, fixtures: [] }, declared },
+      reading: { conventions: { ...DEFAULT_CONVENTIONS, fixtures }, declared },
       readers,
     });
 
@@ -153,7 +158,10 @@ describe("mapConventionReadersToSettingsOutcome", () => {
 
     const notes = mapConventionReadersToSettingsOutcome({
       reading: {
-        conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+        conventions: {
+          ...DEFAULT_CONVENTIONS,
+          fixtures: [{ folders: ["."], names: ["testdata"] }],
+        },
         declared: ["fixtures"],
       },
       readers,

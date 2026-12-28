@@ -975,7 +975,7 @@ describe("runVersionTwo", () => {
     });
     const reading: NamedSettingsReading = {
       ...settings,
-      conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: [{ folders: ["."], names: ["testdata"] }] },
     };
     const stages = createStubStages({
       edition: firstEdition.value,
@@ -988,7 +988,7 @@ describe("runVersionTwo", () => {
           tree: { tracked: [], unchecked: [orderFixture.value], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
-          unmatchedFixtures: ["samples"],
+          unmatchedFixtures: [{ folders: ["."], name: "samples" }],
           fixtureFiles: [orderFixture.value],
         },
       }),
@@ -1002,7 +1002,7 @@ describe("runVersionTwo", () => {
     expect(run.value.report).toEqual({
       ...EMPTY_REPORT,
       fixtures: [{ folder: fixtureFolder.value, files: 1 }],
-      "settings-notes": [{ kind: "unmatched-fixture", name: "samples" }],
+      "settings-notes": [{ kind: "unmatched-fixture", folders: ["."], name: "samples" }],
       stale: [{ kind: "record", record: { placed: debt.records[0], reason: "file-fixture" } }],
     });
   });

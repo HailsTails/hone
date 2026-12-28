@@ -18,6 +18,7 @@ import { mapUpgradeWordingToCommand } from "./load-failures/upgrade-wording.ts";
 import { counted, quoted } from "./printed-text.ts";
 import { mapNotIncludedCauseToText } from "./projection-cause-text.ts";
 import { type ProjectCommand, projectionMissingLine } from "./projection-lines.ts";
+import { mapUnmatchedFixtureToText } from "./settings/fixture-lines.ts";
 import { mapProgramStopToText, mapTsconfigRefusalToText } from "./types-not-read-text.ts";
 import { mapFoundTreeFailureToText } from "./upgrade/found-tree-failure-text.ts";
 
@@ -169,7 +170,7 @@ export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }):
     case "invalid-confined-package":
       return `confinedOutsideDependencies lists ${quoted({ text: note.name })}, which cannot name a package`;
     case "unmatched-fixture":
-      return `fixtures lists ${note.name}, which matches no folder this run checks`;
+      return mapUnmatchedFixtureToText(note);
     case "form-without-a-fix":
       return `${note.check} reports the form ${note.form} with no fix; add its sentence under fixes in the check's .json`;
   }

@@ -27,6 +27,7 @@ import {
 } from "../../domain/repository/base-request.ts";
 import { createChangedPaths } from "../../domain/repository/changed-paths.ts";
 import type { CheckedTree, CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
+import type { UnmatchedFixture } from "../../domain/repository/fixture-files.ts";
 import type { RenamedPaths, RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
@@ -234,7 +235,7 @@ export const createVersionTwoInputs = (request: {
 type MeasuredEngines = Inputs & {
   readonly tree: CheckedTree;
   readonly unmatchedExcludes: readonly RepoPath[];
-  readonly unmatchedFixtures: readonly string[];
+  readonly unmatchedFixtures: readonly UnmatchedFixture[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly fixtureFiles: readonly RepoPath[];
   readonly runs: readonly NamedEngineRun[];

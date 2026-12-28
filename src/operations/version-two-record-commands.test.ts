@@ -30,6 +30,7 @@ import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
+import type { UnmatchedFixture } from "../domain/repository/fixture-files.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../domain/repository/repo-paths.ts";
@@ -1200,7 +1201,7 @@ const createCheckedTreeInput = (request: {
   readonly projectionFile: RepoPath;
   readonly checked: {
     readonly unmatchedExcludes: readonly RepoPath[];
-    readonly unmatchedFixtures: readonly string[];
+    readonly unmatchedFixtures: readonly UnmatchedFixture[];
     readonly fixtureFiles: readonly RepoPath[];
   };
 }): VersionTwoRecordInput => ({
@@ -1945,7 +1946,11 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
         projectionFile: projectionFile.value,
       }),
       projectionFile: projectionFile.value,
-      checked: { unmatchedExcludes: [], unmatchedFixtures: ["test-data"], fixtureFiles: [] },
+      checked: {
+        unmatchedExcludes: [],
+        unmatchedFixtures: [{ folders: ["."], name: "test-data" }],
+        fixtureFiles: [],
+      },
     });
     const settingsText: SettingsText = {
       read: vi.fn<SettingsText["read"]>().mockReturnValue({ outcome: "ok", value: "{}" }),
@@ -1971,13 +1976,18 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
         debts: { removed: [], recounted: [] },
         records: [],
         excludes: [],
-        fixtures: ["test-data"],
+        fixtures: [{ folders: ["."], name: "test-data" }],
         base: { measured: "no", base: { state: "not-given" } },
         settingsFile: { written: "written" },
       },
     });
     expect(removeCalls).toEqual([
-      [{ text: "{}", removals: { exclude: [], fixtures: ["test-data"] } }],
+      [
+        {
+          text: "{}",
+          removals: { exclude: [], fixtures: [{ folders: ["."], name: "test-data" }] },
+        },
+      ],
     ]);
   });
 });

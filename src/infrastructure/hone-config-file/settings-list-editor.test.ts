@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { settingsListEditor } from "./settings-list-editor.ts";
 
@@ -11,7 +12,13 @@ describe("settingsListEditor", () => {
 
     const edited = settingsListEditor.remove({
       text,
-      removals: { exclude: [], fixtures: ["test-data", "golden"] },
+      removals: {
+        exclude: [],
+        fixtures: [
+          { folders: ["."], name: "test-data" },
+          { folders: ["."], name: "golden" },
+        ],
+      },
     });
 
     expect(edited).toBe('{\n  "exclude": ["dist"],\n  "fixtures": [\n    "samples"\n  ]\n}\n');
@@ -24,10 +31,43 @@ describe("settingsListEditor", () => {
 
     const edited = settingsListEditor.remove({
       text,
-      removals: { exclude: [dist.value], fixtures: ["test-data"] },
+      removals: { exclude: [dist.value], fixtures: [{ folders: ["."], name: "test-data" }] },
     });
 
     expect(edited).toBe('{ "exclude": ["coverage"], "fixtures": [], "checks": {} }');
+  });
+
+  it("removes a name only from the entry of the folders it is unmatched in", () => {
+    const text =
+      '{\n  "fixtures": [\n    { "folders": ["."], "names": ["cases", "samples"] },\n    { "folders": ["web", "server"], "names": ["cases", "samples"] },\n    { "folders": ["docs"], "names": ["cases"] }\n  ]\n}\n';
+    const paths = { web: "web", server: "server", docs: "docs" };
+    assert(areRepoPaths(paths));
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: {
+        exclude: [],
+        fixtures: [
+          { folders: [paths.web, paths.server], name: "samples" },
+          { folders: [paths.docs], name: "cases" },
+        ],
+      },
+    });
+
+    expect(edited).toBe(
+      '{\n  "fixtures": [\n    { "folders": ["."], "names": ["cases", "samples"] },\n    { "folders": ["web", "server"], "names": ["cases"] },\n    { "folders": ["docs"], "names": [] }\n  ]\n}\n',
+    );
+  });
+
+  it("removes a name from the repository root's entry in the list form", () => {
+    const text = '{ "fixtures": [{ "folders": ["."], "names": ["cases", "samples"] }] }';
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [], fixtures: [{ folders: ["."], name: "cases" }] },
+    });
+
+    expect(edited).toBe('{ "fixtures": [{ "folders": ["."], "names": ["samples"] }] }');
   });
 
   it("leaves an exclude entry named like a removed fixtures entry as it was", () => {
@@ -35,7 +75,7 @@ describe("settingsListEditor", () => {
 
     const edited = settingsListEditor.remove({
       text,
-      removals: { exclude: [], fixtures: ["samples"] },
+      removals: { exclude: [], fixtures: [{ folders: ["."], name: "samples" }] },
     });
 
     expect(edited).toBe('{ "exclude": ["samples"], "fixtures": [] }');
@@ -79,7 +119,7 @@ describe("settingsListEditor", () => {
 
     const edited = settingsListEditor.remove({
       text,
-      removals: { exclude: [], fixtures: ["old"] },
+      removals: { exclude: [], fixtures: [{ folders: ["."], name: "old" }] },
     });
 
     expect(edited).toBe(
@@ -92,7 +132,7 @@ describe("settingsListEditor", () => {
 
     const edited = settingsListEditor.remove({
       text,
-      removals: { exclude: [], fixtures: ["old"] },
+      removals: { exclude: [], fixtures: [{ folders: ["."], name: "old" }] },
     });
 
     expect(edited).toBe('{\n  "fixtures": [\n    "keep" // keep\n  ]\n}\n');
@@ -103,7 +143,7 @@ describe("settingsListEditor", () => {
 
     const edited = settingsListEditor.remove({
       text,
-      removals: { exclude: [], fixtures: ["old"] },
+      removals: { exclude: [], fixtures: [{ folders: ["."], name: "old" }] },
     });
 
     expect(edited).toBe('{ "fixtures": [\n    "keep"] }');

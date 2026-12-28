@@ -8,13 +8,17 @@ import {
   mapPathToFixturePlace,
 } from "./fixture-files.ts";
 import { createRepoPath } from "./repo-path.ts";
+import { areRepoPaths } from "./repo-paths.ts";
 
 describe("mapNameToFixturePlace", () => {
   it.each([
     { name: "a name in a fixture folder", text: "test/fixtures/z\uDCFF.ts", place: "fixture" },
     { name: "a name beside the fixture folder", text: "test/z\uDCFF.ts", place: "checked" },
   ] as const)("places $name as $place, though Hone can't hold it as a path", ({ text, place }) => {
-    const placed = mapNameToFixturePlace({ name: text, fixtures: ["fixtures"] });
+    const placed = mapNameToFixturePlace({
+      name: text,
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
+    });
 
     expect(placed).toBe(place);
   });
@@ -43,7 +47,29 @@ describe("mapPathToFixturePlace", () => {
     const judgedPath = createRepoPath(path);
     assert(judgedPath.outcome === "ok");
 
-    const placed = mapPathToFixturePlace({ path: judgedPath.value, fixtures: ["fixtures"] });
+    const placed = mapPathToFixturePlace({
+      path: judgedPath.value,
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
+    });
+
+    expect(placed).toBe(place);
+  });
+
+  it.each([
+    { name: "a folder its own entry names", file: "web/cases/order.ts", place: "fixture" },
+    { name: "a folder only the entry above names", file: "web/samples/order.ts", place: "checked" },
+    { name: "a folder another entry names", file: "server/cases/order.ts", place: "checked" },
+  ])("places a file in $name as $place", ({ file, place }) => {
+    const paths = { web: "web", file };
+    assert(areRepoPaths(paths));
+
+    const placed = mapPathToFixturePlace({
+      path: paths.file,
+      fixtures: [
+        { folders: ["."], names: ["samples"] },
+        { folders: [paths.web], names: ["cases"] },
+      ],
+    });
 
     expect(placed).toBe(place);
   });
@@ -75,7 +101,7 @@ describe("mapFixtureFilesToFolders", () => {
 
     const folders = mapFixtureFilesToFolders({
       files: [order.value, refund.value, large.value, small.value],
-      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures", "__fixtures__", "test-fixtures"] }],
     });
 
     expect(folders).toEqual([
@@ -94,34 +120,55 @@ describe("createUnmatchedFixtures", () => {
     assert(files.outcome === "ok");
 
     const unmatched = createUnmatchedFixtures({
-      fixtures: ["test-data", "route-brackets", "samples"],
+      fixtures: [{ folders: ["."], names: ["test-data", "route-brackets", "samples"] }],
       trackedNames: files.value,
     });
 
-    expect(unmatched).toEqual(["route-brackets", "samples"]);
+    expect(unmatched).toEqual([
+      { folders: ["."], name: "route-brackets" },
+      { folders: ["."], name: "samples" },
+    ]);
   });
 
   it("names a fixture folder listed twice once", () => {
     const unmatched = createUnmatchedFixtures({
-      fixtures: ["samples", "samples"],
+      fixtures: [{ folders: ["."], names: ["samples", "samples"] }],
       trackedNames: [],
     });
 
-    expect(unmatched).toEqual(["samples"]);
+    expect(unmatched).toEqual([{ folders: ["."], name: "samples" }]);
   });
 
   it("counts a fixture folder that holds only a name Hone can't hold as matched", () => {
     const unmatched = createUnmatchedFixtures({
-      fixtures: ["test-data"],
+      fixtures: [{ folders: ["."], names: ["test-data"] }],
       trackedNames: ["src/test-data/z\uDCFF.ts"],
     });
 
     expect(unmatched).toEqual([]);
   });
 
+  it("names a fixture folder no file of its own entry's folders sits in, with those folders", () => {
+    const paths = { web: "web", server: "server" };
+    assert(areRepoPaths(paths));
+
+    const unmatched = createUnmatchedFixtures({
+      fixtures: [
+        { folders: ["."], names: ["samples", "cases"] },
+        { folders: [paths.web, paths.server], names: ["samples", "cases"] },
+      ],
+      trackedNames: ["docs/samples/order.ts", "server/cases/order.ts"],
+    });
+
+    expect(unmatched).toEqual([
+      { folders: ["."], name: "cases" },
+      { folders: ["web", "server"], name: "samples" },
+    ]);
+  });
+
   it("leaves out the usual fixture folders", () => {
     const unmatched = createUnmatchedFixtures({
-      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures", "__fixtures__", "test-fixtures"] }],
       trackedNames: [],
     });
 
@@ -133,10 +180,10 @@ describe("createUnmatchedFixtures", () => {
     assert(file.outcome === "ok");
 
     const unmatched = createUnmatchedFixtures({
-      fixtures: ["test-data"],
+      fixtures: [{ folders: ["."], names: ["test-data"] }],
       trackedNames: [file.value],
     });
 
-    expect(unmatched).toEqual(["test-data"]);
+    expect(unmatched).toEqual([{ folders: ["."], name: "test-data" }]);
   });
 });

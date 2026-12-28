@@ -11,6 +11,7 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { TypeNeed } from "../../../../domain/runner/type-need.ts";
 import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
+import type { FolderFixtures } from "../../../../domain/settings/folder-fixtures.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { mapFileToCheckScopes } from "../../protocol/check-scope/source-scope.ts";
 import { createPieceResultSchema } from "./piece-result-schema.ts";
@@ -45,7 +46,7 @@ export type PieceConventions = {
   readonly layers?: readonly Layer[];
   readonly uncheckedFiles?: readonly RepoPath[];
   readonly generated?: readonly GeneratedFiles[];
-  readonly fixtures?: readonly string[];
+  readonly fixtures?: readonly FolderFixtures[];
 };
 
 export type MapBindingsToConventions = (request: {
@@ -120,7 +121,7 @@ export const createConventionsByReaders =
     readonly layers: readonly Layer[];
     readonly uncheckedFiles: readonly RepoPath[];
     readonly generated: readonly GeneratedFiles[];
-    readonly fixtures: readonly string[];
+    readonly fixtures: readonly FolderFixtures[];
   }): MapBindingsToConventions =>
   ({ bindings }) => {
     const read = new Set(bindings.flatMap((binding) => binding.conventions ?? []));

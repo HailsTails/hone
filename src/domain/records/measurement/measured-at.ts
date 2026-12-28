@@ -9,6 +9,7 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 import type { CheckMeasurement } from "../../runner/check-observations.ts";
 import type { GeneratedFiles } from "../../settings/conventions.ts";
+import type { FolderFixtures } from "../../settings/folder-fixtures.ts";
 import { mapPairToGeneratedScope } from "../../settings/generated.ts";
 import type { ReachedPlace } from "../hone-records/record-reach.ts";
 
@@ -24,7 +25,7 @@ export type RunMeasurements = {
   readonly runs: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 };
@@ -55,7 +56,7 @@ export type MeasurementIndex = {
   readonly engines: MeasuredEngines;
   readonly tracked: ReadonlySet<string>;
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 };

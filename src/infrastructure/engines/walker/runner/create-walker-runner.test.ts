@@ -924,7 +924,7 @@ describe("createWalkerRunner run", () => {
       files: [alpha.value],
       trackedPaths: [alpha.value],
       uncheckedPaths: [orderFixture.value],
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
       bindings: [reading, other],
     });
 
@@ -934,7 +934,7 @@ describe("createWalkerRunner run", () => {
         {
           ...ALPHA_PREPARATION,
           bindings: [reading],
-          fixtures: ["testdata"],
+          fixtures: [{ folders: ["."], names: ["testdata"] }],
           uncheckedFiles: [orderFixture.value],
         },
       ],
@@ -1949,7 +1949,7 @@ describe("createWalkerRunner conform", () => {
           bindings: [binding],
           repository: CASE_REPOSITORY,
           syntaxApi,
-          fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+          fixtures: [{ folders: ["."], names: ["fixtures", "__fixtures__", "test-fixtures"] }],
           uncheckedFiles: [],
         },
       ],

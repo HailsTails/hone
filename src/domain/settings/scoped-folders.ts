@@ -1,16 +1,26 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { RepositoryFolder } from "../repository/repository-folder.ts";
 import type { ConventionKey, Conventions } from "./conventions.ts";
 
 type FolderScopedKeys = readonly [
   Extract<ConventionKey, "testFiles">,
+  Extract<ConventionKey, "fixtures">,
   Extract<ConventionKey, "casing">,
 ];
 
 export type FolderScopedKey = FolderScopedKeys[number];
 
-export const FOLDER_SCOPED_KEYS: FolderScopedKeys = ["testFiles", "casing"];
+export const FOLDER_SCOPED_KEYS: FolderScopedKeys = ["testFiles", "fixtures", "casing"];
 
 export type ScopedFolder = { readonly key: FolderScopedKey; readonly folder: RepoPath };
+
+const mapEntriesToScopedFolders = (request: {
+  readonly key: FolderScopedKey;
+  readonly entries: readonly { readonly folders: readonly RepositoryFolder[] }[];
+}): readonly ScopedFolder[] =>
+  request.entries.flatMap(({ folders }) =>
+    folders.flatMap((folder) => (folder === "." ? [] : [{ key: request.key, folder }])),
+  );
 
 export const mapConventionsToScopedFolders = (
   conventions: Pick<Conventions, FolderScopedKey>,
@@ -19,9 +29,6 @@ export const mapConventionsToScopedFolders = (
     key: "testFiles",
     folder: within,
   })),
-  ...conventions.casing.flatMap(({ folders }) =>
-    folders.flatMap((folder): readonly ScopedFolder[] =>
-      folder === "." ? [] : [{ key: "casing", folder }],
-    ),
-  ),
+  ...mapEntriesToScopedFolders({ key: "fixtures", entries: conventions.fixtures }),
+  ...mapEntriesToScopedFolders({ key: "casing", entries: conventions.casing }),
 ];

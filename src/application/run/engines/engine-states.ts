@@ -15,6 +15,7 @@ import { excludeProjectionOutputs } from "../../../domain/repository/projection-
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { GeneratedFiles } from "../../../domain/settings/conventions.ts";
+import type { FolderFixtures } from "../../../domain/settings/folder-fixtures.ts";
 import { createGeneratedReaders } from "../../../domain/settings/generated.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 
@@ -58,7 +59,7 @@ export const createRunMeasurements = (request: {
   readonly selected: readonly SelectedEngineCheck[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
-  readonly fixtures: readonly string[];
+  readonly fixtures: readonly FolderFixtures[];
   readonly generated: readonly GeneratedFiles[];
   readonly nestedRepositories: readonly RepoPath[];
 }): RunMeasurements => ({

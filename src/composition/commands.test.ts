@@ -2561,7 +2561,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           tree: { tracked: [fileA], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
-          unmatchedFixtures: ["test-data"],
+          unmatchedFixtures: [{ folders: ["."], name: "test-data" }],
           fixtureFiles: [],
         },
       }),

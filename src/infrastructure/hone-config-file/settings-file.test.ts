@@ -805,7 +805,7 @@ const createFullSettings = (request: {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
       casing: [{ folders: [request.web], identifiers: { type: ["snake_case"] } }],
     },
     declared: ["generated", "layers", "testFiles", "fixtures", "casing"],
@@ -880,7 +880,7 @@ describe("mapSettingsToDocument", () => {
           integrationSuffixes: ["integration"],
         },
       ],
-      fixtures: ["testdata"],
+      fixtures: [{ folders: ["."], names: ["testdata"] }],
       casing: [{ folders: ["web"], identifiers: { type: ["snake_case"] } }],
     });
   });

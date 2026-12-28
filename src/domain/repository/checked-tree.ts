@@ -1,3 +1,4 @@
+import type { UnmatchedFixture } from "./fixture-files.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 
 export type CheckedTree = {
@@ -9,7 +10,7 @@ export type CheckedTree = {
 export type CheckedTreeReading = {
   readonly tree: CheckedTree;
   readonly unmatchedExcludes: readonly RepoPath[];
-  readonly unmatchedFixtures: readonly string[];
+  readonly unmatchedFixtures: readonly UnmatchedFixture[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly fixtureFiles: readonly RepoPath[];
 };

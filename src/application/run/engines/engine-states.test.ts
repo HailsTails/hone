@@ -699,7 +699,7 @@ describe("createRunMeasurements", () => {
     const excluded = [distFolder.value];
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const nestedRepositories = [webFolder.value];
-    const fixtures = ["__fixtures__"];
+    const fixtures = [{ folders: ["."], names: ["__fixtures__"] }] as const;
 
     const measurements = createRunMeasurements({
       runs: [],

@@ -38,7 +38,7 @@ describe("readFilesNotInGit", () => {
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts") },
       repoRoot: repo.value,
       excluded: [dist],
-      fixtures: ["fixtures"],
+      fixtures: [{ folders: ["."], names: ["fixtures"] }],
       nestedRepositories: [],
     });
 
