@@ -595,11 +595,14 @@ describe("mapConventionsReadingToWire", () => {
         { name: "domain", role: "domain", folders: ["src/domain"] },
         { name: "adapters", role: "adapters", folders: ["src/adapters"], reaches: [] },
       ],
-      testFiles: {
-        suffixes: ["spec"],
-        folders: ["__tests__"],
-        integrationSuffixes: ["integration"],
-      },
+      testFiles: [
+        {
+          folders: ["."],
+          suffixes: ["spec"],
+          testFolders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
+      ],
       fixtures: ["testdata"],
       casing: [{ folders: ["."], files: ["camelCase"] }],
     });

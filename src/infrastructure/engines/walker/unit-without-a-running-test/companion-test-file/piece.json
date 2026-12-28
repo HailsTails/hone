@@ -3,7 +3,7 @@
   "anchor": {
     "kind": "file"
   },
-  "conventions": ["generated"],
+  "conventions": ["generated", "testFiles"],
   "settings": {
     "module": "export-test-sibling.ts"
   }

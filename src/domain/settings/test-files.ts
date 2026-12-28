@@ -17,14 +17,18 @@ export const DEFAULT_TEST_FILES: TestFiles = {
   integrationSuffixes: ["integration"],
 };
 
-export const findTestFileNames = (request: {
-  readonly file: RepoPath;
-  readonly testFiles: TestFiles;
-}): TestFileNames => {
+type TestFileNamesRequest = { readonly file: RepoPath; readonly testFiles: TestFiles };
+
+export const findFolderTestFileNames = (
+  request: TestFileNamesRequest,
+): FolderTestFileNames | undefined => {
   const { inFolders = [] } = request.testFiles;
   const deepest = mapFileToDeepestFolder({
     folders: inFolders.map(({ within }) => within),
     file: request.file,
   });
-  return inFolders.find(({ within }) => within === deepest) ?? request.testFiles;
+  return inFolders.find(({ within }) => within === deepest);
 };
+
+export const findTestFileNames = (request: TestFileNamesRequest): TestFileNames =>
+  findFolderTestFileNames(request) ?? request.testFiles;

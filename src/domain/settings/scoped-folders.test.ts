@@ -2,13 +2,18 @@ import { assert, describe, expect, it } from "vitest";
 
 import { areRepoPaths } from "../repository/repo-paths.ts";
 import { mapConventionsToScopedFolders } from "./scoped-folders.ts";
+import { DEFAULT_TEST_FILES } from "./test-files.ts";
 
 describe("mapConventionsToScopedFolders", () => {
-  it("gives every folder the casing entries list with its key, leaving out the repository root", () => {
-    const paths = { web: "web", ui: "packages/ui" };
+  it("gives every folder a test files or casing entry lists with its key, leaving out the repository root", () => {
+    const paths = { api: "api", web: "web", ui: "packages/ui" };
     assert(areRepoPaths(paths));
 
     const scoped = mapConventionsToScopedFolders({
+      testFiles: {
+        ...DEFAULT_TEST_FILES,
+        inFolders: [{ ...DEFAULT_TEST_FILES, within: paths.api }],
+      },
       casing: [
         { folders: [".", paths.web], files: ["PascalCase"] },
         { folders: [paths.ui], files: ["kebab-case"] },
@@ -16,6 +21,7 @@ describe("mapConventionsToScopedFolders", () => {
     });
 
     expect(scoped).toEqual([
+      { key: "testFiles", folder: "api" },
       { key: "casing", folder: "web" },
       { key: "casing", folder: "packages/ui" },
     ]);

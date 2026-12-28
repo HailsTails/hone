@@ -2,6 +2,10 @@ import { assert, describe, expect, it } from "vitest";
 
 import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
+import {
+  DEFAULT_TEST_FILES,
+  type FolderTestFileNames,
+} from "../../../domain/settings/test-files.ts";
 import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import { mapRunToJudgedRun } from "./judging-convention.ts";
 
@@ -34,7 +38,11 @@ describe("mapRunToJudgedRun", () => {
 
     const run = mapRunToJudgedRun({
       run: { ...EMPTY_RUN, hits: [judged, unjudged] },
-      casing: [{ folders: [paths.web], files: ["PascalCase"] }],
+      checks: [],
+      conventions: {
+        testFiles: DEFAULT_TEST_FILES,
+        casing: [{ folders: [paths.web], files: ["PascalCase"] }],
+      },
     });
 
     expect(run).toEqual({
@@ -55,7 +63,68 @@ describe("mapRunToJudgedRun", () => {
 
     const judged = mapRunToJudgedRun({
       run,
-      casing: [{ folders: ["."], files: ["PascalCase"] }],
+      checks: [],
+      conventions: {
+        testFiles: DEFAULT_TEST_FILES,
+        casing: [{ folders: ["."], files: ["PascalCase"] }],
+      },
+    });
+
+    expect(judged).toEqual(run);
+  });
+
+  it.each([
+    { name: "a check scoped to tests", reading: { scope: "tests" } },
+    {
+      name: "a check that declares it reads the test files",
+      reading: { conventions: ["testFiles"] },
+    },
+  ] as const)("names the test files entry that placed a hit's file for $name", ({ reading }) => {
+    const paths = { web: "web", inWeb: "web/order.check.ts", inServer: "server/order.test.ts" };
+    assert(areRepoPaths(paths));
+    const check = "branch-in-a-test#test-body";
+    const hit = { ...FILE_NAME_HIT, check, ruleSet: "hone" } as const;
+    const inWeb = { ...hit, file: paths.inWeb };
+    const inServer = { ...hit, file: paths.inServer };
+    const web: FolderTestFileNames = {
+      within: paths.web,
+      suffixes: ["check"],
+      folders: [],
+      integrationSuffixes: [],
+    };
+
+    const run = mapRunToJudgedRun({
+      run: { ...EMPTY_RUN, hits: [inWeb, inServer] },
+      checks: [{ address: check, ruleSet: "hone", ...reading }],
+      conventions: { casing: [], testFiles: { ...DEFAULT_TEST_FILES, inFolders: [web] } },
+    });
+
+    expect(run.hits).toEqual([
+      { ...inWeb, judgedBy: { reach: "test-files", names: web } },
+      inServer,
+    ]);
+  });
+
+  it("names no test files entry for a check that reads none, even one that shares its address with a reader", () => {
+    const paths = { web: "web", file: "web/order.check.ts" };
+    assert(areRepoPaths(paths));
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const run = { ...EMPTY_RUN, hits: [{ ...FILE_NAME_HIT, file: paths.file, ruleSet: acme }] };
+
+    const judged = mapRunToJudgedRun({
+      run,
+      checks: [
+        { address: FILE_NAME_HIT.check, ruleSet: acme },
+        { address: FILE_NAME_HIT.check, ruleSet: "hone", scope: "tests" },
+      ],
+      conventions: {
+        casing: [],
+        testFiles: {
+          ...DEFAULT_TEST_FILES,
+          inFolders: [{ ...DEFAULT_TEST_FILES, within: paths.web }],
+        },
+      },
     });
 
     expect(judged).toEqual(run);

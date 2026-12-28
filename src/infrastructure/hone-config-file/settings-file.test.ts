@@ -835,11 +835,7 @@ describe("mapSettingsToDocument", () => {
     assert(team.outcome === "ok");
     const local = createRuleSetName("local");
     assert(local.outcome === "ok");
-    const fullFile = createFullSettings({
-      team: team.value,
-      local: local.value,
-      ...paths,
-    });
+    const fullFile = createFullSettings({ team: team.value, local: local.value, ...paths });
 
     const wire = mapSettingsToDocument({ settings: fullFile, stated: [] });
 
@@ -875,11 +871,14 @@ describe("mapSettingsToDocument", () => {
         { name: "domain", role: "domain", folders: ["src/domain"] },
         { name: "adapters", role: "adapters", folders: ["src/adapters"], reaches: [] },
       ],
-      testFiles: {
-        suffixes: ["spec"],
-        folders: ["__tests__"],
-        integrationSuffixes: ["integration"],
-      },
+      testFiles: [
+        {
+          folders: ["."],
+          suffixes: ["spec"],
+          testFolders: ["__tests__"],
+          integrationSuffixes: ["integration"],
+        },
+      ],
       fixtures: ["testdata"],
       casing: [{ folders: ["web"], identifiers: { type: ["snake_case"] } }],
     });
