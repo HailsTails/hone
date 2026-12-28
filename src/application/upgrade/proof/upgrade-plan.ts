@@ -2,7 +2,6 @@ import {
   createMappedRecords,
   type RecordLine,
   type MappedRecords,
-  type MappedRecordsDocument,
   type RecordInput,
 } from "../../../domain/records/upgrade/records-mapping.ts";
 import { mapSelectionToConfinedPackages } from "../../../domain/records/upgrade/selection-mapping.ts";
@@ -21,6 +20,7 @@ import { clauseAddressText } from "../../../domain/rule-set/upgrade/clause-addre
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/upgrade/selection/selection-file.ts";
 import type { RecordsFormat } from "../../ports/records/records-format.ts";
+import type { CarriedEntry, WrittenRecordsDocument } from "../../ports/records/written-records.ts";
 import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
@@ -40,11 +40,11 @@ export type PlannedProjection = {
 
 export type ProjectionFilesOf = (request: {
   readonly settings: VersionTwoSettingsFile;
-  readonly documents: readonly MappedRecordsDocument[];
+  readonly documents: readonly WrittenRecordsDocument[];
 }) => Promise<Result<PlannedProjection, ProjectionFailure>>;
 
 export type UpgradePlan = {
-  readonly inputs: readonly RecordInput[];
+  readonly inputs: readonly RecordInput<CarriedEntry>[];
   readonly lines: readonly RecordLine[];
   readonly files: readonly PlannedRepoFile[];
   readonly projected: readonly PlannedRepoFile[];
@@ -66,14 +66,14 @@ export type UpgradePlanRequest = {
 type MappedVersionTwo = {
   readonly settings: VersionTwoSettingsFile;
   readonly drops: readonly UpgradeDrop[];
-  readonly records: MappedRecords;
+  readonly records: MappedRecords<CarriedEntry>;
 };
 
 const mapInputsToVersionTwo = (request: {
   readonly recordsFolder: RepoPath;
   readonly selection: ConsumerSelectionFile;
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
-  readonly inputs: readonly RecordInput[];
+  readonly inputs: readonly RecordInput<CarriedEntry>[];
 }): Result<MappedVersionTwo, PlanRefusal> => {
   const selection = mapSelectionToCheckSettings({
     selection: request.selection,
@@ -108,13 +108,13 @@ const mapInputsToVersionTwo = (request: {
     : { outcome: "failed", error: { kind: "mapping-refused", refusals } };
 };
 
-const recordFilesOf = (request: {
-  readonly documents: readonly MappedRecordsDocument[];
+const mapDocumentsToRecordFiles = (request: {
+  readonly documents: readonly WrittenRecordsDocument[];
   readonly recordsFormat: RecordsFormat;
 }): readonly PlannedRepoFile[] =>
-  request.documents.map(({ file, version, records }) => ({
+  request.documents.map(({ file, document }) => ({
     file,
-    text: request.recordsFormat.mapDocumentToText({ document: { version, records } }),
+    text: request.recordsFormat.mapDocumentToText({ document }),
   }));
 
 export const createUpgradePlan = async (
@@ -147,7 +147,10 @@ export const createUpgradePlan = async (
   if (beyond.length > 0) {
     return { outcome: "failed", error: { kind: "reach-beyond-entries", records: beyond } };
   }
-  const projected = await request.projectionFilesOf({ settings, documents });
+  const written = documents.map((document) =>
+    request.recordsFormat.mapUpgradedToWritten({ document }),
+  );
+  const projected = await request.projectionFilesOf({ settings, documents: written });
   if (projected.outcome === "failed") {
     return projected;
   }
@@ -167,7 +170,7 @@ export const createUpgradePlan = async (
             layoutText: request.reading.layoutText,
           }),
         },
-        ...recordFilesOf({ documents, recordsFormat: request.recordsFormat }),
+        ...mapDocumentsToRecordFiles({ documents: written, recordsFormat: request.recordsFormat }),
       ],
       projected: projected.value.projections,
       projectionEntries: projected.value.entries,

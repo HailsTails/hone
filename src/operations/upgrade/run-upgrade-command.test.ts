@@ -153,6 +153,7 @@ const PORTS: UpgradePorts = {
     mapLayersToDocument: vi.fn(),
   },
   recordsFormat: {
+    mapUpgradedToWritten: vi.fn(),
     mapDocumentToText: vi.fn<RecordsFormat["mapDocumentToText"]>().mockReturnValue("records text"),
   },
   settingsSourcesOf: () => ({ settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() }),

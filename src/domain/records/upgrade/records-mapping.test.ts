@@ -18,7 +18,6 @@ import type { ClauseChecks } from "./clause-checks.ts";
 import type { InheritedDebtProvenance } from "./discipline-exceptions/exception-record.ts";
 import {
   type AuthorisedClauseCheck,
-  type CarriedEntry,
   type CarveOutAnswer,
   createMappedRecords,
   type LocationAnswer,
@@ -163,7 +162,7 @@ const createLegacyLoopInput = (request: {
   readonly clause: ClauseAddress;
   readonly file: RepoPath;
   readonly answer: CarveOutAnswer;
-}): RecordInput => ({
+}): RecordInput<unknown> => ({
   kind: "file-carve-out",
   record: {
     kind: "file-carve-out",
@@ -192,7 +191,7 @@ const createFileCarveOutInput = (request: {
   readonly clause: ClauseAddress;
   readonly file: RepoPath;
   readonly answer: CarveOutAnswer;
-}): RecordInput => ({
+}): RecordInput<unknown> => ({
   kind: "file-carve-out",
   record: { kind: "file-carve-out", clause: request.clause, mechanism: AUDIT, file: request.file },
   entry: {
@@ -206,9 +205,9 @@ const createFileCarveOutInput = (request: {
 const createLocationInput = (request: {
   readonly clause: ClauseAddress;
   readonly file: RepoPath;
-  readonly entry: CarriedEntry;
+  readonly entry: unknown;
   readonly answer: LocationAnswer;
-}): RecordInput => ({
+}): RecordInput<unknown> => ({
   kind: "authorised-location",
   record: { clause: request.clause, file: request.file },
   entry: request.entry,
@@ -254,6 +253,27 @@ const createFixtures = (clauses: {
 
 const MAPPING_PATHS = { recordsFolder: RECORDS_FOLDER, srcA: SRC_A };
 
+const CARRIED_LOOP_KEYWORD_TEST_BODY_A_TESTS_NEED_IT_ENTRY = {
+  kind: "carried",
+  answers: "loop-keyword#test-body",
+  file: "src/a.ts",
+  carried: TESTS_NEED_IT_ENTRY,
+} as const;
+
+const CARRIED_REBINDING_TEST_BODY_A_TESTS_NEED_IT_ENTRY = {
+  kind: "carried",
+  answers: "rebinding#test-body",
+  file: "src/a.ts",
+  carried: TESTS_NEED_IT_ENTRY,
+} as const;
+
+const STATED_DEBT_LOOP_KEYWORD_LOOPS_A_NOTED = {
+  kind: "stated-debt",
+  answers: "loop-keyword#loops",
+  file: "src/a.ts",
+  note: "legacy",
+} as const;
+
 describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   it("writes a debt at the check the carve-out answered in the file, its reason as the note", () => {
     const loops = createClauseAddress("CD-15#loops");
@@ -264,23 +284,21 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
       loops: loops.value,
       testBody: testBody.value,
     });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const loopsInput = createLegacyLoopInput({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       answer: findingsOnLoops,
     });
     const statedLine = createStatedDebtLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [loopsInput],
@@ -293,7 +311,14 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
+            records: [
+              {
+                kind: "stated-debt",
+                answers: "loop-keyword#loops",
+                file: "src/a.ts",
+                note: "legacy loop",
+              },
+            ],
           },
         ],
         lines: [statedLine],
@@ -307,10 +332,8 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
 
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
@@ -321,12 +344,12 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     };
     const loopsInput = createLegacyLoopInput({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       answer: { credit: "findings", checks: [teamLoops] },
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [loopsInput],
@@ -339,14 +362,21 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
           {
             file: "hone-records/acme/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
+            records: [
+              {
+                kind: "stated-debt",
+                answers: "loop-keyword#loops",
+                file: "src/a.ts",
+                note: "legacy loop",
+              },
+            ],
           },
         ],
         lines: [
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA.value,
+            file: srcA,
             newKind: "debt",
             check: {
               name: "loops",
@@ -368,18 +398,16 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
       loops: loops.value,
       testBody: testBody.value,
     });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const statedLine = createStatedDebtLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [
@@ -389,7 +417,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
             kind: "file-carve-out",
             clause: loops.value,
             mechanism: AUDIT,
-            file: srcA.value,
+            file: srcA,
           },
           entry: { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts" },
           answer: findingsOnLoops,
@@ -404,7 +432,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts" }],
+            records: [{ kind: "stated-debt", answers: "loop-keyword#loops", file: "src/a.ts" }],
           },
         ],
         lines: [statedLine],
@@ -418,10 +446,8 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
 
     const keptForInterop = "kept for the legacy interop";
     const entry = {
@@ -432,12 +458,12 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     } as const;
     const statedLine = createStatedDebtLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [
@@ -447,7 +473,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
             kind: "file-carve-out",
             clause: loops.value,
             mechanism: AUDIT,
-            file: srcA.value,
+            file: srcA,
             reason: keptForInterop,
           },
           entry,
@@ -463,7 +489,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: keptForInterop }],
+            records: [{ ...STATED_DEBT_LOOP_KEYWORD_LOOPS_A_NOTED, note: keptForInterop }],
           },
         ],
         lines: [statedLine],
@@ -477,23 +503,21 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const loopsInput = createLegacyLoopInput({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_LOOPS] },
     });
     const statedLine = createStatedDebtLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [loopsInput],
@@ -506,7 +530,14 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
+            records: [
+              {
+                kind: "stated-debt",
+                answers: "loop-keyword#loops",
+                file: "src/a.ts",
+                note: "legacy loop",
+              },
+            ],
           },
         ],
         lines: [statedLine],
@@ -520,43 +551,29 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const rebindingLine = createStatedDebtLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: REBINDING_ADDRESS,
     });
     const loopsLine = createStatedDebtLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [
-        {
-          kind: "file-carve-out",
-          record: {
-            kind: "file-carve-out",
-            clause: testBody.value,
-            mechanism: AUDIT,
-            file: srcA.value,
-            reason: "legacy",
-          },
-          entry: {
-            kind: "file-carve-out",
-            clause: "CD-27#test-body-logic",
-            file: "src/a.ts",
-            reason: "legacy",
-          },
+        createLegacyLoopInput({
+          clause: testBody.value,
+          file: srcA,
           answer: { credit: "findings", checks: [REBINDING_CHECK, LOOP_KEYWORD_LOOPS] },
-        },
+        }),
       ],
     });
 
@@ -567,12 +584,19 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy" }],
+            records: [{ ...STATED_DEBT_LOOP_KEYWORD_LOOPS_A_NOTED, note: "legacy loop" }],
           },
           {
             file: "hone-records/debt/rebinding.json",
             version: 2,
-            records: [{ answers: "rebinding#test-body", file: "src/a.ts", note: "legacy" }],
+            records: [
+              {
+                kind: "stated-debt",
+                answers: "rebinding#test-body",
+                file: "src/a.ts",
+                note: "legacy loop",
+              },
+            ],
           },
         ],
         lines: [rebindingLine, loopsLine],
@@ -591,10 +615,8 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
       loops: loops.value,
       testBody: testBody.value,
     });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
 
     const entry = {
       kind: "file-carve-out",
@@ -605,12 +627,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     } as const;
     const carriedLine = createCarriedDebtLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [
@@ -620,7 +642,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
             kind: "file-carve-out",
             clause: loops.value,
             mechanism: AUDIT,
-            file: srcA.value,
+            file: srcA,
             reason: "legacy loop",
             whyChain: WHY_CHAIN,
           },
@@ -637,7 +659,9 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
+            records: [
+              { kind: "carried", answers: "loop-keyword#loops", file: "src/a.ts", carried: entry },
+            ],
           },
         ],
         lines: [carriedLine],
@@ -701,7 +725,9 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
+            records: [
+              { kind: "carried", answers: "loop-keyword#loops", file: "src/a.ts", carried: entry },
+            ],
           },
         ],
         lines: [carriedLine],
@@ -715,29 +741,27 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const locationInput = createLocationInput({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       entry: TESTS_NEED_IT_ENTRY,
       answer: WHOLE_CLAUSE,
     });
     const loopKeywordLine = createCarriedLocationLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOP_KEYWORD_TEST_BODY_ADDRESS,
     });
     const rebindingLine = createCarriedLocationLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: REBINDING_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [locationInput],
@@ -750,16 +774,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
           {
             file: "hone-records/authorised-locations/loop-keyword.json",
             version: 2,
-            records: [
-              { answers: "loop-keyword#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
-            ],
+            records: [CARRIED_LOOP_KEYWORD_TEST_BODY_A_TESTS_NEED_IT_ENTRY],
           },
           {
             file: "hone-records/authorised-locations/rebinding.json",
             version: 2,
-            records: [
-              { answers: "rebinding#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
-            ],
+            records: [CARRIED_REBINDING_TEST_BODY_A_TESTS_NEED_IT_ENTRY],
           },
         ],
         lines: [loopKeywordLine, rebindingLine],
@@ -773,24 +793,22 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const locationInput = createLocationInput({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       entry: TESTS_NEED_IT_ENTRY,
       answer: { reach: "answered-checks", checks: [REBINDING_CHECK] },
     });
     const rebindingLine = createCarriedLocationLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: REBINDING_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [locationInput],
@@ -804,7 +822,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
             file: "hone-records/authorised-locations/rebinding.json",
             version: 2,
             records: [
-              { answers: "rebinding#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
+              {
+                kind: "carried",
+                answers: "rebinding#test-body",
+                file: "src/a.ts",
+                carried: TESTS_NEED_IT_ENTRY,
+              },
             ],
           },
         ],
@@ -819,19 +842,17 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const locationInput = createLocationInput({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       entry: TESTS_NEED_IT_ENTRY,
       answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [locationInput],
@@ -846,24 +867,22 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const locationInput = createLocationInput({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       entry: TESTS_NEED_IT_ENTRY,
       answer: { reach: "answered-checks", checks: [REBINDING_CHECK, REBINDING_CHECK] },
     });
     const rebindingLine = createCarriedLocationLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: REBINDING_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [locationInput],
@@ -877,7 +896,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
             file: "hone-records/authorised-locations/rebinding.json",
             version: 2,
             records: [
-              { answers: "rebinding#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
+              {
+                kind: "carried",
+                answers: "rebinding#test-body",
+                file: "src/a.ts",
+                carried: TESTS_NEED_IT_ENTRY,
+              },
             ],
           },
         ],
@@ -900,13 +924,11 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
         ],
       ],
     });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const locationInput = createLocationInput({
       clause: testBodyLogic.value,
-      file: srcA.value,
+      file: srcA,
       entry: TESTS_NEED_IT_ENTRY,
       answer: {
         reach: "answered-checks",
@@ -915,17 +937,17 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     });
     const testBodyLine = createCarriedLocationLine({
       clause: testBodyLogic.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOP_KEYWORD_TEST_BODY_ADDRESS,
     });
     const loopsLine = createCarriedLocationLine({
       clause: testBodyLogic.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [locationInput],
@@ -939,8 +961,13 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
             file: "hone-records/authorised-locations/loop-keyword.json",
             version: 2,
             records: [
-              { answers: "loop-keyword#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
-              { answers: "loop-keyword#loops", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
+              CARRIED_LOOP_KEYWORD_TEST_BODY_A_TESTS_NEED_IT_ENTRY,
+              {
+                kind: "carried",
+                answers: "loop-keyword#loops",
+                file: "src/a.ts",
+                carried: TESTS_NEED_IT_ENTRY,
+              },
             ],
           },
         ],
@@ -955,29 +982,27 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const locationInput = createLocationInput({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       entry: TESTS_NEED_IT_ENTRY,
       answer: { reach: "answered-checks", checks: [REBINDING_CHECK, LOOP_KEYWORD_TEST_BODY] },
     });
     const rebindingLine = createCarriedLocationLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: REBINDING_ADDRESS,
     });
     const loopKeywordLine = createCarriedLocationLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOP_KEYWORD_TEST_BODY_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [locationInput],
@@ -990,16 +1015,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
           {
             file: "hone-records/authorised-locations/loop-keyword.json",
             version: 2,
-            records: [
-              { answers: "loop-keyword#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
-            ],
+            records: [CARRIED_LOOP_KEYWORD_TEST_BODY_A_TESTS_NEED_IT_ENTRY],
           },
           {
             file: "hone-records/authorised-locations/rebinding.json",
             version: 2,
-            records: [
-              { answers: "rebinding#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
-            ],
+            records: [CARRIED_REBINDING_TEST_BODY_A_TESTS_NEED_IT_ENTRY],
           },
         ],
         lines: [rebindingLine, loopKeywordLine],
@@ -1013,10 +1034,8 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
 
     const provenance = { kind: "existing-authorisation", source: "the old repository" } as const;
     const entry = {
@@ -1028,18 +1047,18 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     } as const;
     const carriedLine = createCarriedLocationLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: loops.value, file: srcA.value },
+          record: { clause: loops.value, file: srcA },
           entry,
           answer: WHOLE_CLAUSE,
         },
@@ -1053,7 +1072,9 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
           {
             file: "hone-records/authorised-locations/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
+            records: [
+              { kind: "carried", answers: "loop-keyword#loops", file: "src/a.ts", carried: entry },
+            ],
           },
         ],
         lines: [carriedLine],
@@ -1091,6 +1112,7 @@ describe("createMappedRecords carrying an authorised location on outside imports
   } as const;
   const IDS_FILE = "src/adapters/ids.ts";
   const IDS_RECORD = {
+    kind: "carried",
     answers: "outside-import-past-a-boundary#import-or-require",
     file: "src/adapters/ids.ts",
     carried: IDS_ENTRY,
@@ -1200,10 +1222,8 @@ describe("createMappedRecords carrying an authorised location on outside imports
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const portedLoopsEntry = {
       kind: "authorised-location",
       clause: "CD-15#loops",
@@ -1212,18 +1232,18 @@ describe("createMappedRecords carrying an authorised location on outside imports
     } as const;
     const locationInput = createLocationInput({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       entry: portedLoopsEntry,
       answer: WHOLE_CLAUSE,
     });
     const carriedLine = createCarriedLocationLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: ["uuid"],
       versionOne: { clauseChecks },
       inputs: [locationInput],
@@ -1237,7 +1257,12 @@ describe("createMappedRecords carrying an authorised location on outside imports
             file: "hone-records/authorised-locations/loop-keyword.json",
             version: 2,
             records: [
-              { answers: "loop-keyword#loops", file: "src/a.ts", carried: portedLoopsEntry },
+              {
+                kind: "carried",
+                answers: "loop-keyword#loops",
+                file: "src/a.ts",
+                carried: portedLoopsEntry,
+              },
             ],
           },
         ],
@@ -1252,19 +1277,17 @@ describe("createMappedRecords carrying an authorised location on outside imports
     const noCheckClause = createClauseAddress("CD-14#value-objects");
     assert(noCheckClause.outcome === "ok");
     const { importClauseChecks } = createImportFixtures(importsClause.value);
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: ["uuid"],
       versionOne: { clauseChecks: importClauseChecks },
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: noCheckClause.value, file: srcA.value },
+          record: { clause: noCheckClause.value, file: srcA },
           entry: {
             kind: "authorised-location",
             clause: "CD-14#value-objects",
@@ -1304,12 +1327,7 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
     } satisfies Check;
     assert(areRepoPaths(MAPPING_PATHS));
     const { recordsFolder, srcA } = MAPPING_PATHS;
-    const entry = {
-      kind: "authorised-location",
-      clause: "CD-1#casts",
-      file: "src/a.ts",
-      reason: "rows are parsed here",
-    } as const;
+    const entry = { kind: "authorised-location", clause: "CD-1#casts", file: "src/a.ts" } as const;
     const locationInput = createLocationInput({
       clause: casts.value,
       file: srcA,
@@ -1340,7 +1358,12 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
             file: "hone-records/authorised-locations/claimed-type.json",
             version: 2,
             records: [
-              { answers: "claimed-type#unlisted-cast-site", file: "src/a.ts", carried: entry },
+              {
+                kind: "carried",
+                answers: "claimed-type#unlisted-cast-site",
+                file: "src/a.ts",
+                carried: entry,
+              },
             ],
           },
         ],
@@ -1396,23 +1419,21 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
       loops: loops.value,
       testBody: testBody.value,
     });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const bareLoopsInput = createFileCarveOutInput({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
     });
     const statedLine = createStatedDebtLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [clauseWideOnLoops, bareLoopsInput],
@@ -1425,7 +1446,7 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts" }],
+            records: [{ kind: "stated-debt", answers: "loop-keyword#loops", file: "src/a.ts" }],
           },
         ],
         lines: [
@@ -1450,18 +1471,16 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const loopsInput = createLegacyLoopInput({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       answer: { credit: "nothing" },
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [loopsInput],
@@ -1475,7 +1494,7 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA.value,
+            file: srcA,
             newKind: "not-carried",
           },
         ],
@@ -1489,18 +1508,16 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const loopsInput = createLegacyLoopInput({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       answer: { credit: "suppression-only", checks: [] },
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [loopsInput],
@@ -1514,7 +1531,7 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
           {
             recordKind: "file-carve-out",
             clause: loops.value,
-            file: srcA.value,
+            file: srcA,
             newKind: "not-carried",
           },
         ],
@@ -1527,20 +1544,18 @@ describe("createMappedRecords refusing what carries over to nothing", () => {
   it("refuses an authorised location whose clause has no check", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = createClauseIndex({ entries: [] });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: loops.value, file: srcA.value },
+          record: { clause: loops.value, file: srcA },
           entry: {
             kind: "authorised-location",
             clause: "CD-15#loops",
@@ -1563,10 +1578,8 @@ describe("createMappedRecords refusing a symptom name that cannot name a records
   it("refuses an authorised location at a check whose symptom name is not a records name, naming it", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
 
     const check: Check = {
       ...LOOP_KEYWORD_LOOPS,
@@ -1577,13 +1590,13 @@ describe("createMappedRecords refusing a symptom name that cannot name a records
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks: badNameClauseChecks },
       inputs: [
         {
           kind: "authorised-location",
-          record: { clause: loops.value, file: srcA.value },
+          record: { clause: loops.value, file: srcA },
           entry: {
             kind: "authorised-location",
             clause: "CD-15#loops",
@@ -1647,14 +1660,14 @@ describe("createMappedRecords ordering", () => {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
             records: [
-              { answers: "loop-keyword#loops", file: "src/b.ts" },
-              { answers: "loop-keyword#loops", file: "src/a.ts" },
+              { kind: "stated-debt", answers: "loop-keyword#loops", file: "src/b.ts" },
+              { kind: "stated-debt", answers: "loop-keyword#loops", file: "src/a.ts" },
             ],
           },
           {
             file: "hone-records/debt/rebinding.json",
             version: 2,
-            records: [{ answers: "rebinding#test-body", file: "src/b.ts" }],
+            records: [{ kind: "stated-debt", answers: "rebinding#test-body", file: "src/b.ts" }],
           },
         ],
         lines: [rebindingLine, srcBLoopsLine, srcALoopsLine],
@@ -1673,23 +1686,21 @@ describe("createMappedRecords lines", () => {
       loops: loops.value,
       testBody: testBody.value,
     });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const loopsInput = createLegacyLoopInput({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       answer: findingsOnLoops,
     });
     const statedLine = createStatedDebtLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [loopsInput],
@@ -1702,7 +1713,14 @@ describe("createMappedRecords lines", () => {
           {
             file: "hone-records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
+            records: [
+              {
+                kind: "stated-debt",
+                answers: "loop-keyword#loops",
+                file: "src/a.ts",
+                note: "legacy loop",
+              },
+            ],
           },
         ],
         lines: [statedLine],
@@ -1716,29 +1734,27 @@ describe("createMappedRecords lines", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
     const { clauseChecks } = createFixtures({ loops: loops.value, testBody: testBody.value });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const locationInput = createLocationInput({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       entry: TESTS_NEED_IT_ENTRY,
       answer: WHOLE_CLAUSE,
     });
     const loopKeywordLine = createCarriedLocationLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOP_KEYWORD_TEST_BODY_ADDRESS,
     });
     const rebindingLine = createCarriedLocationLine({
       clause: testBody.value,
-      file: srcA.value,
+      file: srcA,
       check: REBINDING_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [locationInput],
@@ -1751,16 +1767,12 @@ describe("createMappedRecords lines", () => {
           {
             file: "hone-records/authorised-locations/loop-keyword.json",
             version: 2,
-            records: [
-              { answers: "loop-keyword#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
-            ],
+            records: [CARRIED_LOOP_KEYWORD_TEST_BODY_A_TESTS_NEED_IT_ENTRY],
           },
           {
             file: "hone-records/authorised-locations/rebinding.json",
             version: 2,
-            records: [
-              { answers: "rebinding#test-body", file: "src/a.ts", carried: TESTS_NEED_IT_ENTRY },
-            ],
+            records: [CARRIED_REBINDING_TEST_BODY_A_TESTS_NEED_IT_ENTRY],
           },
         ],
         lines: [loopKeywordLine, rebindingLine],
@@ -1818,7 +1830,14 @@ describe("createMappedRecords under the records folder it is handed", () => {
           {
             file: "config/records/debt/loop-keyword.json",
             version: 2,
-            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
+            records: [
+              {
+                kind: "stated-debt",
+                answers: "loop-keyword#loops",
+                file: "src/a.ts",
+                note: "legacy loop",
+              },
+            ],
           },
         ],
         lines: [statedLine],
@@ -1868,7 +1887,9 @@ describe("createMappedRecords under the records folder it is handed", () => {
           {
             file: "config/records/authorised-locations/rebinding.json",
             version: 2,
-            records: [{ answers: "rebinding#test-body", file: "src/a.ts", carried: entry }],
+            records: [
+              { kind: "carried", answers: "rebinding#test-body", file: "src/a.ts", carried: entry },
+            ],
           },
         ],
         lines: [rebindingLine],

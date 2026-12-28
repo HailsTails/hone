@@ -1,5 +1,4 @@
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
-import type { RecordsAtBase } from "../../domain/records/hone-records/hone-record.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { ChangedFiles } from "../../domain/repository/changed-files.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
@@ -10,6 +9,7 @@ import type { Result } from "../../domain/result.ts";
 import type { LandingEscape } from "../../domain/runner/landing-escape.ts";
 import type { LandingDirectivesRequest } from "./engine/landing-directives-port.ts";
 import type { RecordsSource } from "./records/records-source.ts";
+import type { RecordsAtBase } from "./records/written-records.ts";
 
 export type UnmeasuredSinceBase = {
   readonly measured: "no";

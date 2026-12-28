@@ -1,6 +1,6 @@
-import type { WrittenRecordsEdit } from "../../../domain/records/hone-records/records-edit.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { WrittenRecordsEdit } from "./written-records.ts";
 
 export type RecordsUnwritable = {
   readonly kind: "file-unwritable";

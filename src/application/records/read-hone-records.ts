@@ -1,9 +1,5 @@
 import type { HoneRecordsFailure } from "../../domain/records/hone-records-failure.ts";
-import type {
-  RecordsAtBase,
-  RecordsAtRevision,
-  RecordsReading,
-} from "../../domain/records/hone-records/hone-record.ts";
+import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordRepointing } from "../../domain/records/hone-records/records-edit.ts";
 import {
   movedPathRefusalsOf,
@@ -17,6 +13,7 @@ import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RecordsContent } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
+import type { RecordsAtBase, RecordsAtRevision } from "../ports/records/written-records.ts";
 
 export const createRecordsAtBase = (request: {
   readonly read: Result<RecordsAtRevision, RecordsFolderFailure | GitFailure>;

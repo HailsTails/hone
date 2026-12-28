@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { CarriedEntry } from "../../../application/ports/records/written-records.ts";
 import { UNMEASURED_EXCEPTION_BASELINE } from "../../../domain/records/upgrade/discipline-exceptions/exception-baseline.ts";
 import type { PlacedEntry } from "../../../domain/records/upgrade/discipline-exceptions/exception-entry.ts";
 import type { VersionOneWhyChain } from "../../../domain/records/upgrade/discipline-exceptions/version-one-why-chain.ts";
@@ -48,7 +49,7 @@ const createPlace = (request: { readonly file: RepoPath; readonly index: number 
 const readHeadRecords = (request: {
   readonly loops: ClauseAddress;
   readonly entries: readonly PlacedEntry[];
-}): Result<readonly HeadRecord[], HeadRecordsRefusal> =>
+}): Result<readonly HeadRecord<CarriedEntry>[], HeadRecordsRefusal> =>
   headRecordsOf({
     entries: request.entries,
     selection: createSelection({ loops: request.loops }),

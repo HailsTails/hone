@@ -1,9 +1,11 @@
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
-import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
-import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { createRecordsDocuments } from "../records-documents.ts";
-import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
+import {
+  type CarriedCarveOut,
+  type UpgradedAtBase,
+  createCarriedDebtAtBase,
+} from "./carried-debt-at-base.ts";
 import {
   type BaseSelection,
   type ConfinedAtBase,
@@ -11,7 +13,6 @@ import {
   mapConfinedToPackages,
 } from "./confined-at-base.ts";
 import {
-  type CarriedEntry,
   type MappedRecords,
   createMappedRecords,
   type MappedRecordsDocument,
@@ -20,36 +21,44 @@ import {
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 import type { HeldVersionOneContent } from "./version-one-clauses.ts";
 
-export type BaseEntryRequest = {
+export type BaseEntryRequest<Carried> = {
   readonly recordsFolder: RepoPath;
   readonly selection: BaseSelection;
-  readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
+  readonly input: Extract<RecordInput<Carried>, { readonly kind: "authorised-location" }>;
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
 };
 
-export type BaseEntryStanding =
-  | { readonly standing: "held-at-base"; readonly documents: readonly MappedRecordsDocument[] }
+export type BaseEntryStanding<Carried> =
+  | {
+      readonly standing: "held-at-base";
+      readonly documents: readonly MappedRecordsDocument<Carried>[];
+    }
   | {
       readonly standing: "held-without-parties-at-base";
-      readonly documents: readonly MappedRecordsDocument[];
+      readonly documents: readonly MappedRecordsDocument<Carried>[];
     }
-  | { readonly standing: "not-held-at-base"; readonly entry: CarriedEntry };
+  | { readonly standing: "not-held-at-base"; readonly entry: Carried };
 
-const mapDocumentsToPartyless = (request: {
-  readonly documents: readonly MappedRecordsDocument[];
-}): readonly MappedRecordsDocument[] =>
+const mapDocumentsToPartyless = <Carried>(request: {
+  readonly documents: readonly MappedRecordsDocument<Carried>[];
+}): readonly MappedRecordsDocument<Carried>[] =>
   request.documents.flatMap((document) => {
-    const records = document.records.filter((record) => !("outsideParty" in record));
+    const records = document.records.filter(
+      (record) => record.kind === "stated-debt" || record.outsideParty === undefined,
+    );
     return records.length === 0 ? [] : [{ ...document, records }];
   });
 
-export const mapMappedRecordsToBaseEntryStanding = (request: {
+export const mapMappedRecordsToBaseEntryStanding = <Carried>(request: {
   readonly confined: ConfinedAtBase["confined"];
-  readonly mapped: Result<MappedRecords, readonly UpgradeRefusal[]>;
-  readonly entry: CarriedEntry;
-}): BaseEntryStanding => {
+  readonly mapped: Result<MappedRecords<Carried>, readonly UpgradeRefusal[]>;
+  readonly entry: Carried;
+}): BaseEntryStanding<Carried> => {
   const { mapped } = request;
-  const notHeld: BaseEntryStanding = { standing: "not-held-at-base", entry: request.entry };
+  const notHeld: BaseEntryStanding<Carried> = {
+    standing: "not-held-at-base",
+    entry: request.entry,
+  };
   if (mapped.outcome === "failed") {
     return notHeld;
   }
@@ -65,7 +74,9 @@ export const mapMappedRecordsToBaseEntryStanding = (request: {
   }
 };
 
-export const createBaseEntryStanding = (request: BaseEntryRequest): BaseEntryStanding => {
+export const createBaseEntryStanding = <Carried>(
+  request: BaseEntryRequest<Carried>,
+): BaseEntryStanding<Carried> => {
   const confined = mapBaseSelectionToConfined({ selection: request.selection });
   const mapped = createMappedRecords({
     recordsFolder: request.recordsFolder,
@@ -80,14 +91,14 @@ export const createBaseEntryStanding = (request: BaseEntryRequest): BaseEntrySta
   });
 };
 
-export const mapStandingsToUnmappedEntries = (request: {
-  readonly standings: readonly BaseEntryStanding[];
-}): readonly CarriedEntry[] =>
+export const mapStandingsToUnmappedEntries = <Carried>(request: {
+  readonly standings: readonly BaseEntryStanding<Carried>[];
+}): readonly Carried[] =>
   request.standings.flatMap((each) => (each.standing === "not-held-at-base" ? [each.entry] : []));
 
-export const mapStandingsToHeldDocuments = (request: {
-  readonly standings: readonly BaseEntryStanding[];
-}): readonly MappedRecordsDocument[] => {
+export const mapStandingsToHeldDocuments = <Carried>(request: {
+  readonly standings: readonly BaseEntryStanding<Carried>[];
+}): readonly MappedRecordsDocument<Carried>[] => {
   const held = request.standings.flatMap((each) =>
     each.standing === "not-held-at-base" ? [] : each.documents,
   );
@@ -96,16 +107,15 @@ export const mapStandingsToHeldDocuments = (request: {
   });
 };
 
-export const createBaseStandingRecords = (request: {
+export const createBaseStandingRecords = <Carried>(request: {
   readonly recordsFolder: RepoPath;
-  readonly base: RecordsAtRevision;
+  readonly heldAtBase: ReadonlySet<RepoPath>;
   readonly selection: BaseSelection;
-  readonly inputs: readonly BaseEntryRequest["input"][];
-  readonly unreadable: readonly ReadonlyJsonValue[];
-  readonly carveOuts: readonly CarriedCarveOut[];
+  readonly inputs: readonly BaseEntryRequest<Carried>["input"][];
+  readonly unreadable: readonly Carried[];
+  readonly carveOuts: readonly CarriedCarveOut<Carried>[];
   readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
-}): RecordsAtRevision => {
-  const { base } = request;
+}): UpgradedAtBase<Carried> => {
   const debt = createCarriedDebtAtBase({
     recordsFolder: request.recordsFolder,
     carveOuts: request.carveOuts,
@@ -119,18 +129,11 @@ export const createBaseStandingRecords = (request: {
       versionOne: request.versionOne,
     }),
   );
-  const heldAtBase = new Set(base.documents.map(({ file }) => file));
-  const absentAtBase = [
-    ...mapStandingsToHeldDocuments({ standings }).map(({ file, version, records }) => ({
-      file,
-      document: { version, records },
-    })),
-    ...debt.documents,
-  ].filter(({ file }) => !heldAtBase.has(file));
   return {
-    documents: [...base.documents, ...absentAtBase],
+    documents: [...mapStandingsToHeldDocuments({ standings }), ...debt.documents].filter(
+      ({ file }) => !request.heldAtBase.has(file),
+    ),
     unmapped: [
-      ...base.unmapped,
       ...request.unreadable,
       ...mapStandingsToUnmappedEntries({ standings }),
       ...debt.unmapped,

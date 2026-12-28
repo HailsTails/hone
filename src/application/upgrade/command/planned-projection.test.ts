@@ -364,4 +364,47 @@ describe("createPlannedProjection", () => {
     const [request] = requestCall;
     expect(request.content.symptoms).toEqual([hone, team]);
   });
+
+  it("hands the reader each planned records document as it was written", async () => {
+    const root = createAbsoluteRoot("/install");
+    assert(root.outcome === "ok");
+    const paths = {
+      settingsFile: "hone.config.json",
+      recordsFile: "hone-records/debt/loop-keyword.json",
+      locationFile: "hone-records/authorised-locations/loop-keyword.json",
+    };
+    assert(areRepoPaths(paths));
+    const debt = { file: paths.recordsFile, document: "the debt document" };
+    const location = { file: paths.locationFile, document: "the location document" };
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "failed", error: [] });
+    const plan = createPlannedProjection({
+      settingsFile: paths.settingsFile,
+      command: EMPTY_REPOSITORY_COMMAND,
+      repoRoot: root.value,
+      installRoot: root.value,
+      ...createProjectionPorts(),
+      recordsReader: { recordsReadingOf },
+      boundCatalogueOf: () => ({
+        outcome: "ok",
+        value: { held: "catalogue", catalogue: NOTHING_CATALOGUED },
+      }),
+      settingsSourcesOf: createEmptySettingsSources,
+      namedEngine: { load: vi.fn() },
+    });
+
+    await plan({ settings: SETTINGS, documents: [debt, location] });
+    const [requestCall] = recordsReadingOf.mock.calls;
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
+
+    expect(request.documents).toEqual([
+      { file: "hone-records/debt/loop-keyword.json", document: "the debt document" },
+      {
+        file: "hone-records/authorised-locations/loop-keyword.json",
+        document: "the location document",
+      },
+    ]);
+  });
 });

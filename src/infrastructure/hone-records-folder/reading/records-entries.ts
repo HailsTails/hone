@@ -1,7 +1,5 @@
-import type {
-  WrittenRecordsDocument,
-  RecordsDocumentRefusal,
-} from "../../../domain/records/hone-records/hone-record.ts";
+import type { WrittenRecordsDocument } from "../../../application/ports/records/written-records.ts";
+import type { RecordsDocumentRefusal } from "../../../domain/records/hone-records/hone-record.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";

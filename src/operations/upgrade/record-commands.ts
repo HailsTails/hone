@@ -1,5 +1,6 @@
 import type { RecordsFormat } from "../../application/ports/records/records-format.ts";
 import type { RecordsStore } from "../../application/ports/records/records-store.ts";
+import type { WrittenRecordsEdit } from "../../application/ports/records/written-records.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type {
@@ -17,10 +18,7 @@ import {
   type VersionTwoStages,
   runVersionTwo,
 } from "../../application/run/version-two-run.ts";
-import {
-  mapRemovalsToEdit,
-  type WrittenRecordsEdit,
-} from "../../domain/records/hone-records/records-edit.ts";
+import { mapRemovalsToEdit } from "../../domain/records/hone-records/records-edit.ts";
 import { mapStaleRecordsToWrittenCarried } from "../../domain/records/upgrade/written-carried-stale.ts";
 import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { mapStaleEntriesToRecords } from "../../domain/report/stale-records.ts";
