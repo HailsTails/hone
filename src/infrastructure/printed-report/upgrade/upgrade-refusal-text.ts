@@ -570,6 +570,15 @@ const mapVersionOneRunRefusalToLines = (
   }
 };
 
+const mapNamesFilesToUnreadableLine = (request: {
+  readonly namesFiles: readonly RepoPath[];
+}): string => {
+  const namesFiles = request.namesFiles.join(" and ");
+  return namesFiles === ""
+    ? `a team's rule set cannot be read. ${FIX_EACH_LOAD_FAILURE}`
+    : `what the upgrade wrote from ${namesFiles} cannot be read. Correct what each load failure below names in ${namesFiles}, ${RERUN_UPGRADE}`;
+};
+
 const mapVersionTwoRefusalToLines = (
   request: Placing & {
     readonly failure: VersionTwoRefusal;
@@ -579,7 +588,7 @@ const mapVersionTwoRefusalToLines = (
   switch (failure.kind) {
     case "team-layout-unreadable":
       return [
-        `the rule set the upgrade wrote from your names file cannot be read. Correct what each load failure below names in the names file, ${RERUN_UPGRADE}`,
+        mapNamesFilesToUnreadableLine(failure),
         ...mapShownLoadFailureToLines({ failure: failure.failure, placement }),
       ];
     case "version-two-run-failed":

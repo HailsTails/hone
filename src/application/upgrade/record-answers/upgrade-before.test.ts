@@ -36,12 +36,12 @@ const INSTALL = "/install";
 const UPGRADE_ROOTS = { repoRoot: REPO, installRoot: INSTALL };
 const UPGRADE_FILES = {
   projectionFile: "disciplines.eslint.mjs",
-  settingsFile: "hone.config.json",
+  versionOneSettingsFile: "disciplines.json",
 };
 
 const PACKAGE_FILES = {
   pkgFile: "packages/a/disciplines.eslint.mjs",
-  settingsFile: "hone.config.json",
+  versionOneSettingsFile: "disciplines.json",
 };
 
 const MEASURED_FILES = { ...PACKAGE_FILES, rootFile: "disciplines.eslint.mjs" };
@@ -192,7 +192,7 @@ const createBeforeInput = (request: {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly projectionFile: RepoPath;
-  readonly settingsFile: RepoPath;
+  readonly versionOneSettingsFile: RepoPath;
 }): Parameters<typeof createUpgradeBefore>[0] => ({
   selection: SELECTION,
   versionOne: createVersionOneContent({
@@ -237,7 +237,7 @@ const createBeforeInput = (request: {
   readPiece: vi.fn(),
   projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() },
   projectionFile: request.projectionFile,
-  settingsFile: request.settingsFile,
+  versionOneSettingsFile: request.versionOneSettingsFile,
 });
 
 const createEslintMeasuredBefore = (request: {
@@ -245,7 +245,7 @@ const createEslintMeasuredBefore = (request: {
   readonly installRoot: AbsolutePath;
   readonly inspected: Result<VersionOneProjectionInspection, RunnerFailures>;
   readonly pkgFile: RepoPath;
-  readonly settingsFile: RepoPath;
+  readonly versionOneSettingsFile: RepoPath;
   readonly edition: Edition;
   readonly loops: ClauseAddress;
 }) => {
@@ -259,7 +259,7 @@ const createEslintMeasuredBefore = (request: {
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
     projectionFile: request.pkgFile,
-    settingsFile: request.settingsFile,
+    versionOneSettingsFile: request.versionOneSettingsFile,
   });
   const measureVersionOne = vi
     .fn<typeof input.measureVersionOne>()
@@ -318,14 +318,13 @@ describe("createUpgradeBefore", () => {
     };
     const roots = UPGRADE_ROOTS;
     assert(areAbsolutePaths(roots));
-    const { repoRoot, installRoot } = roots;
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
-    const { projectionFile, settingsFile } = files;
+    const { projectionFile } = files;
     const read = vi
       .fn<SelectionRepository["read"]>()
       .mockReturnValue({ outcome: "failed", error: UNREADABLE });
-    const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
+    const input = createBeforeInput({ read, ...roots, ...files });
 
     const before = createUpgradeBefore(input);
     const readsBeforeUse = [...read.mock.calls];
@@ -360,7 +359,7 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const projections = MEASURED_FILES;
     assert(areRepoPaths(projections));
-    const { pkgFile, settingsFile, rootFile } = projections;
+    const { pkgFile, versionOneSettingsFile, rootFile } = projections;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -373,7 +372,7 @@ describe("createUpgradeBefore", () => {
         value: createInspection({ rootFile, pkgFile, loops: loops.value }),
       },
       pkgFile,
-      settingsFile,
+      versionOneSettingsFile,
       edition: firstEdition.value,
       loops: loops.value,
     });
@@ -395,7 +394,7 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const projections = MEASURED_FILES;
     assert(areRepoPaths(projections));
-    const { pkgFile, settingsFile, rootFile } = projections;
+    const { pkgFile, versionOneSettingsFile, rootFile } = projections;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -408,7 +407,7 @@ describe("createUpgradeBefore", () => {
         value: createInspection({ rootFile, pkgFile, loops: loops.value }),
       },
       pkgFile,
-      settingsFile,
+      versionOneSettingsFile,
       edition: firstEdition.value,
       loops: loops.value,
     });
@@ -427,11 +426,11 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const files = {
       projectionFile: "disciplines.eslint.mjs",
-      settingsFile: "config/hone.config.json",
+      versionOneSettingsFile: "config/disciplines.json",
       gone: "packages/gone",
     };
     assert(areRepoPaths(files));
-    const { projectionFile, settingsFile, gone } = files;
+    const { projectionFile, versionOneSettingsFile, gone } = files;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -440,13 +439,19 @@ describe("createUpgradeBefore", () => {
     const read = vi
       .fn<SelectionRepository["read"]>()
       .mockReturnValue({ outcome: "ok", value: { ...selected, eslintConfigRoots: [gone] } });
-    const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
+    const input = createBeforeInput({
+      read,
+      repoRoot,
+      installRoot,
+      projectionFile,
+      versionOneSettingsFile,
+    });
 
     const projections = await createUpgradeBefore(input).prepareProjections([]);
 
     expect(projections).toEqual({
       outcome: "failed",
-      error: { kind: "config-root-untracked", root: gone, settingsFile },
+      error: { kind: "config-root-untracked", root: gone, settingsFile: versionOneSettingsFile },
     });
   });
 
@@ -456,7 +461,7 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const files = PACKAGE_FILES;
     assert(areRepoPaths(files));
-    const { pkgFile, settingsFile } = files;
+    const { pkgFile, versionOneSettingsFile } = files;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -473,7 +478,7 @@ describe("createUpgradeBefore", () => {
       installRoot,
       inspected: { outcome: "failed", error: failures },
       pkgFile,
-      settingsFile,
+      versionOneSettingsFile,
       edition: firstEdition.value,
       loops: loops.value,
     });
@@ -496,7 +501,7 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const projections = MEASURED_FILES;
     assert(areRepoPaths(projections));
-    const { pkgFile, settingsFile, rootFile } = projections;
+    const { pkgFile, versionOneSettingsFile, rootFile } = projections;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -509,7 +514,7 @@ describe("createUpgradeBefore", () => {
         value: createInspection({ rootFile, pkgFile, loops: loops.value }),
       },
       pkgFile,
-      settingsFile,
+      versionOneSettingsFile,
       edition: firstEdition.value,
       loops: loops.value,
     });
@@ -534,7 +539,7 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const projections = MEASURED_FILES;
     assert(areRepoPaths(projections));
-    const { pkgFile, settingsFile, rootFile } = projections;
+    const { pkgFile, versionOneSettingsFile, rootFile } = projections;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -547,7 +552,7 @@ describe("createUpgradeBefore", () => {
         value: createInspection({ rootFile, pkgFile, loops: loops.value }),
       },
       pkgFile,
-      settingsFile,
+      versionOneSettingsFile,
       edition: firstEdition.value,
       loops: loops.value,
     });
@@ -579,7 +584,7 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const projections = MEASURED_FILES;
     assert(areRepoPaths(projections));
-    const { pkgFile, settingsFile, rootFile } = projections;
+    const { pkgFile, versionOneSettingsFile, rootFile } = projections;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -592,7 +597,7 @@ describe("createUpgradeBefore", () => {
         value: createInspection({ rootFile, pkgFile, loops: loops.value }),
       },
       pkgFile,
-      settingsFile,
+      versionOneSettingsFile,
       edition: firstEdition.value,
       loops: loops.value,
     });
@@ -621,7 +626,7 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const projections = MEASURED_FILES;
     assert(areRepoPaths(projections));
-    const { pkgFile, settingsFile, rootFile } = projections;
+    const { pkgFile, versionOneSettingsFile, rootFile } = projections;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -634,7 +639,7 @@ describe("createUpgradeBefore", () => {
         value: createInspection({ rootFile, pkgFile, loops: loops.value }),
       },
       pkgFile,
-      settingsFile,
+      versionOneSettingsFile,
       edition: firstEdition.value,
       loops: loops.value,
     });
@@ -669,7 +674,7 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
-    const { projectionFile, settingsFile } = files;
+    const { projectionFile } = files;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -678,7 +683,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
     });
-    const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
+    const input = createBeforeInput({ read, ...roots, ...files });
     const versionTwoImports = { text: VERSION_TWO_TEXT, droppedNamespaces: ["hone-cd2"] };
     const mapImportsToVersionTwo = vi
       .fn<typeof input.projection.mapImportsToVersionTwo>()
@@ -726,7 +731,7 @@ describe("createUpgradeBefore", () => {
       packageConfig: "packages/a/eslint.config.mjs",
     };
     assert(areRepoPaths(paths));
-    const { projectionFile, settingsFile, packageRoot, packageConfig } = paths;
+    const { projectionFile, versionOneSettingsFile, packageRoot, packageConfig } = paths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -736,7 +741,7 @@ describe("createUpgradeBefore", () => {
       read: () => ({ outcome: "ok", value: { ...selected, eslintConfigRoots: [packageRoot] } }),
       ...UPGRADE_ROOTS,
       projectionFile,
-      settingsFile,
+      versionOneSettingsFile,
     });
     const mapImportsToVersionTwo = vi
       .fn<typeof input.projection.mapImportsToVersionTwo>()
@@ -782,10 +787,9 @@ describe("createUpgradeBefore", () => {
   it("names the ESLint runner when the engine cannot map a version 1 projection's imports", async () => {
     const roots = UPGRADE_ROOTS;
     assert(areAbsolutePaths(roots));
-    const { repoRoot, installRoot } = roots;
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
-    const { projectionFile, settingsFile } = files;
+    const { projectionFile } = files;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -794,7 +798,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
     });
-    const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
+    const input = createBeforeInput({ read, ...roots, ...files });
     const failure = {
       kind: "tool-failed",
       detail: {
@@ -831,11 +835,11 @@ describe("createUpgradeBefore", () => {
     const { repoRoot, installRoot } = roots;
     const files = {
       projectionFile: "disciplines.eslint.mjs",
-      settingsFile: "hone.config.json",
+      versionOneSettingsFile: "disciplines.json",
       kept: "src/kept.ts",
     };
     assert(areRepoPaths(files));
-    const { projectionFile, settingsFile, kept } = files;
+    const { projectionFile, kept } = files;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -844,7 +848,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
     });
-    const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
+    const input = createBeforeInput({ read, ...roots, ...files });
     const eslintCarveOut = {
       kind: "file-carve-out",
       clause: loops.value,
@@ -887,10 +891,8 @@ describe("createUpgradeBefore", () => {
   it("names the ESLint runner when the engine cannot project version 1", async () => {
     const roots = UPGRADE_ROOTS;
     assert(areAbsolutePaths(roots));
-    const { repoRoot, installRoot } = roots;
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
-    const { projectionFile, settingsFile } = files;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -899,7 +901,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
     });
-    const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
+    const input = createBeforeInput({ read, ...roots, ...files });
     const failure = {
       kind: "tool-failed",
       detail: { kind: "unconverted", text: "the projectionFile could not be written" },
@@ -926,10 +928,8 @@ describe("createUpgradeBefore", () => {
   it("projects nothing, asking the engine nothing, when version 1 runs no clause on ESLint", async () => {
     const roots = UPGRADE_ROOTS;
     assert(areAbsolutePaths(roots));
-    const { repoRoot, installRoot } = roots;
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
-    const { projectionFile, settingsFile } = files;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -939,7 +939,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: { ...selection, bindings: [] },
     });
-    const input = createBeforeInput({ read, repoRoot, installRoot, projectionFile, settingsFile });
+    const input = createBeforeInput({ read, ...roots, ...files });
     const before = createUpgradeBefore(input);
 
     const prepared = await before.prepareProjections([]);
@@ -952,7 +952,7 @@ describe("createUpgradeBefore", () => {
     assert(areAbsolutePaths(UPGRADE_ROOTS));
     const files = { ...UPGRADE_FILES, ...PACKAGE_FILES };
     assert(areRepoPaths(files));
-    const { projectionFile, settingsFile, pkgFile } = files;
+    const { projectionFile, pkgFile } = files;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
@@ -962,7 +962,7 @@ describe("createUpgradeBefore", () => {
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
     });
-    const input = createBeforeInput({ read, ...UPGRADE_ROOTS, projectionFile, settingsFile });
+    const input = createBeforeInput({ read, ...UPGRADE_ROOTS, ...files });
     const parseExceptionEntries = vi
       .fn<typeof input.check.exceptionEntryParser.parseExceptionEntries>()
       .mockReturnValue({ records: [], invalid: [] });

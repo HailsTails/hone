@@ -113,7 +113,11 @@ export type ProofRefusalBeforeRemoval = (
     }
   | { readonly kind: "removal-refused"; readonly failure: OutsideRoot }
   | { readonly kind: "write-refused"; readonly failure: ProofWriteFailure }
-  | { readonly kind: "team-layout-unreadable"; readonly failure: UpgradeReadFailure }
+  | {
+      readonly kind: "team-layout-unreadable";
+      readonly namesFiles: readonly RepoPath[];
+      readonly failure: UpgradeReadFailure;
+    }
   | { readonly kind: "version-two-run-failed"; readonly failure: ProofRunFailure }
   | { readonly kind: "directives-name-no-check"; readonly directives: readonly MisnamedRuleId[] }
   | {

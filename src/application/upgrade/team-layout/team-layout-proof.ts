@@ -65,6 +65,7 @@ export const runTeamLayoutProof = async (
   if (versionOne.outcome === "failed") {
     return refused({
       kind: "team-layout-unreadable",
+      namesFiles: request.plan.namesFiles,
       failure: versionOne.error,
       unrestored: rolledBackWrites({ effects: request.effects, writes: writes.value }),
       removedByVersionOne: [],

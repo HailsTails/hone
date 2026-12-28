@@ -8,11 +8,6 @@
     },
     {
       "answers": "text-past-its-reader#parse-or-stringify",
-      "file": "src/application/upgrade/team-layout/team-layout-plan.ts",
-      "findings": 1
-    },
-    {
-      "answers": "text-past-its-reader#parse-or-stringify",
       "file": "src/domain/rule-set/upgrade/clause-address.ts",
       "findings": 2
     },

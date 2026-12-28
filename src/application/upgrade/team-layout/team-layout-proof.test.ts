@@ -5,6 +5,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createMemberClauseIndex } from "../../../domain/rule-set/upgrade/clause-address.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -19,19 +20,22 @@ const WRITTEN = "/repo/acme/rules/principles/acme.md";
 
 const PRINCIPLES_FOLDER = "/repo/acme/rules/principles";
 
-const LAYOUT_FILE = "acme/rules/principles/acme.md";
-
-const REMOVED_FILE = "acme/rules/ACME-1/discipline.json";
-
-const LAYOUT_FOLDER = "acme/rules/ACME-1";
+const LAYOUT_PATHS = {
+  namesFile: "acme/version-two-names.json",
+  file: "acme/rules/principles/acme.md",
+  removed: "acme/rules/ACME-1/discipline.json",
+  folder: "acme/rules/ACME-1",
+} as const;
 
 const CONFIG_FILE = "hone.config.json";
 
 const createPlan = (request: {
+  readonly namesFile: RepoPath;
   readonly file: RepoPath;
   readonly removed: RepoPath;
   readonly folder: RepoPath;
 }): TeamLayoutProofRequest["plan"] => ({
+  namesFiles: [request.namesFile],
   files: [{ file: request.file, text: "# acme\n" }],
   removed: [request.removed],
   folders: [request.folder],
@@ -99,12 +103,7 @@ describe("runTeamLayoutProof", () => {
     assert(written.outcome === "ok");
     const principlesFolder = createAbsoluteRoot(PRINCIPLES_FOLDER);
     assert(principlesFolder.outcome === "ok");
-    const file = createRepoPath(LAYOUT_FILE);
-    assert(file.outcome === "ok");
-    const removed = createRepoPath(REMOVED_FILE);
-    assert(removed.outcome === "ok");
-    const folder = createRepoPath(LAYOUT_FOLDER);
-    assert(folder.outcome === "ok");
+    assert(areRepoPaths(LAYOUT_PATHS));
     const config = createRepoPath(CONFIG_FILE);
     assert(config.outcome === "ok");
     const carried = { ...CARRIED, written: [config.value] };
@@ -120,14 +119,14 @@ describe("runTeamLayoutProof", () => {
       queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: { apply, undo },
       repoRoot: repo.value,
-      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
+      plan: createPlan(LAYOUT_PATHS),
       readVersionOneAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
       runProof,
     });
 
     expect(proven).toEqual({
       outcome: "ok",
-      value: { ...CARRIED, written: [LAYOUT_FILE, CONFIG_FILE] },
+      value: { ...CARRIED, written: [LAYOUT_PATHS.file, CONFIG_FILE] },
     });
   });
 
@@ -138,12 +137,7 @@ describe("runTeamLayoutProof", () => {
     assert(written.outcome === "ok");
     const principlesFolder = createAbsoluteRoot(PRINCIPLES_FOLDER);
     assert(principlesFolder.outcome === "ok");
-    const file = createRepoPath(LAYOUT_FILE);
-    assert(file.outcome === "ok");
-    const removed = createRepoPath(REMOVED_FILE);
-    assert(removed.outcome === "ok");
-    const folder = createRepoPath(LAYOUT_FOLDER);
-    assert(folder.outcome === "ok");
+    assert(areRepoPaths(LAYOUT_PATHS));
     const config = createRepoPath(CONFIG_FILE);
     assert(config.outcome === "ok");
     const carried = { ...CARRIED, written: [config.value] };
@@ -159,7 +153,7 @@ describe("runTeamLayoutProof", () => {
       queries: createQueries({ written: written.value, principlesFolder: principlesFolder.value }),
       effects: { apply, undo },
       repoRoot: repo.value,
-      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
+      plan: createPlan(LAYOUT_PATHS),
       readVersionOneAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
       runProof,
     });
@@ -182,12 +176,7 @@ describe("runTeamLayoutProof", () => {
     assert(written.outcome === "ok");
     const principlesFolder = createAbsoluteRoot(PRINCIPLES_FOLDER);
     assert(principlesFolder.outcome === "ok");
-    const file = createRepoPath(LAYOUT_FILE);
-    assert(file.outcome === "ok");
-    const removed = createRepoPath(REMOVED_FILE);
-    assert(removed.outcome === "ok");
-    const folder = createRepoPath(LAYOUT_FOLDER);
-    assert(folder.outcome === "ok");
+    assert(areRepoPaths(LAYOUT_PATHS));
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([
       {
         written: "file-created",
@@ -207,7 +196,7 @@ describe("runTeamLayoutProof", () => {
         undo,
       },
       repoRoot: repo.value,
-      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
+      plan: createPlan(LAYOUT_PATHS),
       readVersionOneAfterWriting: () => ({ outcome: "failed", error: loadFailure }),
       runProof,
     });
@@ -218,6 +207,7 @@ describe("runTeamLayoutProof", () => {
         stopped: "refused",
         failure: {
           kind: "team-layout-unreadable",
+          namesFiles: ["acme/version-two-names.json"],
           failure: loadFailure,
           unrestored: [
             {
@@ -244,12 +234,7 @@ describe("runTeamLayoutProof", () => {
     const principlesFolder = createAbsoluteRoot(PRINCIPLES_FOLDER);
     assert(principlesFolder.outcome === "ok");
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
-    const file = createRepoPath(LAYOUT_FILE);
-    assert(file.outcome === "ok");
-    const removed = createRepoPath(REMOVED_FILE);
-    assert(removed.outcome === "ok");
-    const folder = createRepoPath(LAYOUT_FOLDER);
-    assert(folder.outcome === "ok");
+    assert(areRepoPaths(LAYOUT_PATHS));
     const config = createRepoPath(CONFIG_FILE);
     assert(config.outcome === "ok");
 
@@ -262,7 +247,7 @@ describe("runTeamLayoutProof", () => {
         undo,
       },
       repoRoot: repo.value,
-      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
+      plan: createPlan(LAYOUT_PATHS),
       readVersionOneAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
       runProof: vi.fn<TeamLayoutProofRequest["runProof"]>().mockResolvedValue({
         outcome: "failed",
@@ -297,12 +282,7 @@ describe("runTeamLayoutProof", () => {
     assert(repo.outcome === "ok");
     const written = createAbsoluteRoot(WRITTEN);
     assert(written.outcome === "ok");
-    const file = createRepoPath(LAYOUT_FILE);
-    assert(file.outcome === "ok");
-    const removed = createRepoPath(REMOVED_FILE);
-    assert(removed.outcome === "ok");
-    const folder = createRepoPath(LAYOUT_FOLDER);
-    assert(folder.outcome === "ok");
+    assert(areRepoPaths(LAYOUT_PATHS));
     const apply = vi.fn<ProofEffects["apply"]>();
     const runProof = vi.fn<TeamLayoutProofRequest["runProof"]>();
 
@@ -321,7 +301,7 @@ describe("runTeamLayoutProof", () => {
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: repo.value,
-      plan: createPlan({ file: file.value, removed: removed.value, folder: folder.value }),
+      plan: createPlan(LAYOUT_PATHS),
       readVersionOneAfterWriting: () => ({ outcome: "ok", value: VERSION_ONE }),
       runProof,
     });
