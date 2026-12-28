@@ -173,7 +173,7 @@ it("reports a confined global called or constructed, directly or through a named
     },
   ]);
   const source =
-    "fetch(url);\nnew WebSocket(url);\nglobalThis.fetch(url);\nnew self.WebSocket(url);\nwindow.fetch(url);\nclient.fetch(url);\nconst read = (fetch: Fetch) => fetch(url);\nself.WebSocket;";
+    "fetch(url);\nnew WebSocket(url);\nglobalThis.fetch(url);\nnew self.WebSocket(url);\nwindow.fetch(url);\nclient.fetch(url);\nconst read = (fetch: Fetch) => fetch(url);\nself.WebSocket;\nmake(url);\nconst send = (self: Client) => self.fetch(url);";
   assert(parsed.outcome === "ok");
 
   const prepared = check.createPreparedCheck({
@@ -271,13 +271,5 @@ describe("mapSpecifierToParty", () => {
     const named = mapSpecifierToParty({ builtIns, specifier });
 
     expect(named).toBe(party);
-  });
-
-  it("names a node specifier by its bare name under the node scheme alone", () => {
-    const specifier = "node:sqlite";
-
-    const named = mapSpecifierToParty({ builtIns: { kind: "node-scheme" }, specifier });
-
-    expect(named).toBe("sqlite");
   });
 });

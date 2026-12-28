@@ -7,7 +7,12 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import { mapSpecifierToPackageListing } from "../../../../../domain/runner/package-listing.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import type { LayerRole } from "../../../../../domain/settings/conventions.ts";
-import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../toolchain/typescript-parse.ts";
+import type {
+  Identifier,
+  SyntaxApi,
+  SyntaxNode,
+  SyntaxTree,
+} from "../toolchain/typescript-parse.ts";
 import { readCheckSetting } from "./check-setting.ts";
 import { builtInImportOf, mapSpecifierToBareNodeName } from "./node-built-in-import.ts";
 import { sourceValueLookupOf } from "./source-bindings.ts";
@@ -26,19 +31,21 @@ export type Party =
     }
   | { readonly kind: "call"; readonly receiver: string; readonly members: readonly string[] }
   | { readonly kind: "global-call"; readonly names: readonly string[] }
-  | {
-      readonly kind: "global-invocation";
-      readonly names: readonly string[];
-      readonly receivers: readonly string[];
-    };
+  | GlobalInvocation;
 
-export type ConfinedBuiltIns =
-  | { readonly kind: "node-scheme" }
-  | {
-      readonly kind: "listed";
-      readonly names: readonly string[];
-      readonly schemeOnly: readonly string[];
-    };
+export type GlobalInvocation = {
+  readonly kind: "global-invocation";
+  readonly names: readonly string[];
+  readonly receivers: readonly string[];
+};
+
+export type ListedBuiltIns = {
+  readonly kind: "listed";
+  readonly names: readonly string[];
+  readonly schemeOnly: readonly string[];
+};
+
+export type ConfinedBuiltIns = { readonly kind: "node-scheme" } | ListedBuiltIns;
 
 type Site = {
   readonly syntaxApi: SyntaxApi;
@@ -188,10 +195,10 @@ const readCall = (site: Site, party: Extract<Party, { kind: "call" }>): SyntaxNo
     : undefined;
 };
 
-const readGlobalInvocation = (
+export const readGlobalInvocation = (
   { syntaxApi, node, declarationsOf }: Site,
-  party: Extract<Party, { kind: "global-invocation" }>,
-): SyntaxNode | undefined => {
+  party: GlobalInvocation,
+): Identifier | undefined => {
   if (!syntaxApi.isCallExpression(node) && !syntaxApi.isNewExpression(node)) return undefined;
   const callee = node.expression;
   if (syntaxApi.isIdentifier(callee))
@@ -200,15 +207,17 @@ const readGlobalInvocation = (
       : undefined;
   if (!syntaxApi.isPropertyAccessExpression(callee)) return undefined;
   const receiver = callee.expression;
-  return party.names.includes(callee.name.text) &&
+  const { name } = callee;
+  return syntaxApi.isIdentifier(name) &&
+    party.names.includes(name.text) &&
     syntaxApi.isIdentifier(receiver) &&
     party.receivers.includes(receiver.text) &&
     declarationsOf(receiver).length === 0
-    ? callee.name
+    ? name
     : undefined;
 };
 
-export const readConfinedUse = (site: Site, party: Party): SyntaxNode | undefined => {
+const readUse = (site: Site, party: Party): SyntaxNode | undefined => {
   switch (party.kind) {
     case "global":
       return readGlobal(site, party.name);
@@ -257,11 +266,11 @@ const mapSpecifierToBuiltInConfinement = (request: {
 };
 
 export const mapSpecifierToParty = (request: {
-  readonly builtIns: ConfinedBuiltIns;
+  readonly builtIns: ListedBuiltIns;
   readonly specifier: string;
 }): string => {
   const { builtIns, specifier } = request;
-  return builtIns.kind === "listed" && builtIns.schemeOnly.includes(specifier)
+  return builtIns.schemeOnly.includes(specifier)
     ? specifier
     : mapSpecifierToBareNodeName(specifier);
 };
@@ -404,7 +413,7 @@ const createGlobalConfinement = (request: {
         const site = { syntaxApi, node, declarationsOf };
         active.forEach(({ party, bindings: reached }) => {
           if (reached.length === 0) return;
-          const use = readConfinedUse(site, party);
+          const use = readUse(site, party);
           if (use === undefined) return;
           const snippet = joinSnippetLines(use.getText(sourceFile));
           report({ bindings: reached, position: use.getStart(sourceFile), evidence: { snippet } });

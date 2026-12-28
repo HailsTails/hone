@@ -1,12 +1,12 @@
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import {
-  type ConfinedBuiltIns,
   type ConfinedModule,
+  type GlobalInvocation,
+  type ListedBuiltIns,
   mapSpecifierToConfinement,
   mapSpecifierToParty,
-  type Party,
-  readConfinedUse,
   readConfiguredParties,
+  readGlobalInvocation,
 } from "../../runner/pieces/confinement.ts";
 import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
 import { readUnboundRequireSpecifier } from "../../runner/pieces/node-built-in-import.ts";
@@ -15,7 +15,7 @@ import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
-const MACHINE_MODULES: ConfinedBuiltIns = {
+const MACHINE_MODULES: ListedBuiltIns = {
   kind: "listed",
   names: [
     "fs",
@@ -34,7 +34,7 @@ const MACHINE_MODULES: ConfinedBuiltIns = {
   ],
   schemeOnly: ["node:sqlite"],
 };
-const MACHINE_GLOBALS: Party = {
+const MACHINE_GLOBALS: GlobalInvocation = {
   kind: "global-invocation",
   names: ["fetch", "WebSocket", "EventSource", "XMLHttpRequest"],
   receivers: ["globalThis", "window", "self"],
@@ -44,7 +44,7 @@ type ReadDeclarations = (node: SyntaxNode) => readonly SyntaxNode[];
 type SiteRequest = {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
-  readonly declarationsOf: ReadDeclarations;
+  readonly readDeclarations: ReadDeclarations;
 };
 type MachineSite =
   | { readonly kind: "import"; readonly specifier: string; readonly node: SyntaxNode }
@@ -70,7 +70,7 @@ const mapImportToLoadKind = (request: {
 };
 
 const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined => {
-  const { syntaxApi, node, declarationsOf } = request;
+  const { syntaxApi, node, readDeclarations } = request;
   if (syntaxApi.isImportDeclaration(node))
     return mapImportToLoadKind(request) === "type-only" ? undefined : node.moduleSpecifier;
   if (syntaxApi.isImportEqualsDeclaration(node))
@@ -82,12 +82,15 @@ const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined 
     return mapNodeToModuleMock({ syntaxApi, node: node.parent, receiver: "vi" }) === undefined
       ? node.arguments[0]
       : undefined;
-  return readUnboundRequireSpecifier({ syntaxApi, call: node, declarationsOf });
+  return readUnboundRequireSpecifier({ syntaxApi, call: node, declarationsOf: readDeclarations });
 };
 
 const mapNodeToGlobalName = (request: SiteRequest): string | undefined => {
-  const use = readConfinedUse(request, MACHINE_GLOBALS);
-  return use !== undefined && request.syntaxApi.isIdentifier(use) ? use.text : undefined;
+  const { syntaxApi, node, readDeclarations } = request;
+  return readGlobalInvocation(
+    { syntaxApi, node, declarationsOf: readDeclarations },
+    MACHINE_GLOBALS,
+  )?.text;
 };
 
 const mapNodeToMachineSite = (request: SiteRequest): MachineSite | undefined => {
@@ -178,7 +181,7 @@ export const check: WalkerPiece = {
           value: {
             kind: "syntax",
             createObservers: ({ sourceFile, createAnchor }) => {
-              const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
+              const readDeclarations = sourceValueLookupOf({ syntaxApi, sourceFile });
               const sites: MachineSite[] = [];
               const mocked = new Set<string>();
               const stubbed = new Set<string>();
@@ -188,7 +191,7 @@ export const check: WalkerPiece = {
                   if (mockedName !== undefined) mocked.add(mockedName);
                   const stubbedName = mapNodeToStubbedGlobalName({ syntaxApi, node });
                   if (stubbedName !== undefined) stubbed.add(stubbedName);
-                  const site = mapNodeToMachineSite({ syntaxApi, node, declarationsOf });
+                  const site = mapNodeToMachineSite({ syntaxApi, node, readDeclarations });
                   if (site !== undefined) sites.push(site);
                 },
                 readHits: () =>
