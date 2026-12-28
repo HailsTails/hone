@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "integration-heavy-suite#cases-over-bindings",
+      "file": "delivery/packaging/type-declarations/consumer-types.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "integration-heavy-suite#cases-over-bindings",
+      "file": "src/composition/eslint-checks-conformance.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "integration-heavy-suite#cases-over-bindings",
+      "file": "src/composition/settings-pair.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "integration-heavy-suite#cases-over-bindings",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "integration-heavy-suite#cases-over-bindings",
+      "file": "src/testing-named-checks.integration.test.ts",
+      "findings": 1
+    }
+  ]
+}
