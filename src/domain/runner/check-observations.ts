@@ -2,6 +2,7 @@ import type { Anchor } from "../finding/anchor.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { ReportedSpecifics } from "../language-layer/specifics.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { JudgingCasing } from "../settings/judging-casing.ts";
 import type { CheckBinding } from "./check-binding.ts";
 import type { Remedy, ScriptOptionCause } from "./runner-result-types.ts";
 
@@ -69,6 +70,6 @@ type BoundCheck = Pick<CheckBinding, "ruleSet">;
 
 export type BoundCheckMeasurement = CheckMeasurement & BoundCheck;
 
-export type BoundCheckHit = CheckHit & BoundCheck;
+export type BoundCheckHit = CheckHit & BoundCheck & { readonly judgedBy?: JudgingCasing };
 
 export type BoundCheckException = CheckNativeException & BoundCheck;

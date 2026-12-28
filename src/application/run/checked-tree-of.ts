@@ -19,6 +19,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { RepositoryFailure } from "../../domain/repository/repository-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
+import type { ScopedFolder } from "../../domain/settings/scoped-folders.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
@@ -32,6 +33,7 @@ type TreeRequest = {
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
   readonly eslintConfigRoots: readonly RepoPath[];
+  readonly scopedFolders: readonly ScopedFolder[];
   readonly settingsFile: RepoPath;
 };
 
@@ -42,9 +44,9 @@ const presenceOf = (
     path: request.path.join({ segments: [request.repoRoot, request.trackedPath] }),
   });
 
-const trackedFolderOf = (request: {
+const mapFolderToTracking = (request: {
   readonly folder: RepoPath;
-  readonly tracked: readonly RepoPath[];
+  readonly tracked: readonly string[];
 }): "tracked" | "untracked" =>
   request.tracked.some((trackedPath) => trackedPath.startsWith(`${request.folder}/`))
     ? "tracked"
@@ -81,6 +83,18 @@ const createUntrackedRoot = (request: {
   error: { kind: "config-root-untracked", ...request },
 });
 
+const createUntrackedScope = (
+  request: ScopedFolder & { readonly settingsFile: RepoPath },
+): { readonly outcome: "failed"; readonly error: RepositoryFailure } => ({
+  outcome: "failed",
+  error: {
+    kind: "convention-folder-untracked",
+    key: request.key,
+    folder: request.folder,
+    settingsFile: request.settingsFile,
+  },
+});
+
 const readHeldTree = (
   request: TreeRequest & {
     readonly listed: readonly RepoPath[];
@@ -105,7 +119,7 @@ const readHeldTree = (
     (folder) => exclusionOf({ path: folder, excluded: nestedRepositories }) === "checked",
   );
   const untracked = declaredConfigRoots.find(
-    (folder) => trackedFolderOf({ folder, tracked }) === "untracked",
+    (folder) => mapFolderToTracking({ folder, tracked }) === "untracked",
   );
   return untracked === undefined
     ? {
@@ -145,6 +159,13 @@ export const readCheckedTree = (
   }
   const listed = mapListedEntriesToPaths({ entries: entries.value });
   const unheldNames = mapListedEntriesToUnheldNames({ entries: entries.value });
+  const trackedNames = [...listed, ...unheldNames];
+  const untrackedScope = request.scopedFolders.find(
+    ({ folder }) => mapFolderToTracking({ folder, tracked: trackedNames }) === "untracked",
+  );
+  if (untrackedScope !== undefined) {
+    return createUntrackedScope({ ...untrackedScope, settingsFile: request.settingsFile });
+  }
   const included = listed.filter(
     (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
   );
@@ -161,7 +182,7 @@ export const readCheckedTree = (
     ? readHeldTree({
         ...request,
         listed,
-        trackedNames: [...listed, ...unheldNames],
+        trackedNames,
         included,
         nestedRepositories,
       })

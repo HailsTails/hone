@@ -73,6 +73,7 @@ const readSelectionAndTree = (request: {
     excluded: read.value.excluded,
     fixtures: [],
     eslintConfigRoots: read.value.eslintConfigRoots,
+    scopedFolders: [],
     settingsFile: request.settingsFile,
   });
   return tree.outcome === "failed"

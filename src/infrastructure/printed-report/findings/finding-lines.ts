@@ -41,6 +41,7 @@ import type {
   ScriptOptionCause,
   UnresolvedReference,
 } from "../../../domain/runner/runner-result-types.ts";
+import type { JudgingCasing } from "../../../domain/settings/judging-casing.ts";
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
@@ -61,11 +62,25 @@ const mapFindingToAlsoWrittenInText = (request: { readonly finding: CheckFinding
     ? ""
     : mapOtherWritersToText(request.finding.alsoWrittenIn);
 
+const mapCasingToChoicesText = (casing: JudgingCasing): string =>
+  casing.reach === "files"
+    ? `files in ${casing.casings.join(" or ")}`
+    : `${Object.entries(casing.casings)
+        .map(([kind, casings]) => `${kind} in ${casings.join(" or ")}`)
+        .join(", ")}, any other kind in Hone's default`;
+
+const mapFindingToJudgedByText = (request: { readonly finding: CheckFinding }): string => {
+  const { judgedBy } = request.finding;
+  return judgedBy === undefined
+    ? ""
+    : ` judged by: casing of ${judgedBy.folder}, ${mapCasingToChoicesText(judgedBy)}`;
+};
+
 const createLocatedText = (request: {
   readonly site: CheckSite;
   readonly finding: CheckFinding;
 }): string =>
-  `${mapCheckSiteToText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}${mapFindingToAlsoWrittenInText(request)}`;
+  `${mapCheckSiteToText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}${mapFindingToAlsoWrittenInText(request)}${mapFindingToJudgedByText(request)}`;
 
 type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
 

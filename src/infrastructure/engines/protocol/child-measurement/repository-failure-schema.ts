@@ -25,6 +25,12 @@ export const repositoryFailureSchema = z.discriminatedUnion("kind", [
     root: repoPathSchema,
     settingsFile: repoPathSchema,
   }),
+  z.strictObject({
+    kind: z.literal("convention-folder-untracked"),
+    key: z.literal("casing"),
+    folder: repoPathSchema,
+    settingsFile: repoPathSchema,
+  }),
 ]);
 
 export const isGitFailedDetailSchemaEqual: Equal<

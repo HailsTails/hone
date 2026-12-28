@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { RepositoryFailure } from "../../../domain/repository/repository-failure.ts";
 import { mapRepositoryFailureToFields } from "./repository-failure-fields.ts";
 
@@ -37,6 +38,24 @@ describe("mapRepositoryFailureToFields", () => {
       "config-root-untracked",
       "packages/gone:",
       "an eslintConfigRoots entry is a folder git tracks files under outside every excluded path, spelled exactly as git spells it; fix or remove it in config/hone.config.json",
+    ]);
+  });
+
+  it("words convention-folder-untracked with the folder, its key and the settings file the run read", () => {
+    const paths = { folder: "packages/gone", settingsFile: "config/hone.config.json" };
+    assert(areRepoPaths(paths));
+    const failure: RepositoryFailure = {
+      kind: "convention-folder-untracked",
+      key: "casing",
+      ...paths,
+    };
+
+    const worded = mapRepositoryFailureToFields({ failure });
+
+    expect(worded).toEqual([
+      "convention-folder-untracked",
+      "packages/gone:",
+      expect.stringMatching(/\bcasing\b.*\bconfig\/hone\.config\.json$/u),
     ]);
   });
 });

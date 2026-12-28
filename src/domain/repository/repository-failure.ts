@@ -1,3 +1,4 @@
+import type { FolderScopedKey } from "../settings/scoped-folders.ts";
 import type { GitFailure } from "./git-failure.ts";
 import type { PushRefusal } from "./push-refusal.ts";
 import type { RepoPath } from "./repo-path-types.ts";
@@ -10,5 +11,11 @@ export type RepositoryFailure =
   | {
       readonly kind: "config-root-untracked";
       readonly root: RepoPath;
+      readonly settingsFile: RepoPath;
+    }
+  | {
+      readonly kind: "convention-folder-untracked";
+      readonly key: FolderScopedKey;
+      readonly folder: RepoPath;
       readonly settingsFile: RepoPath;
     };

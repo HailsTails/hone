@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../repository/repo-path.ts";
+import { areRepoPaths } from "../repository/repo-paths.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import {
   createRunLoadFailure,
@@ -319,6 +320,20 @@ describe("createRunLoadFailure, a failure the repository owns", () => {
         settingsFile: settingsFile.value,
       },
     });
+  });
+
+  it("tags an untracked convention folder as the repository's", () => {
+    const paths = { folder: "packages/gone", settingsFile: "hone.config.json" };
+    assert(areRepoPaths(paths));
+    const source: RunLoadFailureSource = {
+      kind: "convention-folder-untracked",
+      key: "casing",
+      ...paths,
+    };
+
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual({ context: "repository", failure: source });
   });
 });
 

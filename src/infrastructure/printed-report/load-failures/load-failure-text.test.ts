@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import {
   mapLoadFailureToDetail,
@@ -27,6 +28,20 @@ describe("mapLoadFailureToText", () => {
 
     expect(failureText).toMatch(/^load failure: config-root-untracked packages\/Web: [^\n]+\n$/u);
   });
+
+  it("prints a convention folder git tracks no file under", () => {
+    const paths = { folder: "packages/Web", settingsFile: "hone.config.json" };
+    assert(areRepoPaths(paths));
+
+    const failureText = mapLoadFailureToText({
+      failure: { kind: "convention-folder-untracked", key: "casing", ...paths },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: convention-folder-untracked packages\/Web: [^\n]+\n$/u,
+    );
+  });
+
   it("prints one line naming the kind and its detail", () => {
     const failureText = mapLoadFailureToText({
       failure: {
