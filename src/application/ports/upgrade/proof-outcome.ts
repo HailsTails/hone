@@ -5,7 +5,8 @@ import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RecordLine } from "../../../domain/records/upgrade/records-mapping.ts";
 import type { UpgradeDrop } from "../../../domain/records/upgrade/upgrade-refusal.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { UpgradeReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
+import type { VersionOneProjectionFailure } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/upgrade/clause-address-types.ts";
@@ -97,12 +98,12 @@ export type ProofRefusalBeforeRemoval = (
   | { readonly kind: "plan-refused"; readonly refusal: PlanRefusal }
   | { readonly kind: "version-one-run-failed"; readonly failure: ProofRunFailure }
   | { readonly kind: "version-one-uncovered"; readonly clauses: readonly ClauseAddress[] }
-  | { readonly kind: "version-one-project-failed"; readonly failure: UpgradeLoadFailure }
+  | { readonly kind: "version-one-project-failed"; readonly failure: VersionOneProjectionFailure }
   | { readonly kind: "unplaceable-path"; readonly file: RepoPath }
   | {
       readonly kind: "version-one-imports-unmapped";
       readonly file: RepoPath;
-      readonly failure: UpgradeLoadFailure;
+      readonly failure: VersionOneProjectionFailure;
     }
   | {
       readonly kind: "dropped-namespace-named";
@@ -112,7 +113,7 @@ export type ProofRefusalBeforeRemoval = (
     }
   | { readonly kind: "removal-refused"; readonly failure: OutsideRoot }
   | { readonly kind: "write-refused"; readonly failure: ProofWriteFailure }
-  | { readonly kind: "team-layout-unreadable"; readonly failure: UpgradeLoadFailure }
+  | { readonly kind: "team-layout-unreadable"; readonly failure: UpgradeReadFailure }
   | { readonly kind: "version-two-run-failed"; readonly failure: ProofRunFailure }
   | { readonly kind: "directives-name-no-check"; readonly directives: readonly MisnamedRuleId[] }
   | {

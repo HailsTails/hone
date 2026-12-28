@@ -341,19 +341,22 @@ describe("createCommandHandler", () => {
       failure: {
         kind: "version-one-run-failed",
         failure: {
-          kind: "load-failed",
+          kind: "pass-failed",
           failure: {
-            kind: "runner-failed",
-            mechanism: "eslint",
-            failures: [
-              {
-                kind: "toolchain-shadowed",
-                packageName: "eslint",
-                location:
-                  "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone/node_modules/eslint/lib/api.js",
-                installRoot: "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone",
-              },
-            ],
+            kind: "version-one-unloaded",
+            failure: {
+              kind: "runner-failed",
+              mechanism: "eslint",
+              failures: [
+                {
+                  kind: "toolchain-shadowed",
+                  packageName: "eslint",
+                  location:
+                    "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone/node_modules/eslint/lib/api.js",
+                  installRoot: "/repo/node_modules/.pnpm/hone/node_modules/@hailstails/hone",
+                },
+              ],
+            },
           },
         },
         unrestored: [],

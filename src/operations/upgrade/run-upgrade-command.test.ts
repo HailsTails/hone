@@ -48,7 +48,7 @@ import {
   type ToolUpgradeCatalogue,
   type UpgradeCatalogue,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
-import type { UpgradeLoadFailure } from "../../domain/report/upgrade/version-one-load-failure.ts";
+import type { FileUnreadable } from "../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../domain/repository/absolute-paths.ts";
@@ -89,7 +89,11 @@ const TEAM_PATHS = {
   versionOneFile: "acme/rules/ACME-1/discipline.json",
 };
 
-const SELECTION_ABSENT: UpgradeLoadFailure = { kind: "selection-absent", repo: "/repo" };
+const SETTINGS_UNREADABLE: FileUnreadable = {
+  kind: "file-unreadable",
+  path: "/repo/disciplines.json",
+  detail: "EACCES",
+};
 
 const SETTINGS_READ: ReturnType<RunSettingsOf> = {
   outcome: "ok",
@@ -513,13 +517,13 @@ describe("runUpgrade", () => {
         git,
         runSettingsOf: vi
           .fn<RunSettingsOf>()
-          .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT }),
+          .mockReturnValue({ outcome: "failed", error: SETTINGS_UNREADABLE }),
       }),
     );
 
     expect(upgrade).toEqual({
       outcome: "failed",
-      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+      error: { stopped: "load-failed", failure: SETTINGS_UNREADABLE },
     });
     expect(git.trackedEntries).not.toHaveBeenCalled();
   });
@@ -607,14 +611,14 @@ describe("runUpgrade", () => {
           vendor: vendor.value,
           versionOneSettings: versionOneSettings.value,
         },
-        readToolCatalogue: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+        readToolCatalogue: () => ({ outcome: "failed", error: SETTINGS_UNREADABLE }),
         recordsOnDiskOf,
       }),
     );
 
     expect(upgrade).toEqual({
       outcome: "failed",
-      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+      error: { stopped: "load-failed", failure: SETTINGS_UNREADABLE },
     });
     expect(recordsOnDiskOf).not.toHaveBeenCalled();
   });
@@ -640,7 +644,7 @@ describe("runUpgrade", () => {
     });
     const versionOneReadOf = vi.fn<VersionOneReadOf>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "version-one-unreadable", failure: SELECTION_ABSENT },
+      error: { kind: "version-one-unreadable", failure: SETTINGS_UNREADABLE },
     });
 
     const upgrade = await runUpgrade(
@@ -662,7 +666,7 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: {
         stopped: "refused",
-        failure: { kind: "version-one-unreadable", failure: SELECTION_ABSENT },
+        failure: { kind: "version-one-unreadable", failure: SETTINGS_UNREADABLE },
       },
     });
   });
@@ -694,14 +698,14 @@ describe("runUpgrade", () => {
           vendor: vendor.value,
           versionOneSettings: versionOneSettings.value,
         },
-        versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+        versionOneTeamLayoutsOf: () => ({ outcome: "failed", error: SETTINGS_UNREADABLE }),
         proofOf,
       }),
     );
 
     expect(upgrade).toEqual({
       outcome: "failed",
-      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+      error: { stopped: "load-failed", failure: SETTINGS_UNREADABLE },
     });
     expect(proofOf).not.toHaveBeenCalled();
   });
@@ -747,14 +751,14 @@ describe("runUpgrade", () => {
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
         importsRewriterOf: vi
           .fn<UpgradeInput["importsRewriterOf"]>()
-          .mockResolvedValue({ outcome: "failed", error: SELECTION_ABSENT }),
+          .mockResolvedValue({ outcome: "failed", error: SETTINGS_UNREADABLE }),
         proofOf,
       }),
     );
 
     expect(upgrade).toEqual({
       outcome: "failed",
-      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+      error: { stopped: "load-failed", failure: SETTINGS_UNREADABLE },
     });
     expect(proofOf).not.toHaveBeenCalled();
   });
@@ -1068,7 +1072,7 @@ describe("runUpgrade", () => {
         command: {
           ...command,
           selectionRepositoryOf: () => ({
-            read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+            read: () => ({ outcome: "failed", error: SETTINGS_UNREADABLE }),
           }),
         },
         ports: { ...PORTS, versionOneProjectionOf },
@@ -1112,7 +1116,7 @@ describe("runUpgrade", () => {
           ...command,
           fileText: { read: vi.fn(), exists: () => "absent", write },
           selectionRepositoryOf: () => ({
-            read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+            read: () => ({ outcome: "failed", error: SETTINGS_UNREADABLE }),
           }),
         },
         ports: { ...PORTS, versionOneProjectionOf },
@@ -1134,7 +1138,7 @@ describe("runUpgrade", () => {
       removed: [],
       outcome: {
         outcome: "failed",
-        error: { kind: "project-failed", failure: SELECTION_ABSENT },
+        error: { kind: "project-failed", failure: SETTINGS_UNREADABLE },
       },
     });
     expect(write.mock.calls).toEqual([[{ path: projection.value, text: "projected" }]]);
@@ -1174,7 +1178,7 @@ describe("runUpgrade", () => {
         command: {
           ...command,
           selectionRepositoryOf: () => ({
-            read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+            read: () => ({ outcome: "failed", error: SETTINGS_UNREADABLE }),
           }),
         },
         ports: {
@@ -1195,7 +1199,7 @@ describe("runUpgrade", () => {
       text: "export default [];\n",
     });
 
-    expect(mapped).toEqual({ outcome: "failed", error: SELECTION_ABSENT });
+    expect(mapped).toEqual({ outcome: "failed", error: SETTINGS_UNREADABLE });
     expect(mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 
@@ -1958,7 +1962,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
 
     const versionOneTeamLayoutsOf = vi
       .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
-      .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
+      .mockReturnValue({ outcome: "failed", error: SETTINGS_UNREADABLE });
 
     const upgraded = await runUpgrade(
       createUpgradeInput({
@@ -1981,7 +1985,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     });
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+      error: { stopped: "load-failed", failure: SETTINGS_UNREADABLE },
     });
   });
 

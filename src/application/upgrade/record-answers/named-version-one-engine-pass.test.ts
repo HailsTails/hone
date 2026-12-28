@@ -665,6 +665,58 @@ describe("createNamedVersionOneEnginePass", () => {
     });
   });
 
+  it("refuses naming the projection when an ESLint config stops including it", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const roots = { repoRoot: REPO, installRoot: INSTALL } as const;
+    assert(areAbsolutePaths(roots));
+    const projectionFile = createRepoPath("disciplines.eslint.mjs");
+    assert(projectionFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { eslintInput } = createPassFixtures({
+      loops: loops.value,
+      installRoot: roots.installRoot,
+    });
+    const report: NamedEngineRun = {
+      ...ESLINT_REPORT,
+      projection: "not-included",
+      projectionFile: projectionFile.value,
+      cause: { kind: "eslint-file-outside-projection" },
+    };
+    const pass = createNamedVersionOneEnginePass({
+      ...eslintInput,
+      ...roots,
+      readPiece: vi
+        .fn()
+        .mockReturnValue({ outcome: "ok", value: createWalkerPiece(firstEdition.value) }),
+      checkProjection: vi.fn().mockResolvedValue({
+        outcome: "ok",
+        value: { ...PROJECTION, projectionFile: projectionFile.value },
+      }),
+      measureVersionOne: vi
+        .fn<NamedVersionOnePassRequest["measureVersionOne"]>()
+        .mockResolvedValue({ outcome: "ok", value: { report, unappliedSlices: [] } }),
+      engine: {
+        load: vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
+          outcome: "ok",
+          value: { run: vi.fn(), project: async () => ({ outcome: "ok", value: [] }) },
+        }),
+      },
+    });
+
+    const found = await pass.findingsFor({ records: [] });
+
+    expect(found).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "projection-not-current",
+        file: projectionFile.value,
+        state: "not-included",
+      },
+    });
+  });
+
   it("measures a selected ESLint check through the loaded engine", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");

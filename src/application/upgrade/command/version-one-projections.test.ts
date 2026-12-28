@@ -1,6 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { VersionOneProjectionFailure } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -213,7 +213,7 @@ describe("createRepositoryVersionOneProjections", () => {
     const projectionFile = createAbsoluteRoot(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
     const recorded = createRecorded(projectionFile.value);
-    const failure: UpgradeLoadFailure = {
+    const failure: VersionOneProjectionFailure = {
       kind: "git-failed",
       detail: {
         kind: "git-failed",

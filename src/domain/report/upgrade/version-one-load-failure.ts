@@ -21,35 +21,52 @@ export type VersionOneRuleSetInvalid = {
 
 export type VersionOneCatalogueReadFailure = CatalogueReadFailure | VersionOneRuleSetInvalid;
 
-export type VersionOneRunFault =
-  | { readonly kind: "records-in-both-layouts"; readonly path: string; readonly folder: string }
-  | {
-      readonly kind: "records-unsplittable";
-      readonly path: string;
-      readonly fault: RecordsSplitFault;
-    }
-  | {
-      readonly kind: "duplicate-clause";
-      readonly address: string;
-      readonly prefixedAddress: string;
-    }
+export type RecordsInBothLayouts = {
+  readonly kind: "records-in-both-layouts";
+  readonly path: string;
+  readonly folder: string;
+};
+
+export type RecordsUnsplittable = {
+  readonly kind: "records-unsplittable";
+  readonly path: string;
+  readonly fault: RecordsSplitFault;
+};
+
+export type DuplicateClause = {
+  readonly kind: "duplicate-clause";
+  readonly address: string;
+  readonly prefixedAddress: string;
+};
+
+export type ClauseSelectionFault =
   | { readonly kind: "unknown-discipline"; readonly address: string }
   | { readonly kind: "unknown-clause"; readonly address: string }
   | { readonly kind: "judgement-clause-selected"; readonly address: string }
   | { readonly kind: "judgement-clause-listed"; readonly address: string }
   | { readonly kind: "runner-missing"; readonly mechanism: EngineId }
-  | { readonly kind: "selection-absent"; readonly repo: string }
-  | {
-      readonly kind: "runner-failed";
-      readonly mechanism: EngineId;
-      readonly failures: RunnerFailures;
-    }
   | {
       readonly kind: "mechanism-not-allowed";
       readonly address: string;
       readonly mechanism: EngineId;
     }
   | { readonly kind: "piece-missing"; readonly address: string; readonly mechanism: EngineId };
+
+export type SelectionAbsent = { readonly kind: "selection-absent"; readonly repo: string };
+
+export type VersionOneRunnerFailed = {
+  readonly kind: "runner-failed";
+  readonly mechanism: EngineId;
+  readonly failures: RunnerFailures;
+};
+
+export type VersionOneRunFault =
+  | RecordsInBothLayouts
+  | RecordsUnsplittable
+  | DuplicateClause
+  | ClauseSelectionFault
+  | SelectionAbsent
+  | VersionOneRunnerFailed;
 
 export type VersionOneLoadFailure =
   | VersionOneFileMalformed

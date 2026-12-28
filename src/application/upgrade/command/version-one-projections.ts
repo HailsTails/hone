@@ -1,4 +1,4 @@
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { VersionOneProjectionFailure } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -13,7 +13,7 @@ import {
 } from "../proof/version-one-projections-reading.ts";
 
 export type VersionOneProject = () => Promise<
-  Result<readonly ProjectionWrite[], UpgradeLoadFailure>
+  Result<readonly ProjectionWrite[], VersionOneProjectionFailure>
 >;
 
 export type VersionOneProjectionsRequest = {

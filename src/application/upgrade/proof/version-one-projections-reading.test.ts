@@ -234,7 +234,7 @@ describe("createVersionOneProjectionsReading", () => {
       writes: vi.fn<VersionOneProjectionSources["writes"]>().mockReturnValue(recorded),
       project: vi.fn<VersionOneProjectionSources["project"]>().mockResolvedValue({
         outcome: "failed",
-        error: { kind: "unexpected-error", detail: "disk full" },
+        error: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
       }),
       teamConfigsOf: vi.fn<VersionOneProjectionSources["teamConfigsOf"]>(),
     };
@@ -249,7 +249,7 @@ describe("createVersionOneProjectionsReading", () => {
         outcome: "failed",
         error: {
           kind: "project-failed",
-          failure: { kind: "unexpected-error", detail: "disk full" },
+          failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
         },
       },
     });

@@ -19,7 +19,7 @@ import {
   type ToolUpgradeCatalogue,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
-import type { UpgradeLoadFailure } from "../../../domain/report/upgrade/version-one-load-failure.ts";
+import type { FileUnreadable } from "../../../domain/report/upgrade/version-one-read-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
@@ -547,7 +547,6 @@ const VERSION_ONE_PASSING = {
     doublyHeld: [],
     invalidRecords: [],
     unmeasured: [],
-    projectionProblems: [],
     assessment: [],
   },
 } as const;
@@ -1408,14 +1407,14 @@ describe("upgradeProof", () => {
     const layering = layeringAddress.value;
     const files = UPGRADE_FILES;
     assert(areRepoPaths(files));
-    const { carveOutFile, projection } = files;
-    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });
+    const carveOut = createCarveOut({ loops: loops.value, file: files.carveOutFile });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const original = 'import piece0 from "./cd2.eslint-plugin.js";\n';
-    const unmapped: UpgradeLoadFailure = {
-      kind: "unexpected-error",
-      detail: "no check draws on cd2",
+    const unmapped: FileUnreadable = {
+      kind: "file-unreadable",
+      path: "/repo/disciplines.json",
+      detail: "EACCES",
     };
     const mapImports = vi.fn<VersionOneImportsMapping>();
     mapImports.mockResolvedValueOnce({ outcome: "failed", error: unmapped });
@@ -1425,7 +1424,7 @@ describe("upgradeProof", () => {
 
     const proven = await upgradeProof({
       ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering, files }),
-      trackedPaths: [projection],
+      trackedPaths: [files.projection],
       mapVersionOneImports: mapImports,
       queries: {
         fileText: { read: () => ({ outcome: "ok", value: original }), exists: () => "present" },
@@ -2946,13 +2945,13 @@ describe("upgradeProof", () => {
           outcome: "failed",
           error: {
             kind: "project-failed",
-            failure: { kind: "unexpected-error", detail: "disk full" },
+            failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
           },
         },
       }),
       error: {
         kind: "version-one-project-failed",
-        failure: { kind: "unexpected-error", detail: "disk full" },
+        failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
         unrestored: [],
         removedByVersionOne: [],
       },
