@@ -193,6 +193,7 @@ const LOOPS_SETTINGS = {
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       fixtures: [],
+      vendored: [],
       casing: [],
     },
     declared: [],

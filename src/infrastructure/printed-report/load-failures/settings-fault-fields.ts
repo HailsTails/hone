@@ -60,4 +60,9 @@ export const SETTINGS_FAULT_FIELDS: FailureFieldsTable<SettingsFault, { readonly
       failure.folder,
       "is both a test folder and a fixture folder; a folder holds one role",
     ],
+    "vendored-folder-listed-twice": ({ failure }) => [
+      "vendored:",
+      failure.folder,
+      "is listed more than once; a folder has one vendored entry",
+    ],
   };

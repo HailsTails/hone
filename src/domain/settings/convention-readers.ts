@@ -35,9 +35,12 @@ const mapConventionToContents = (request: {
   readonly conventions: Pick<Conventions, ConventionRefusedWhenEmpty>;
 }): "empty" | "held" => {
   const { key, conventions } = request;
-  const held =
-    key === "layers" ? conventions.layers : conventions.fixtures.flatMap(({ names }) => names);
-  return held.length === 0 ? "empty" : "held";
+  const held = {
+    layers: conventions.layers,
+    fixtures: conventions.fixtures.flatMap(({ names }) => names),
+    vendored: conventions.vendored,
+  } satisfies Record<ConventionRefusedWhenEmpty, readonly unknown[]>;
+  return held[key].length === 0 ? "empty" : "held";
 };
 
 export const mapConventionReadersToSettingsOutcome = (request: {

@@ -4,6 +4,7 @@ import type { Edition } from "../rule-set/edition-types.ts";
 import type { FolderCasing } from "./casing.ts";
 import type { FolderFixtures } from "./folder-fixtures.ts";
 import { DEFAULT_TEST_FILES, type TestFiles } from "./test-files.ts";
+import type { VendoredFolder } from "./vendored.ts";
 
 export type GeneratedFiles = { readonly files: readonly string[]; readonly outsideParty: string };
 
@@ -33,6 +34,7 @@ export type Conventions = {
   readonly testFiles: TestFiles;
   readonly fixtures: readonly FolderFixtures[];
   readonly casing: readonly FolderCasing[];
+  readonly vendored: readonly VendoredFolder[];
 };
 
 type ConventionKeys = readonly [
@@ -41,6 +43,7 @@ type ConventionKeys = readonly [
   Extract<keyof Conventions, "testFiles">,
   Extract<keyof Conventions, "fixtures">,
   Extract<keyof Conventions, "casing">,
+  Extract<keyof Conventions, "vendored">,
 ];
 
 export type ConventionKey = ConventionKeys[number];
@@ -66,16 +69,22 @@ export const CONVENTION_KEYS: ConventionKeys = [
   "testFiles",
   "fixtures",
   "casing",
+  "vendored",
 ];
 
 type ConventionsRefusedWhenEmpty = readonly [
   Extract<ConventionKey, "layers">,
   Extract<ConventionKey, "fixtures">,
+  Extract<ConventionKey, "vendored">,
 ];
 
 export type ConventionRefusedWhenEmpty = ConventionsRefusedWhenEmpty[number];
 
-export const CONVENTIONS_REFUSED_WHEN_EMPTY: ConventionsRefusedWhenEmpty = ["layers", "fixtures"];
+export const CONVENTIONS_REFUSED_WHEN_EMPTY: ConventionsRefusedWhenEmpty = [
+  "layers",
+  "fixtures",
+  "vendored",
+];
 
 type EarlierFormKeys = readonly [
   Extract<ConventionKey, "testFiles">,
@@ -106,4 +115,5 @@ export const DEFAULT_CONVENTIONS: Conventions = {
   testFiles: DEFAULT_TEST_FILES,
   fixtures: [],
   casing: [],
+  vendored: [],
 };
