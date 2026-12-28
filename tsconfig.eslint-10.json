@@ -9,6 +9,7 @@
       "eslint-9/use-at-your-own-risk": [
         "./node_modules/eslint/lib/types/use-at-your-own-risk.d.ts"
       ],
+      "eslint-9/*": ["./delivery/architecture/eslint-outside-core.d.ts"],
       "typescript-eslint-parser-floor": [
         "./node_modules/@typescript-eslint/parser/dist/index.d.ts"
       ],
