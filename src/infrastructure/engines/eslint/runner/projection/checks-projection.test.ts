@@ -455,6 +455,71 @@ describe("createChecksProjectionText", () => {
     );
   });
 
+  it("gives a folder that names its own tests a block of its own beside the repository's", () => {
+    const paths = { web: "web" };
+    assert(areRepoPaths(paths));
+
+    const text = createChecksProjectionText({
+      kind: "mjs",
+      checksImport: CHECKS_IMPORT,
+      typedFiles: [],
+      sliceDirectory: undefined,
+      testFiles: {
+        suffixes: ["test"],
+        folders: [],
+        integrationSuffixes: [],
+        inFolders: [
+          { within: paths.web, suffixes: ["check"], folders: [], integrationSuffixes: [] },
+        ],
+      },
+      checks: [{ ...SKIPPED_TESTS, scope: "tests" }],
+      answered: [],
+    });
+
+    expect(text).toBe(
+      `import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{
+  name: "hone/checks/tests",
+  files: [
+    "**/*.test.{ts,tsx}",
+  ],
+  ignores: [
+    "**/*.d.ts",
+    "**/*.d.mts",
+    "**/*.d.cts",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/.git/**",
+    "vendor/**",
+    "web/**",
+  ],
+  rules: {
+    "hone/test-switched-off#skipped-tests": "error",
+  },
+},\n{
+  name: "hone/checks/tests/web",
+  files: [
+    "web/**/*.check.{ts,tsx}",
+  ],
+  ignores: [
+    "**/*.d.ts",
+    "**/*.d.mts",
+    "**/*.d.cts",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/.git/**",
+    "vendor/**",
+  ],
+  rules: {
+    "hone/test-switched-off#skipped-tests": "error",
+  },
+}];\n`,
+    );
+  });
+
   it("gives each folder its own options, outer folders first and before the answered files", () => {
     const paths = { ui: "web/ui", web: "web", answered: "web/debt.ts" };
     assert(areRepoPaths(paths));

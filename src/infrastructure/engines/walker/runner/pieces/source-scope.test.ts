@@ -8,14 +8,14 @@ describe("source-scope, the shared file classification as walker pieces import i
     const offered = { ...sourceScope };
 
     expect(offered).toStrictEqual({
-      fileRoleOf: sharedScope.fileRoleOf,
+      mapFileToRole: sharedScope.mapFileToRole,
       mapFileToCheckScopes: sharedScope.mapFileToCheckScopes,
       mapFileToFolderScope: sharedScope.mapFileToFolderScope,
       mapFileToScriptEligibility: sharedScope.mapFileToScriptEligibility,
       mapTestFileToKind: sharedScope.mapTestFileToKind,
-      testFileEligibility: sharedScope.testFileEligibility,
+      mapFileToTestEligibility: sharedScope.mapFileToTestEligibility,
       typeScriptSourceEligibility: sharedScope.typeScriptSourceEligibility,
-      typeScriptSourceKindOf: sharedScope.typeScriptSourceKindOf,
+      mapFileToSourceKind: sharedScope.mapFileToSourceKind,
     });
   });
 });

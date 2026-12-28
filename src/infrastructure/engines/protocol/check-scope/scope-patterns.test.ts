@@ -34,11 +34,13 @@ describe("createScopePatterns", () => {
 
     const patterns = createScopePatterns({ scope: "tests", testFiles, sliceDirectory: undefined });
 
-    expect(patterns).toStrictEqual({
-      reach: "patterns",
-      files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
-      ignores: ROOT_IGNORES,
-    });
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+        ignores: ROOT_IGNORES,
+      },
+    ]);
   });
 
   it("reaches tests in each declared test folder", () => {
@@ -50,11 +52,13 @@ describe("createScopePatterns", () => {
 
     const patterns = createScopePatterns({ scope: "tests", testFiles, sliceDirectory: undefined });
 
-    expect(patterns).toStrictEqual({
-      reach: "patterns",
-      files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"],
-      ignores: ROOT_IGNORES,
-    });
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"],
+        ignores: ROOT_IGNORES,
+      },
+    ]);
   });
 
   it("leaves integration tests out of unit tests, named alone or before a test suffix", () => {
@@ -66,16 +70,18 @@ describe("createScopePatterns", () => {
       sliceDirectory: undefined,
     });
 
-    expect(patterns).toStrictEqual({
-      reach: "patterns",
-      files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
-      ignores: [
-        ...ROOT_IGNORES,
-        "**/*.integration.{ts,tsx}",
-        "**/*.integration.test.{ts,tsx}",
-        "**/*.integration.spec.{ts,tsx}",
-      ],
-    });
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+        ignores: [
+          ...ROOT_IGNORES,
+          "**/*.integration.{ts,tsx}",
+          "**/*.integration.test.{ts,tsx}",
+          "**/*.integration.spec.{ts,tsx}",
+        ],
+      },
+    ]);
   });
 
   it("names an integration suffix that is also a test suffix only before a test suffix", () => {
@@ -91,15 +97,17 @@ describe("createScopePatterns", () => {
       sliceDirectory: undefined,
     });
 
-    expect(patterns).toStrictEqual({
-      reach: "patterns",
-      files: ["**/*.test.{ts,tsx}", "**/*.integration.{ts,tsx}"],
-      ignores: [
-        ...ROOT_IGNORES,
-        "**/*.integration.test.{ts,tsx}",
-        "**/*.integration.integration.{ts,tsx}",
-      ],
-    });
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.test.{ts,tsx}", "**/*.integration.{ts,tsx}"],
+        ignores: [
+          ...ROOT_IGNORES,
+          "**/*.integration.test.{ts,tsx}",
+          "**/*.integration.integration.{ts,tsx}",
+        ],
+      },
+    ]);
   });
 
   it("reaches production as every TypeScript source outside test folders and test suffixes of any TypeScript extension", () => {
@@ -115,11 +123,13 @@ describe("createScopePatterns", () => {
       sliceDirectory: undefined,
     });
 
-    expect(patterns).toStrictEqual({
-      reach: "patterns",
-      files: ["**/*.{ts,tsx,mts,cts}"],
-      ignores: [...ROOT_IGNORES, "**/__tests__/**", "**/*.test.{ts,tsx,mts,cts}"],
-    });
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.{ts,tsx,mts,cts}"],
+        ignores: [...ROOT_IGNORES, "**/__tests__/**", "**/*.test.{ts,tsx,mts,cts}"],
+      },
+    ]);
   });
 
   it("leaves the root vendor ignore out of a slice below the root", () => {
@@ -132,11 +142,13 @@ describe("createScopePatterns", () => {
       sliceDirectory: sliceDirectory.value,
     });
 
-    expect(patterns).toStrictEqual({
-      reach: "patterns",
-      files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
-      ignores: NESTED_IGNORES,
-    });
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+        ignores: NESTED_IGNORES,
+      },
+    ]);
   });
 
   it("reaches every .ts or .tsx file as a test in a slice inside a test folder", () => {
@@ -150,11 +162,13 @@ describe("createScopePatterns", () => {
       sliceDirectory: sliceDirectory.value,
     });
 
-    expect(patterns).toStrictEqual({
-      reach: "patterns",
-      files: ["**/*.{ts,tsx}"],
-      ignores: NESTED_IGNORES,
-    });
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.{ts,tsx}"],
+        ignores: NESTED_IGNORES,
+      },
+    ]);
   });
 
   it("reaches no production file in a slice inside a test folder", () => {
@@ -168,7 +182,7 @@ describe("createScopePatterns", () => {
       sliceDirectory: sliceDirectory.value,
     });
 
-    expect(patterns).toStrictEqual({ reach: "nothing" });
+    expect(patterns).toStrictEqual([]);
   });
 
   it("reaches nothing in a slice inside a root vendor folder", () => {
@@ -181,7 +195,7 @@ describe("createScopePatterns", () => {
       sliceDirectory: sliceDirectory.value,
     });
 
-    expect(patterns).toStrictEqual({ reach: "nothing" });
+    expect(patterns).toStrictEqual([]);
   });
 
   it("reaches nothing in a slice inside a generated folder", () => {
@@ -194,7 +208,7 @@ describe("createScopePatterns", () => {
       sliceDirectory: sliceDirectory.value,
     });
 
-    expect(patterns).toStrictEqual({ reach: "nothing" });
+    expect(patterns).toStrictEqual([]);
   });
 
   it("escapes glob characters in a declared folder and suffix", () => {
@@ -206,15 +220,154 @@ describe("createScopePatterns", () => {
 
     const patterns = createScopePatterns({ scope: "tests", testFiles, sliceDirectory: undefined });
 
-    expect(patterns).toStrictEqual({
-      reach: "patterns",
-      files: [String.raw`**/\(tests\)/**/*.{ts,tsx}`, String.raw`**/*.t\+st.{ts,tsx}`],
-      ignores: ROOT_IGNORES,
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: [String.raw`**/\(tests\)/**/*.{ts,tsx}`, String.raw`**/*.t\+st.{ts,tsx}`],
+        ignores: ROOT_IGNORES,
+      },
+    ]);
+  });
+});
+
+describe("createScopePatterns where a folder names its own tests", () => {
+  it.each([
+    {
+      scope: "tests",
+      root: { files: ["**/*.test.{ts,tsx}"], ignores: [...ROOT_IGNORES, "web/**"] },
+      web: {
+        files: ["web/**/suites/**/*.{ts,tsx}", "web/**/*.check.{ts,tsx}"],
+        ignores: ROOT_IGNORES,
+      },
+    },
+    {
+      scope: "unit-tests",
+      root: { files: ["**/*.test.{ts,tsx}"], ignores: [...ROOT_IGNORES, "web/**"] },
+      web: {
+        files: ["web/**/suites/**/*.{ts,tsx}", "web/**/*.check.{ts,tsx}"],
+        ignores: [...ROOT_IGNORES, "web/**/*.slow.{ts,tsx}", "web/**/*.slow.check.{ts,tsx}"],
+      },
+    },
+    {
+      scope: "production",
+      root: {
+        files: ["**/*.{ts,tsx,mts,cts}"],
+        ignores: [...ROOT_IGNORES, "web/**", "**/*.test.{ts,tsx,mts,cts}"],
+      },
+      web: {
+        files: ["web/**/*.{ts,tsx,mts,cts}"],
+        ignores: [...ROOT_IGNORES, "web/**/suites/**", "web/**/*.check.{ts,tsx,mts,cts}"],
+      },
+    },
+  ] as const)(
+    "reaches $scope in that folder by its names, and elsewhere by the repository's",
+    (row) => {
+      const paths = { web: "web" };
+      assert(areRepoPaths(paths));
+      const testFiles: TestFiles = {
+        suffixes: ["test"],
+        folders: [],
+        integrationSuffixes: [],
+        inFolders: [
+          {
+            within: paths.web,
+            suffixes: ["check"],
+            folders: ["suites"],
+            integrationSuffixes: ["slow"],
+          },
+        ],
+      };
+
+      const patterns = createScopePatterns({
+        scope: row.scope,
+        testFiles,
+        sliceDirectory: undefined,
+      });
+
+      expect(patterns).toStrictEqual([
+        { within: ".", ...row.root },
+        { within: "web", ...row.web },
+      ]);
+    },
+  );
+
+  it("reaches no production file in a folder that is itself a test folder", () => {
+    const paths = { suites: "web/suites" };
+    assert(areRepoPaths(paths));
+    const testFiles: TestFiles = {
+      ...DEFAULT_TEST_FILES,
+      inFolders: [
+        { within: paths.suites, suffixes: ["check"], folders: ["suites"], integrationSuffixes: [] },
+      ],
+    };
+
+    const patterns = createScopePatterns({
+      scope: "production",
+      testFiles,
+      sliceDirectory: undefined,
     });
+
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.{ts,tsx,mts,cts}"],
+        ignores: [
+          ...ROOT_IGNORES,
+          "web/suites/**",
+          "**/*.test.{ts,tsx,mts,cts}",
+          "**/*.spec.{ts,tsx,mts,cts}",
+        ],
+      },
+    ]);
+  });
+
+  it("reaches nothing in a folder that is generated", () => {
+    const paths = { dist: "web/dist" };
+    assert(areRepoPaths(paths));
+    const testFiles: TestFiles = {
+      ...DEFAULT_TEST_FILES,
+      inFolders: [
+        { within: paths.dist, suffixes: ["check"], folders: [], integrationSuffixes: [] },
+      ],
+    };
+
+    const patterns = createScopePatterns({ scope: "tests", testFiles, sliceDirectory: undefined });
+
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+        ignores: [...ROOT_IGNORES, "web/dist/**"],
+      },
+    ]);
   });
 });
 
 describe("createTestPatterns", () => {
+  it("names a folder's tests by its own names, and leaves that folder out of the repository's", () => {
+    const paths = { web: "web" };
+    assert(areRepoPaths(paths));
+    const testFiles: TestFiles = {
+      suffixes: ["test"],
+      folders: [],
+      integrationSuffixes: [],
+      inFolders: [
+        { within: paths.web, suffixes: ["check"], folders: ["suites"], integrationSuffixes: [] },
+      ],
+    };
+
+    const patterns = createTestPatterns({ testFiles, sliceDirectory: undefined });
+
+    expect(patterns).toStrictEqual([
+      { within: ".", files: ["**/*.test.{ts,tsx,mts,cts}"], ignores: ["web/**"] },
+      {
+        within: "web",
+        files: ["web/**/suites/**", "web/**/*.check.{ts,tsx,mts,cts}"],
+        ignores: [],
+      },
+    ]);
+  });
+
   it("names test folders and suffixes of any TypeScript extension, and no other folder", () => {
     const testFiles: TestFiles = {
       suffixes: ["test"],
@@ -224,7 +377,9 @@ describe("createTestPatterns", () => {
 
     const patterns = createTestPatterns({ testFiles, sliceDirectory: undefined });
 
-    expect(patterns).toStrictEqual(["**/__tests__/**", "**/*.test.{ts,tsx,mts,cts}"]);
+    expect(patterns).toStrictEqual([
+      { within: ".", files: ["**/__tests__/**", "**/*.test.{ts,tsx,mts,cts}"], ignores: [] },
+    ]);
   });
 
   it("names every file in a slice inside a test folder", () => {
@@ -238,7 +393,9 @@ describe("createTestPatterns", () => {
 
     const patterns = createTestPatterns({ testFiles, sliceDirectory: slice.value });
 
-    expect(patterns).toStrictEqual(["**/*.{ts,tsx,mts,cts}"]);
+    expect(patterns).toStrictEqual([
+      { within: ".", files: ["**/*.{ts,tsx,mts,cts}"], ignores: [] },
+    ]);
   });
 });
 

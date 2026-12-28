@@ -1,6 +1,6 @@
 import { sourceBindingsPerFile } from "../../runner/pieces/source-bindings.ts";
 import {
-  testFileEligibility,
+  mapFileToTestEligibility,
   typeScriptSourceEligibility,
 } from "../../runner/pieces/source-scope.ts";
 import { calleeRootOf } from "../../runner/pieces/syntax-callee-root.ts";
@@ -122,7 +122,7 @@ const mapNodeToTestPlacement = (request: TestContext): TestPlacement => {
 const mapSourceToVitestAssertions = ({
   syntaxApi,
   sourceFile,
-}: Omit<SyntaxVisit, "node">): VitestAssertions =>
+}: Pick<SyntaxVisit, "syntaxApi" | "sourceFile">): VitestAssertions =>
   new Map(
     sourceFile.statements.flatMap((statement) => {
       if (!syntaxApi.isImportDeclaration(statement)) return [];
@@ -180,7 +180,7 @@ export const check: WalkerPiece = {
     const mapVisitToVitestAssertions = ({
       syntaxApi,
       sourceFile,
-    }: Omit<SyntaxVisit, "node">): VitestAssertions => {
+    }: Pick<SyntaxVisit, "syntaxApi" | "sourceFile">): VitestAssertions => {
       const imports =
         sourceImports.get(sourceFile) ?? mapSourceToVitestAssertions({ syntaxApi, sourceFile });
       sourceImports.set(sourceFile, imports);
@@ -191,14 +191,14 @@ export const check: WalkerPiece = {
       found: (visit) => {
         const target = mapCallToAssertionTarget(visit);
         if (target === undefined) return undefined;
-        const { syntaxApi, sourceFile } = visit;
+        const { file, syntaxApi, sourceFile } = visit;
         const context = {
           ...visit,
           ...target,
           bindingsOf: (): TypeChecker => fileBindingsOf({ syntaxApi, sourceFile }),
         };
-        const eligibility = testFileEligibility({
-          file: sourceFile.fileName,
+        const eligibility = mapFileToTestEligibility({
+          file,
           testFiles: request.repository.testFiles,
         });
         const globalSite = mapTargetToGlobalSite({ ...context, eligibility });

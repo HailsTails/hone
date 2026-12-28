@@ -1,16 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
+import { isRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import {
-  fileRoleOf,
+  mapFileToRole,
   mapFileToCheckReach,
   mapFileToCheckScopes,
   mapFileToFolderScope,
   mapFileToScriptEligibility,
   mapTestFileToKind,
-  testFileEligibility,
+  mapFileToTestEligibility,
   typeScriptSourceEligibility,
-  typeScriptSourceKindOf,
+  mapFileToSourceKind,
 } from "./source-scope.ts";
 
 describe("mapFileToFolderScope", () => {
@@ -38,7 +40,7 @@ describe("mapFileToFolderScope", () => {
   });
 });
 
-describe("fileRoleOf", () => {
+describe("mapFileToRole", () => {
   it.each([
     {
       file: "src/order.test.ts",
@@ -99,7 +101,35 @@ describe("fileRoleOf", () => {
       role: "source",
     },
   ] as const)("names $file a $role file under $testFiles", ({ file, testFiles, role }) => {
-    const roleAgain = fileRoleOf({ file, testFiles });
+    assert(isRepoPath(file));
+
+    const roleAgain = mapFileToRole({ file, testFiles });
+
+    expect(roleAgain).toBe(role);
+  });
+
+  it.each([
+    { file: "web/order.check.ts", role: "test" },
+    { file: "web/suites/order.ts", role: "test" },
+    { file: "web/order.test.ts", role: "source" },
+    { file: "web/__tests__/order.ts", role: "source" },
+    { file: "api/order.test.ts", role: "test" },
+    { file: "api/order.check.ts", role: "source" },
+  ])("names $file a $role file where web names its own tests", ({ file, role }) => {
+    const paths = { file, web: "web" };
+    assert(areRepoPaths(paths));
+
+    const roleAgain = mapFileToRole({
+      file: paths.file,
+      testFiles: {
+        suffixes: ["test"],
+        folders: ["__tests__"],
+        integrationSuffixes: [],
+        inFolders: [
+          { within: paths.web, suffixes: ["check"], folders: ["suites"], integrationSuffixes: [] },
+        ],
+      },
+    });
 
     expect(roleAgain).toBe(role);
   });
@@ -133,13 +163,36 @@ describe("mapTestFileToKind", () => {
       kind: "unit",
     },
   ] as const)("names $file a $kind test", ({ file, testFiles, kind }) => {
+    assert(isRepoPath(file));
+
     const kindAgain = mapTestFileToKind({ file, testFiles });
+
+    expect(kindAgain).toBe(kind);
+  });
+
+  it.each([
+    { file: "web/order.slow.check.ts", kind: "integration" },
+    { file: "web/order.integration.check.ts", kind: "unit" },
+    { file: "api/order.integration.test.ts", kind: "integration" },
+  ])("names $file a $kind test where web names its own tests", ({ file, kind }) => {
+    const paths = { file, web: "web" };
+    assert(areRepoPaths(paths));
+
+    const kindAgain = mapTestFileToKind({
+      file: paths.file,
+      testFiles: {
+        ...DEFAULT_TEST_FILES,
+        inFolders: [
+          { within: paths.web, suffixes: ["check"], folders: [], integrationSuffixes: ["slow"] },
+        ],
+      },
+    });
 
     expect(kindAgain).toBe(kind);
   });
 });
 
-describe("testFileEligibility", () => {
+describe("mapFileToTestEligibility", () => {
   it.each([
     { file: "src/order.test.ts", expected: "eligible" },
     { file: "src/order.test.tsx", expected: "eligible" },
@@ -153,7 +206,9 @@ describe("testFileEligibility", () => {
     { file: "src/__tests__/order.ts", expected: "skipped" },
     { file: "node_modules/order.test.ts", expected: "skipped" },
   ])("scopes $file as $expected under the default test files", ({ file, expected }) => {
-    const eligibility = testFileEligibility({ file, testFiles: DEFAULT_TEST_FILES });
+    assert(isRepoPath(file));
+
+    const eligibility = mapFileToTestEligibility({ file, testFiles: DEFAULT_TEST_FILES });
 
     expect(eligibility).toBe(expected);
   });
@@ -165,7 +220,9 @@ describe("testFileEligibility", () => {
     { file: "src/__tests__/order.mts", expected: "skipped" },
     { file: "src/order.test.ts", expected: "skipped" },
   ])("scopes $file as $expected under declared test files", ({ file, expected }) => {
-    const eligibility = testFileEligibility({
+    assert(isRepoPath(file));
+
+    const eligibility = mapFileToTestEligibility({
       file,
       testFiles: {
         suffixes: ["spec"],
@@ -194,7 +251,9 @@ const TYPESCRIPT_SOURCES = [
 
 describe("TypeScript source eligibility", () => {
   it.each(TYPESCRIPT_SOURCES)("classifies $file as $kind", ({ file, kind }) => {
-    const sourceKind = typeScriptSourceKindOf({ file, testFiles: DEFAULT_TEST_FILES });
+    assert(isRepoPath(file));
+
+    const sourceKind = mapFileToSourceKind({ file, testFiles: DEFAULT_TEST_FILES });
 
     expect(sourceKind).toBe(kind);
   });
@@ -237,6 +296,8 @@ describe("mapFileToCheckScopes", () => {
     { file: "src/route.d.ts", scopes: [] },
     { file: "src/route.js", scopes: [] },
   ])("places $file in $scopes", ({ file, scopes }) => {
+    assert(isRepoPath(file));
+
     const placed = mapFileToCheckScopes({ file, testFiles: DEFAULT_TEST_FILES });
 
     expect(placed).toStrictEqual(scopes);
@@ -254,6 +315,8 @@ describe("mapFileToCheckReach", () => {
     { file: "src/route.ts", scope: "production", reach: "reached" },
     { file: "src/route.d.ts", scope: "production", reach: "outside" },
   ] as const)("finds $file $reach by a check scoped to $scope", ({ file, scope, reach }) => {
+    assert(isRepoPath(file));
+
     const found = mapFileToCheckReach({ file, testFiles: DEFAULT_TEST_FILES, scope });
 
     expect(found).toBe(reach);

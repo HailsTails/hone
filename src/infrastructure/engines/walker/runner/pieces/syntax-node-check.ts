@@ -5,6 +5,7 @@ import { sourceSnippetOf } from "./source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
 
 export type SyntaxVisit = {
+  readonly file: RepoPath;
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
   readonly sourceFile: SyntaxTree;
@@ -34,7 +35,7 @@ export const createSyntaxNodeCheck = (request: {
                   const hits: PieceHit[] = [];
                   return {
                     readNode: ({ node }) => {
-                      const sight = request.found({ syntaxApi, node, sourceFile });
+                      const sight = request.found({ file, syntaxApi, node, sourceFile });
                       if (sight === undefined) return;
                       const anchor = createAnchor({ position: sight.at.getStart(sourceFile) });
                       hits.push(

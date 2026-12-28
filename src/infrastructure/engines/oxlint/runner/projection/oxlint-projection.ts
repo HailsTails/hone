@@ -107,24 +107,17 @@ const createScopedOverrides = (request: {
   [...Map.groupBy(request.rules, ({ binding }) => binding.scope)]
     .flatMap(([scope, rules]) => {
       if (scope === undefined) return [];
-      const patterns = createScopePatterns({
+      const enabled = Object.fromEntries(
+        rules.map(({ rule }) => [rule.id, createEnabledRule({ rule })]),
+      );
+      return createScopePatterns({
         scope,
         testFiles: request.testFiles,
         sliceDirectory: request.sliceDirectory,
-      });
-      if (patterns.reach === "nothing") return [];
-      return [
-        {
-          scope,
-          override: {
-            files: patterns.files,
-            excludeFiles: patterns.ignores,
-            rules: Object.fromEntries(
-              rules.map(({ rule }) => [rule.id, createEnabledRule({ rule })]),
-            ),
-          },
-        },
-      ];
+      }).map(({ files, ignores }) => ({
+        scope,
+        override: { files, excludeFiles: ignores, rules: enabled },
+      }));
     })
     .toSorted((left, right) => CHECK_SCOPES.indexOf(left.scope) - CHECK_SCOPES.indexOf(right.scope))
     .map(({ override }) => override);
@@ -164,12 +157,11 @@ const createFilteredOverrides = (request: {
   const filtered = request.rules.filter(({ rule }) => rule.leavesOut !== undefined);
   return filtered.length === 0
     ? []
-    : [
-        {
-          files: createTestPatterns(request),
-          rules: Object.fromEntries(filtered.map(({ rule }) => [rule.id, "off"] as const)),
-        },
-      ];
+    : createTestPatterns(request).map(({ files, ignores }) => ({
+        files,
+        ...(ignores.length === 0 ? {} : { excludeFiles: ignores }),
+        rules: Object.fromEntries(filtered.map(({ rule }) => [rule.id, "off"] as const)),
+      }));
 };
 
 const createUnjudgedOverrides = (request: {

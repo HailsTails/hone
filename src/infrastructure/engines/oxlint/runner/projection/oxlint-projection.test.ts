@@ -4,7 +4,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
-import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
+import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createScopePatterns } from "../../../protocol/check-scope/scope-patterns.ts";
@@ -400,18 +400,18 @@ describe("createOxlintProjection", () => {
     assert(areRepoPaths(paths));
     const { config, projectionFile } = paths;
 
-    const tests = createScopePatterns({
+    const [tests] = createScopePatterns({
       scope: "tests",
       testFiles: DEFAULT_TEST_FILES,
       sliceDirectory: undefined,
     });
-    const unitTests = createScopePatterns({
+    const [unitTests] = createScopePatterns({
       scope: "unit-tests",
       testFiles: DEFAULT_TEST_FILES,
       sliceDirectory: undefined,
     });
-    assert(tests.reach === "patterns");
-    assert(unitTests.reach === "patterns");
+    assert(tests !== undefined);
+    assert(unitTests !== undefined);
 
     const projection = createOxlintProjection({
       tsconfigs: new Map(),
@@ -632,6 +632,94 @@ describe("createOxlintProjection", () => {
         },
       ],
     });
+  });
+
+  it("gives a folder that names its own tests its own override of a scoped rule", () => {
+    const paths = { config: ".oxlintrc.json", file: "hone.oxlint.json", web: "web" };
+    assert(areRepoPaths(paths));
+    const { config, file } = paths;
+    const testFiles: TestFiles = {
+      ...DEFAULT_TEST_FILES,
+      inFolders: [{ within: paths.web, suffixes: ["check"], folders: [], integrationSuffixes: [] }],
+    };
+    const [root, web] = createScopePatterns({
+      scope: "tests",
+      testFiles,
+      sliceDirectory: undefined,
+    });
+    assert(root !== undefined);
+    assert(web !== undefined);
+
+    const projection = createOxlintProjection({
+      tsconfigs: new Map(),
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory: undefined, config, file, files: [], unchecked: [] },
+      rules: [
+        {
+          rule: { kind: "native", id: "eslint/max-params", options: [] },
+          binding: { ...PARAMETER_COUNT_BINDING, edition: FIRST_EDITION, scope: "tests" },
+        },
+      ],
+      answers: [],
+      testFiles,
+      generated: [],
+    });
+
+    const rules = { "eslint/max-params": ["error"] };
+    expect(projection.config.overrides).toEqual([
+      { files: ["**/*.{ts,tsx,mts,cts}"], rules: { "eslint/max-params": "off" } },
+      { files: root.files, excludeFiles: root.ignores, rules },
+      { files: web.files, excludeFiles: web.ignores, rules },
+    ]);
+  });
+
+  it("gives a folder that names its own tests its own override of a rule tests are left out of", () => {
+    const paths = { config: ".oxlintrc.json", file: "hone.oxlint.json", web: "web" };
+    assert(areRepoPaths(paths));
+    const { config, file } = paths;
+    const assigned = { kind: "typed", id: "typescript/no-unsafe-assignment", options: [] } as const;
+
+    const projection = createOxlintProjection({
+      tsconfigs: new Map(),
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      root: "/repo",
+      installRoot: "/install",
+      scope: { directory: undefined, config, file, files: [], unchecked: [] },
+      rules: [
+        {
+          rule: { ...assigned, leavesOut: "asymmetric-matchers" },
+          binding: { ...FLOATING_PROMISES_BINDING, edition: FIRST_EDITION },
+        },
+      ],
+      answers: [],
+      testFiles: {
+        suffixes: ["test"],
+        folders: [],
+        integrationSuffixes: [],
+        inFolders: [
+          { within: paths.web, suffixes: ["check"], folders: [], integrationSuffixes: [] },
+        ],
+      },
+      generated: [],
+    });
+
+    expect(projection.config.overrides).toEqual([
+      {
+        files: ["**/*.{ts,tsx,mts,cts}"],
+        rules: { "typescript/no-unsafe-assignment": ["error"] },
+      },
+      {
+        files: ["**/*.test.{ts,tsx,mts,cts}"],
+        excludeFiles: ["web/**"],
+        rules: { "typescript/no-unsafe-assignment": "off" },
+      },
+      {
+        files: ["web/**/*.check.{ts,tsx,mts,cts}"],
+        rules: { "typescript/no-unsafe-assignment": "off" },
+      },
+    ]);
   });
 
   it("turns a typed rule off where Hone doesn't judge it, and leaves an untyped rule as it was", () => {

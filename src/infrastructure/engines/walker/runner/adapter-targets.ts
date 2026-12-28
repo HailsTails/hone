@@ -4,7 +4,7 @@ import type { Layer, LayerRole } from "../../../../domain/settings/conventions.t
 import { mapFileToGeneratedFiles } from "../../../../domain/settings/generated.ts";
 import { mapLayersToReach } from "../../../../domain/settings/layers.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
-import { fileRoleOf } from "../../protocol/check-scope/source-scope.ts";
+import { mapFileToRole } from "../../protocol/check-scope/source-scope.ts";
 import { type LayerReading, mapFileToLayeredScript, mapImportToTarget } from "./layered-imports.ts";
 
 const JUDGED_ROLES: ReadonlySet<LayerRole> = new Set(["domain", "application"]);
@@ -16,7 +16,7 @@ export const mapFileToJudgedLayer = (
   },
 ): Layer | undefined => {
   const layer = mapFileToLayeredScript(request);
-  return layer === undefined || !JUDGED_ROLES.has(layer.role) || fileRoleOf(request) === "test"
+  return layer === undefined || !JUDGED_ROLES.has(layer.role) || mapFileToRole(request) === "test"
     ? undefined
     : layer;
 };

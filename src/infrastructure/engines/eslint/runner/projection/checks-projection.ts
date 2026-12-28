@@ -339,24 +339,20 @@ const createScopedBlocks = (request: {
   [...Map.groupBy(request.checks, (check) => check.scope)]
     .flatMap(([scope, checks]) => {
       if (scope === undefined) return [];
-      const patterns = createScopePatterns({ ...request, scope });
-      if (patterns.reach === "nothing") return [];
       const rules = createSortedRules({
         rules: checks.map((check) => createEnabledEntry({ check })),
       });
-      return [
-        {
-          scope,
-          text: createProjectionBlockText({
-            block: {
-              name: `${CHECKS_BLOCK}/${scope}`,
-              files: patterns.files,
-              ignores: [...patterns.ignores, ...request.typedFiles],
-              rules,
-            },
-          }),
-        },
-      ];
+      return createScopePatterns({ ...request, scope }).map(({ within, files, ignores }) => ({
+        scope,
+        text: createProjectionBlockText({
+          block: {
+            name: `${CHECKS_BLOCK}/${scope}${within === "." ? "" : `/${within}`}`,
+            files,
+            ignores: [...ignores, ...request.typedFiles],
+            rules,
+          },
+        }),
+      }));
     })
     .toSorted((left, right) => compareCodeUnits({ left: left.scope, right: right.scope }))
     .map((block) => block.text);

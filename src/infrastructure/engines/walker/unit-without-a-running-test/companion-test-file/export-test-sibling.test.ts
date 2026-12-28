@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
@@ -686,6 +687,61 @@ describe("the repository's declared test files", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet: "missing co-located *.test.ts(x) sibling",
+      },
+    ]);
+  });
+
+  it("asks a file in a folder that names its own tests for a sibling by that folder's suffix", () => {
+    const paths = { file: "web/order.ts", sibling: "web/order.test.ts", web: "web" };
+    assert(areRepoPaths(paths));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(parsed.outcome === "ok");
+    const syntaxApi = parsed.value.syntaxApi;
+    const source = "export const order = 1;\n";
+    const inFolders = [
+      {
+        within: paths.web,
+        suffixes: ["check"],
+        folders: [],
+        integrationSuffixes: [],
+      },
+    ] as const;
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...BINDING, edition: firstEdition.value }],
+      repository: {
+        files: [paths.file, paths.sibling],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [], inFolders },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({
+      file: paths.file,
+      readText: vi.fn().mockReturnValue({ outcome: "ok", value: source }),
+    });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const observers = selected.value.createObservers({
+      sourceFile: syntaxApi.createSourceFile(
+        paths.file,
+        source,
+        syntaxApi.ScriptTarget.Latest,
+        true,
+      ),
+      createAnchor: vi.fn().mockReturnValue({ line: 1, column: 0 }),
+    });
+
+    const findings = observers.readHits();
+
+    expect(findings).toEqual([
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet: "missing co-located *.check.ts(x) sibling",
       },
     ]);
   });

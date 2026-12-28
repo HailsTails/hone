@@ -2,8 +2,13 @@ import {
   TYPESCRIPT_EXTENSIONS,
   TYPESCRIPT_FILE,
 } from "../../../../domain/repository/checked-tree.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
-import type { TestFiles } from "../../../../domain/settings/test-files.ts";
+import {
+  findTestFileNames,
+  type TestFileNames,
+  type TestFiles,
+} from "../../../../domain/settings/test-files.ts";
 
 export { TYPESCRIPT_EXTENSIONS };
 
@@ -33,9 +38,9 @@ export const mapFoldersToFolderScope = (request: {
 
 export const mapFoldersToTestFolderRole = (request: {
   readonly folders: readonly string[];
-  readonly testFiles: TestFiles;
+  readonly names: TestFileNames;
 }): "test" | "source" =>
-  request.folders.some((folder) => request.testFiles.folders.includes(folder)) ? "test" : "source";
+  request.folders.some((folder) => request.names.folders.includes(folder)) ? "test" : "source";
 
 const mapFileToFoldersAbove = (request: { readonly file: string }): readonly string[] =>
   request.file.split("/").slice(0, -1);
@@ -45,17 +50,18 @@ export const mapFileToFolderScope = (request: {
 }): "generated" | "authored" =>
   mapFoldersToFolderScope({ folders: mapFileToFoldersAbove(request) });
 
-type TestFilesRequest = { readonly file: string; readonly testFiles: TestFiles };
+type TestFilesRequest = { readonly file: RepoPath; readonly testFiles: TestFiles };
 
 const NAME_SUFFIX = /\.([^./]+)\.[^./]+$/;
 
-export const fileRoleOf = (request: TestFilesRequest): "test" | "source" => {
+export const mapFileToRole = (request: TestFilesRequest): "test" | "source" => {
+  const names = findTestFileNames(request);
   const suffix = NAME_SUFFIX.exec(request.file)?.[1];
   return mapFoldersToTestFolderRole({
     folders: mapFileToFoldersAbove(request),
-    testFiles: request.testFiles,
+    names,
   }) === "test" ||
-    (suffix !== undefined && request.testFiles.suffixes.includes(suffix))
+    (suffix !== undefined && names.suffixes.includes(suffix))
     ? "test"
     : "source";
 };
@@ -63,19 +69,16 @@ export const fileRoleOf = (request: TestFilesRequest): "test" | "source" => {
 export type TestKind = "unit" | "integration";
 
 export const mapTestFileToKind = (request: TestFilesRequest): TestKind => {
+  const { suffixes, integrationSuffixes } = findTestFileNames(request);
   const nameParts = (request.file.split("/").at(-1) ?? "").split(".").slice(1, -1);
   const lastPart = nameParts.at(-1);
   const kindPart =
-    lastPart !== undefined && request.testFiles.suffixes.includes(lastPart)
-      ? nameParts.at(-2)
-      : lastPart;
-  return kindPart !== undefined && request.testFiles.integrationSuffixes.includes(kindPart)
-    ? "integration"
-    : "unit";
+    lastPart !== undefined && suffixes.includes(lastPart) ? nameParts.at(-2) : lastPart;
+  return kindPart !== undefined && integrationSuffixes.includes(kindPart) ? "integration" : "unit";
 };
 
-export const testFileEligibility = (request: TestFilesRequest): "eligible" | "skipped" =>
-  typeScriptSourceKindOf(request) === "test" ? "eligible" : "skipped";
+export const mapFileToTestEligibility = (request: TestFilesRequest): "eligible" | "skipped" =>
+  mapFileToSourceKind(request) === "test" ? "eligible" : "skipped";
 
 const mapExtensionsToAlternatives = (extensions: readonly string[]): string =>
   `(?:${extensions.join("|")})`;
@@ -108,16 +111,16 @@ export const typeScriptSourceEligibility = (request: {
     ? "skipped"
     : "eligible";
 
-export const typeScriptSourceKindOf = (
+export const mapFileToSourceKind = (
   request: TestFilesRequest,
 ): "production" | "test" | "skipped" => {
   if (typeScriptSourceEligibility(request) === "skipped") return "skipped";
-  if (fileRoleOf(request) === "source") return "production";
+  if (mapFileToRole(request) === "source") return "production";
   return TEST_EXTENSION.test(request.file) ? "test" : "skipped";
 };
 
 export const mapFileToCheckScopes = (request: TestFilesRequest): readonly CheckScope[] => {
-  const kind = typeScriptSourceKindOf(request);
+  const kind = mapFileToSourceKind(request);
   if (kind === "skipped") return [];
   if (kind === "production") return ["production"];
   return mapTestFileToKind(request) === "unit" ? ["tests", "unit-tests"] : ["tests"];

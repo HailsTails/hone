@@ -1,15 +1,20 @@
-import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
-import { fileRoleOf, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
+import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import {
+  findTestFileNames,
+  type TestFileNames,
+  type TestFiles,
+} from "../../../../../domain/settings/test-files.ts";
+import { mapFileToRole, mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import { TS_OR_TSX_EXTENSION } from "../../runner/pieces/ts-or-tsx-file.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
-type TestFilesRequest = { readonly file: string; readonly testFiles: TestFiles };
+type TestFilesRequest = { readonly file: RepoPath; readonly testFiles: TestFiles };
 
-const productionFileEligibility = (request: TestFilesRequest): "eligible" | "skipped" => {
+const mapFileToProductionEligibility = (request: TestFilesRequest): "eligible" | "skipped" => {
   const directories = request.file.split("/").slice(0, -1);
   if (
     (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) ||
-    fileRoleOf(request) === "test" ||
+    mapFileToRole(request) === "test" ||
     request.file.endsWith(".d.ts") ||
     directories.includes("__tests__") ||
     mapFileToFolderScope({ file: request.file }) === "generated"
@@ -18,13 +23,16 @@ const productionFileEligibility = (request: TestFilesRequest): "eligible" | "ski
   return "eligible";
 };
 
-const testSiblingsOf = (request: TestFilesRequest): readonly string[] =>
-  request.testFiles.suffixes.map((suffix) =>
+const mapFileToTestSiblings = (request: {
+  readonly file: RepoPath;
+  readonly names: TestFileNames;
+}): readonly string[] =>
+  request.names.suffixes.map((suffix) =>
     request.file.replace(TS_OR_TSX_EXTENSION, (extension) => `.${suffix}${extension}`),
   );
 
-const missingSiblingSnippet = (request: { readonly testFiles: TestFiles }): string =>
-  `missing co-located *.${request.testFiles.suffixes[0]}.ts(x) sibling`;
+const createMissingSiblingSnippet = (names: TestFileNames): string =>
+  `missing co-located *.${names.suffixes[0]}.ts(x) sibling`;
 
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings, repository, syntaxApi }) => ({
@@ -32,7 +40,7 @@ export const check: WalkerPiece = {
     value: {
       createFileCheck: ({ file }) => {
         const { testFiles } = repository;
-        if (productionFileEligibility({ file, testFiles }) === "skipped") {
+        if (mapFileToProductionEligibility({ file, testFiles }) === "skipped") {
           return { outcome: "ok", value: { kind: "skipped" } };
         }
         return {
@@ -66,7 +74,8 @@ export const check: WalkerPiece = {
                   statement.exportClause.elements.some((specifier) => !specifier.isTypeOnly)
                 );
               });
-              const siblings = testSiblingsOf({ file, testFiles });
+              const names = findTestFileNames({ file, testFiles });
+              const siblings = mapFileToTestSiblings({ file, names });
               const hasSibling = repository.files.some((candidate) => siblings.includes(candidate));
               return {
                 readHits: () =>
@@ -74,7 +83,7 @@ export const check: WalkerPiece = {
                     ? bindings.map((binding) => ({
                         check: binding.address,
                         anchor: createAnchor({ position: 0 }),
-                        snippet: missingSiblingSnippet({ testFiles }),
+                        snippet: createMissingSiblingSnippet(names),
                       }))
                     : [],
               };
