@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { quoted } from "../../src/infrastructure/printed-report/printed-text.ts";
 import { mapLockFaultToText, mapPackageCommandFailureToText } from "./packaging-failure-text.ts";
 
 describe("mapLockFaultToText", () => {
@@ -294,6 +295,33 @@ describe("mapPackageCommandFailureToText on declarations the build could not mak
 
     expect(text).toMatch(word);
   });
+
+  it.each([
+    { kind: "value-exported" },
+    { kind: "module-declared" },
+    { kind: "import-equals" },
+    { kind: "namespace-exported" },
+    { kind: "dropped-value-queried" },
+  ] as const)("quotes the name a refused $kind holds", ({ kind }) => {
+    const name = 'a "quoted" name';
+
+    const text = mapPackageCommandFailureToText({
+      failure: {
+        kind: "build-failed",
+        failure: {
+          kind: "declarations-unbuilt",
+          failure: {
+            kind: "publication-refused",
+            problems: [
+              { kind: "statement-refused", path: "src/entry.d.ts", refusal: { kind, name } },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(text).toContain(quoted({ text: name }));
+  });
 });
 
 describe("mapPackageCommandFailureToText", () => {
@@ -308,7 +336,7 @@ describe("mapPackageCommandFailureToText", () => {
         outputRoot: "/work/build",
         run: { outcome: "exited", exitCode: 1, output: "npm ERR! pack" },
       },
-      word: /\/work\/build\b.*"exitCode":1\b.*npm ERR! pack/u,
+      word: /\/work\/build\b.*\b1\b.*"npm ERR! pack"$/u,
     },
     {
       failure: { kind: "tarballs-not-one", destination: "/work/tarball", count: 2 },

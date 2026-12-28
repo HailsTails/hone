@@ -7,7 +7,7 @@ describe("mapProofFailureToText", () => {
     { step: { kind: "locate-package-root" }, pattern: /\bEACCES\b/u },
     {
       step: { kind: "read-arguments", given: ["--oops", "extra"] },
-      pattern: /\["--oops","extra"\].*\bEACCES\b/u,
+      pattern: /"--oops".*"extra".*\bEACCES\b/u,
     },
     {
       step: { kind: "resolve-tarball", given: "dist/hone.tgz" },

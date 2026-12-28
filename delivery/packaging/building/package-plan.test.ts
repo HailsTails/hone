@@ -4,7 +4,7 @@ import {
   builtModulePath,
   documentAuthorOf,
   externalPackagesOf,
-  packagePlanOf,
+  createPackagePlan,
   findPiecePaths,
 } from "./package-plan.ts";
 
@@ -58,7 +58,7 @@ describe("findPiecePaths", () => {
   });
 });
 
-describe("packagePlanOf", () => {
+describe("createPackagePlan", () => {
   it("builds the implementation of each named piece and ships its declaration and cases", () => {
     const sourcePaths = [
       "src/infrastructure/engines/eslint/test-switched-off/focused-tests/piece.json",
@@ -77,7 +77,7 @@ describe("packagePlanOf", () => {
       },
     ];
 
-    const packagePlan = packagePlanOf({ sourcePaths, pieces });
+    const packagePlan = createPackagePlan({ sourcePaths, pieces });
 
     expect(packagePlan).toEqual({
       outcome: "ok",
@@ -132,7 +132,7 @@ describe("packagePlanOf", () => {
       },
     ];
 
-    const plan = packagePlanOf({ sourcePaths, pieces });
+    const plan = createPackagePlan({ sourcePaths, pieces });
 
     expect(plan).toEqual({
       outcome: "ok",
@@ -177,7 +177,7 @@ describe("packagePlanOf", () => {
     const declaration = "src/infrastructure/engines/oxlint/naming/name-format/piece.json";
     const module = "src/infrastructure/engines/oxlint/naming/name-format/plugin.ts";
 
-    const packagePlan = packagePlanOf({
+    const packagePlan = createPackagePlan({
       sourcePaths: [declaration, module],
       pieces: [
         {
@@ -219,7 +219,7 @@ describe("packagePlanOf", () => {
     const declaration =
       "src/infrastructure/engines/walker/test-switched-off/skipped-tests/piece.json";
 
-    const packagePlan = packagePlanOf({
+    const packagePlan = createPackagePlan({
       sourcePaths: [declaration],
       pieces: [
         {
@@ -258,7 +258,7 @@ describe("packagePlanOf", () => {
   });
 
   it("builds the one command, each public entry, each runner and each piece module a shipped piece names, copies the documents and pages a check reads and rewrites each piece's module path", () => {
-    const plan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [WALKER_PIECE] });
+    const plan = createPackagePlan({ sourcePaths: SOURCE_PATHS, pieces: [WALKER_PIECE] });
 
     expect(plan).toEqual({
       outcome: "ok",
@@ -313,7 +313,7 @@ describe("packagePlanOf", () => {
       text: '{ "version": 2, "settings": { "pluginNamespace": "hone", "pluginModule": "class-keyword.ts", "rule": "class-keyword" } }',
     };
 
-    const plan = packagePlanOf({
+    const plan = createPackagePlan({
       sourcePaths: [
         "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/class-keyword.ts",
       ],
@@ -384,7 +384,7 @@ describe("packagePlanOf", () => {
       ],
     },
   ])("builds $shape as a process entry", ({ sourcePath, entryPoints }) => {
-    const planned = packagePlanOf({ sourcePaths: [sourcePath], pieces: [] });
+    const planned = createPackagePlan({ sourcePaths: [sourcePath], pieces: [] });
 
     expect(planned).toEqual({
       outcome: "ok",
@@ -396,7 +396,7 @@ describe("packagePlanOf", () => {
     { shape: "a plain top-level module", sourcePath: "src/x.ts" },
     { shape: "a process entry nested below the top of src", sourcePath: "src/a/b.process.ts" },
   ])("leaves $shape out of the entry points", ({ sourcePath }) => {
-    const planned = packagePlanOf({ sourcePaths: [sourcePath], pieces: [] });
+    const planned = createPackagePlan({ sourcePaths: [sourcePath], pieces: [] });
 
     expect(planned).toEqual({
       outcome: "ok",
@@ -426,7 +426,7 @@ describe("packagePlanOf", () => {
       text: '{"version": 2, "module": "top.ts", "settings": {"pluginNamespace": "hone", "pluginModule": "class-keyword.ts", "rule": "class-keyword", "options": [{"module": "option.ts"}]}}',
     };
 
-    const packagePlan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [piece] });
+    const packagePlan = createPackagePlan({ sourcePaths: SOURCE_PATHS, pieces: [piece] });
 
     expect(packagePlan).toEqual({
       outcome: "ok",
@@ -478,7 +478,7 @@ describe("packagePlanOf", () => {
   });
 
   it("is piece-invalid naming the piece when a piece.json is not JSON", () => {
-    const packagePlan = packagePlanOf({
+    const packagePlan = createPackagePlan({
       sourcePaths: SOURCE_PATHS,
       pieces: [{ path: WALKER_PIECE.path, text: "{ settings" }],
     });
@@ -500,7 +500,7 @@ describe("packagePlanOf", () => {
       text: '{ "version": 1, "settings": { "module": "export-test-sibling.ts" } }',
     },
   ])("is piece-invalid naming the piece when a piece.json gives $written", ({ text }) => {
-    const packagePlan = packagePlanOf({
+    const packagePlan = createPackagePlan({
       sourcePaths: SOURCE_PATHS,
       pieces: [{ path: WALKER_PIECE.path, text }],
     });

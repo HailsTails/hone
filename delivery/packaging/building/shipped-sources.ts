@@ -8,7 +8,12 @@ import {
   createFileStepFailure,
   readBuildText,
 } from "./build-result.ts";
-import { type PackagePlan, type PieceText, packagePlanOf, findPiecePaths } from "./package-plan.ts";
+import {
+  type PackagePlan,
+  type PieceText,
+  createPackagePlan,
+  findPiecePaths,
+} from "./package-plan.ts";
 
 export type ShippedSourcesPorts = {
   readonly path: PathPort;
@@ -107,6 +112,6 @@ export const readPackagePlan = (request: {
   if (pieces.outcome === "failed") {
     return pieces;
   }
-  const plan = packagePlanOf({ sourcePaths: sourcePaths.value, pieces: pieces.value });
+  const plan = createPackagePlan({ sourcePaths: sourcePaths.value, pieces: pieces.value });
   return plan.outcome === "failed" ? { outcome: "failed", error: plan.error } : plan;
 };

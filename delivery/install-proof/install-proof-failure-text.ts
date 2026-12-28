@@ -1,18 +1,17 @@
 import type { Result } from "../../src/domain/result.ts";
-import { mapExecutionFailureToText } from "../../src/infrastructure/printed-report/execution-failure-text.ts";
 import {
   type FailureFieldsTable,
   mapFailureToText,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
+import { quoted } from "../../src/infrastructure/printed-report/printed-text.ts";
 import { mapPackageCommandFailureToText } from "../packaging/packaging-failure-text.ts";
 import type { ProofFailure, ProofFault, ProofPass, ProofStep } from "./install-proof-failure.ts";
 import {
   type ManifestFault,
   mapExpectedLineToText,
-  type NotExitedCause,
   type StepExpectation,
-  type StepRun,
 } from "./install-proof-plan.ts";
+import { mapCauseToText, mapRunToText } from "./step-run-text.ts";
 
 const SHIPS_NO_SOURCE = "installed package holds no TypeScript source to strip";
 
@@ -20,7 +19,10 @@ const PASS_LINE = "install proof: pass";
 
 const STEP_FIELDS: FailureFieldsTable<ProofStep, unknown> = {
   "locate-package-root": () => ["locate the package root"],
-  "read-arguments": ({ failure }) => ["read the arguments", JSON.stringify(failure.given)],
+  "read-arguments": ({ failure }) => [
+    "read the arguments",
+    failure.given.map((text) => quoted({ text })).join(", "),
+  ],
   "resolve-tarball": ({ failure }) => ["resolve", failure.given],
   "read-file": ({ failure }) => ["read", failure.file],
   "settings-in": ({ failure }) => [failure.file],
@@ -78,26 +80,13 @@ const MANIFEST_FAULT_FIELDS: FailureFieldsTable<ManifestFault, unknown> = {
   "version-unnamed": ({ failure }) => ["its package.json names no", failure.key],
 };
 
-const NOT_EXITED_FIELDS: FailureFieldsTable<NotExitedCause, unknown> = {
-  "directory-not-absolute": ({ failure }) => [failure.directory, "is not an absolute path"],
-  "run-failed": ({ failure }) => [mapExecutionFailureToText(failure)],
-};
-
 const mapManifestFaultToText = (request: { readonly fault: ManifestFault }): string =>
   mapFailureToText({ table: MANIFEST_FAULT_FIELDS, wording: { failure: request.fault } });
 
-const mapCauseToText = (request: { readonly cause: NotExitedCause }): string =>
-  mapFailureToText({ table: NOT_EXITED_FIELDS, wording: { failure: request.cause } });
-
 const mapExpectationToText = (request: { readonly expectation: StepExpectation }): string =>
-  JSON.stringify(
-    request.expectation.output.map((line) => `${mapExpectedLineToText({ line })}\n`).join(""),
-  );
-
-const mapRunToText = (request: { readonly run: StepRun }): string =>
-  request.run.outcome === "exited"
-    ? `got exit ${request.run.exitCode} and output ${JSON.stringify(request.run.output)}`
-    : `it did not exit: ${mapCauseToText({ cause: request.run.cause })}`;
+  quoted({
+    text: request.expectation.output.map((line) => `${mapExpectedLineToText({ line })}\n`).join(""),
+  });
 
 const FAULT_FIELDS: FailureFieldsTable<ProofFault, unknown> = {
   unconverted: ({ failure }) => [failure.text],
@@ -114,9 +103,9 @@ const FAULT_FIELDS: FailureFieldsTable<ProofFault, unknown> = {
   ],
   "reads-otherwise": ({ failure }) => [
     "expected",
-    `${JSON.stringify(failure.expected)},`,
+    `${quoted({ text: failure.expected })},`,
     "but it reads",
-    JSON.stringify(failure.actual),
+    quoted({ text: failure.actual }),
   ],
   "shipped-files-unexpected": ({ failure }) => [
     `found ${failure.sources} .ts and ${failure.modules} .js files under`,
