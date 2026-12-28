@@ -144,6 +144,7 @@ export type RunReportSections = {
   readonly "not-in-git": readonly FileNotInGit[];
   readonly "not-adopted": readonly CheckAddress[];
   readonly "not-run": readonly CheckAddress[];
+  readonly "left-to-review": readonly CheckAddress[];
   readonly editions: readonly CheckEdition[];
   readonly forfeitures: readonly CheckForfeiture[];
   readonly findings: readonly CheckFinding[];

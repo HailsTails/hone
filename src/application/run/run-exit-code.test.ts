@@ -13,6 +13,7 @@ const EMPTY_REPORT: RunReport = {
   fixtures: [],
   "not-adopted": [],
   "not-run": [],
+  "left-to-review": [],
   editions: [],
   forfeitures: [],
   findings: [],

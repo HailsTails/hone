@@ -309,6 +309,7 @@ const WHOLE_WALKER_ONLY_REPORT = {
   fixtures: [],
   "nested-repositories": [],
   "not-in-git": [],
+  "left-to-review": [],
   answered: [],
   held: [],
   unjudged: [],

@@ -88,6 +88,7 @@ const EMPTY_REPORT: RunReport = {
   fixtures: [],
   "not-adopted": [],
   "not-run": [],
+  "left-to-review": [],
   editions: [],
   forfeitures: [],
   findings: [],
@@ -121,6 +122,7 @@ describe("RUN_SECTION_NAMES", () => {
       "not-in-git",
       "not-adopted",
       "not-run",
+      "left-to-review",
       "editions",
       "forfeitures",
       "findings",
@@ -161,6 +163,7 @@ describe("runSectionRoleOf", () => {
     { section: "record-notes", role: "informational" },
     { section: "carried", role: "informational" },
     { section: "symptoms", role: "guidance" },
+    { section: "left-to-review", role: "informational" },
   ] as const)("gives $section the role $role", ({ section, role }) => {
     const runSectionRole = runSectionRoleOf({ section });
 
@@ -275,6 +278,19 @@ describe("runVerdictOf", () => {
     };
 
     const runVerdict = runVerdictOf({ report: { ...EMPTY_REPORT, available: [castExpressions] } });
+
+    expect(runVerdict).toBe("pass");
+  });
+
+  it("passes a run whose only entries are checks left to review, since a reviewer, not the run, applies them", () => {
+    const leftToReview = {
+      name: "review",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "port-named-for-a-mechanism" },
+    };
+
+    const runVerdict = runVerdictOf({
+      report: { ...EMPTY_REPORT, "left-to-review": [leftToReview] },
+    });
 
     expect(runVerdict).toBe("pass");
   });

@@ -130,7 +130,7 @@ const createRunAssessments = (request: ReportInputs): readonly RunAssessment[] =
 
 type ReportStatus = Pick<
   RunReport,
-  "not-adopted" | "not-run" | "editions" | "forfeitures" | "projection-problems"
+  "not-adopted" | "not-run" | "left-to-review" | "editions" | "forfeitures" | "projection-problems"
 >;
 
 const mapBindingToConfinedPackageNotes = (binding: CheckBinding): readonly SettingsNote[] => {
@@ -348,6 +348,9 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
   const status = {
     "not-adopted": selection.notAdopted.map(mapListedAddressToCheckAddress),
     "not-run": selection.notRun.map(mapListedAddressToCheckAddress),
+    "left-to-review": selection.selected
+      .filter(({ binding }) => binding.engine === "review")
+      .map(mapListedAddressToCheckAddress),
     editions: selection.selected
       .filter(({ editions }) => editions.declared.length > 1)
       .map(({ address, binding, editions }) => ({

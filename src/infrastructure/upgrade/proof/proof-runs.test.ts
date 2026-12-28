@@ -24,6 +24,7 @@ const AFTER: RunReport = {
   fixtures: [],
   "not-adopted": [],
   "not-run": [],
+  "left-to-review": [],
   editions: [],
   forfeitures: [],
   findings: [],

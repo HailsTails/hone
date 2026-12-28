@@ -74,6 +74,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   "not-adopted": (request) =>
     request.report["not-adopted"].map((check) => mapCheckToLine({ check })),
   "not-run": (request) => request.report["not-run"].map((check) => mapCheckToNotRunLine({ check })),
+  "left-to-review": (request) =>
+    request.report["left-to-review"].map((check) => mapCheckToLine({ check })),
   editions: (request) => request.report.editions.map((reading) => editionLine({ reading })),
   forfeitures: (request) =>
     request.report.forfeitures.map((reading) => mapForfeitureToLine({ reading })),

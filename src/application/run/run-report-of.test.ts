@@ -543,6 +543,7 @@ const EMPTY_REPORT: RunReport = {
   fixtures: [],
   "not-adopted": [],
   "not-run": [],
+  "left-to-review": [],
   editions: [],
   forfeitures: [],
   findings: [],
@@ -2165,6 +2166,43 @@ describe("createNamedRunReport, the selection and the settings", () => {
       available: [{ name: "syntax", symptom: CLAIMED_TYPE_ADDRESS }],
       "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
     });
+  });
+
+  it("lists each selected check bound to the review engine as left to review, and no other selected check", () => {
+    const { runRequest } = createReportFixtures();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const castSelection = createCastSelection({ edition: firstEdition.value });
+    const portReview = {
+      ...castSelection,
+      address: { ruleSet: TOOL_RULE_SET, check: "port-named-for-a-mechanism#review" },
+      binding: {
+        ...castSelection.binding,
+        address: "port-named-for-a-mechanism#review",
+        engine: "review",
+      },
+    } as const;
+    const decisionReview = {
+      ...portReview,
+      address: { ruleSet: TOOL_RULE_SET, check: "duplicate-decision#review" },
+      binding: { ...portReview.binding, address: "duplicate-decision#review" },
+    } as const;
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      selection: {
+        ...createSelectsCast({ edition: firstEdition.value }),
+        selected: [portReview, castSelection, decisionReview],
+      },
+    });
+
+    expect(report["left-to-review"]).toEqual([
+      {
+        name: "review",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "port-named-for-a-mechanism" },
+      },
+      { name: "review", symptom: { ruleSet: TOOL_RULE_SET, name: "duplicate-decision" } },
+    ]);
   });
 
   it("notes only confined entries that cannot name a package and still passes", () => {
