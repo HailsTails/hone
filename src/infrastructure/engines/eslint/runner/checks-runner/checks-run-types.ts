@@ -10,7 +10,7 @@ import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece
 
 export type { MisnamedRuleId };
 
-export type VersionOneRuleId = { readonly ruleId: string; readonly replacedBy: readonly string[] };
+export type ReplacedRuleId = { readonly ruleId: string; readonly replacedBy: readonly string[] };
 
 export type ChecksRunFailure = RunnerFailure;
 

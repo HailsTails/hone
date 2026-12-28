@@ -10,7 +10,7 @@ const FILE = "src/kept.ts";
 
 const CHECK_RULE_IDS = ["hone/untyped-value#explicit-any"];
 
-const VERSION_ONE_RULE_IDS = [
+const REPLACED_RULE_IDS = [
   { ruleId: "hone/no-explicit-any", replacedBy: ["hone/untyped-value#explicit-any"] },
   { ruleId: "hone/no-implicit-any", replacedBy: [] },
 ];
@@ -34,7 +34,7 @@ const runMisnamedRuleIds = (request: {
     file: request.file,
     messages: request.messages,
     checkRuleIds: CHECK_RULE_IDS,
-    versionOneRuleIds: VERSION_ONE_RULE_IDS,
+    replacedRuleIds: REPLACED_RULE_IDS,
   });
 
 describe("misnamedRuleIdsIn", () => {

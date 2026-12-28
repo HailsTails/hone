@@ -14,7 +14,7 @@ import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
+import { createTeamRuleSet, TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import type { TeamRuleSet } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
@@ -34,6 +34,7 @@ import type { GovernanceInstance } from "../eslint-port/governed-rules.ts";
 import { MISNAMED_DISABLE_RULE_ID } from "../lint-findings/misnamed-disable-rule.ts";
 import type { CheckedFile } from "../native-exceptions/checks-rule-effects.ts";
 import { WHOLE_FILE_LISTENER } from "../native-exceptions/inline-config-rule.ts";
+import { createEslintBinding } from "../pieces/eslint-binding.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
@@ -46,9 +47,14 @@ import {
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import { createReusedRulePort } from "../toolchain/reused-rules.ts";
-import type { ChecksRunnerPorts } from "./checks-ports.ts";
+import type { ChecksRunnerPorts, ReadReplacedRuleId } from "./checks-ports.ts";
 import type { ChecksRepository } from "./checks-repository.ts";
-import { createRequestChecksRunner, runNamedConfiguration } from "./checks-runner.ts";
+import {
+  createChecksRunnerPorts,
+  createRequestChecksRunner,
+  mapBindingsToReplacedRuleIds,
+  runNamedConfiguration,
+} from "./checks-runner.ts";
 
 const DECLARATION_TEXT =
   "declare const projection: readonly unknown[];\nexport default projection;\n";
@@ -81,6 +87,7 @@ const modules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
 
 const RUNNER_REQUEST = {
   ports: {
+    readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
     repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>(),
     coreInstall: vi.fn<ChecksRunnerPorts["coreInstall"]>(),
     modules,
@@ -471,6 +478,7 @@ const createQueryRequest = (stubs: {
   return {
     projectionFiles: stubs.projectionFiles,
     ports: {
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
       repositoryAt: vi
         .fn<ChecksRunnerPorts["repositoryAt"]>()
         .mockReturnValue({ ...createRepositoryHolding(stubs), ...stubs.repository }),
@@ -1215,11 +1223,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     });
   });
 
-  it("names a disable that names a check's version 1 rule id, made from its piece's namespace and rule, as a version 1 id", async () => {
-    const projectionFiles = createEslintProjectionFiles();
+  it("names a disable that names the rule id its port says a check replaced, with that check's rule id", async () => {
     const kept = createRepoPath("kept.ts");
     assert(kept.outcome === "ok");
-    const paths = { kept: kept.value };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
@@ -1233,43 +1239,49 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
               messageId: "misnamed",
               line: 1,
               column: 1,
-              message: "// eslint-disable-next-line hone/no-class-authoring",
+              message: "// eslint-disable-next-line hone/retired-rule",
             },
           ],
         },
       ],
     });
-
-    const outcome = await createQueryRunner({
-      projectionFiles,
+    const request = createQueryRequest({
+      projectionFiles: createEslintProjectionFiles(),
       readAt: createRootReads({ current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
       fileText: createDefaultFileTextPort({}),
-      query: createQueryReading([[paths.kept, CLASS_RULE_ON]]),
+      query: createQueryReading([[kept.value, CLASS_RULE_ON]]),
       governance: { lintFiles },
+    });
+    const readReplacedRuleId = vi.fn<ReadReplacedRuleId>().mockReturnValue("hone/retired-rule");
+
+    const outcome = await createRequestChecksRunner({
+      ...request,
+      ports: { ...request.ports, readReplacedRuleId },
     }).run({
-      ...createClassCheckRequest(paths),
+      ...createClassCheckRequest({ kept: kept.value }),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
 
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_FOUND,
-        measured: [{ check: "authored-class-or-this#class-keyword", file: "kept.ts" }],
-        misnamedRuleIds: [
-          {
-            kind: "version-1-id",
-            ruleId: "hone/no-class-authoring",
-            file: "kept.ts",
-            line: 1,
-            text: "// eslint-disable-next-line hone/no-class-authoring",
-            replacedBy: ["hone/authored-class-or-this#class-keyword"],
-          },
-        ],
-        projection: "current",
-        slices: [],
+    assert(outcome.outcome === "ok");
+    expect(outcome.value.misnamedRuleIds).toEqual([
+      {
+        kind: "version-1-id",
+        ruleId: "hone/retired-rule",
+        file: "kept.ts",
+        line: 1,
+        text: "// eslint-disable-next-line hone/retired-rule",
+        replacedBy: ["hone/authored-class-or-this#class-keyword"],
       },
-    });
+    ]);
+    expect(readReplacedRuleId.mock.calls).toEqual([
+      [
+        {
+          ruleSet: TOOL_RULE_SET,
+          check: "authored-class-or-this#class-keyword",
+          rule: "no-class-authoring",
+        },
+      ],
+    ]);
   });
 
   it("gives back unchanged the tool failure the governance lint meets", async () => {
@@ -2477,6 +2489,7 @@ const createProjectingRunner = (request: {
   const runnerOver = createRequestChecksRunner({
     projectionFiles,
     ports: {
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
       repositoryAt,
       coreInstall: vi
         .fn<ChecksRunnerPorts["coreInstall"]>()
@@ -2506,6 +2519,7 @@ const createRepositoryRunner = (request: {
   createRequestChecksRunner({
     projectionFiles: request.projectionFiles,
     ports: {
+      readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
       repositoryAt: () => request.repository,
       coreInstall: () => ({ outcome: "ok", value: { form: "source" } }),
       modules: request.modules,
@@ -4243,6 +4257,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const projecting = createRequestChecksRunner({
       projectionFiles,
       ports: {
+        readReplacedRuleId: vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined),
         repositoryAt: vi.fn<ChecksRunnerPorts["repositoryAt"]>(),
         coreInstall: vi.fn<ChecksRunnerPorts["coreInstall"]>().mockReturnValue({
           outcome: "ok",
@@ -4730,6 +4745,71 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
     expect(outcome).toEqual({
       outcome: "ok",
       value: { ...NOTHING_FOUND, projection: "current", slices: [] },
+    });
+  });
+});
+
+describe("createChecksRunnerPorts", () => {
+  it("answers which version 1 rule id a check's rule replaced", () => {
+    const ports = createChecksRunnerPorts(RUNNER_REQUEST.platform);
+
+    const replaced = ports.readReplacedRuleId({
+      ruleSet: TOOL_RULE_SET,
+      check: "authored-class-or-this#class-keyword",
+      rule: "no-class-authoring",
+    });
+
+    expect(replaced).toBe("hone/no-class-authoring");
+  });
+
+  it("answers none for a team rule set's check that shares a built-in check's address", () => {
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const ports = createChecksRunnerPorts(RUNNER_REQUEST.platform);
+
+    const replaced = ports.readReplacedRuleId({
+      ruleSet: acme,
+      check: "authored-class-or-this#class-keyword",
+      rule: "no-class-authoring",
+    });
+
+    expect(replaced).toBeUndefined();
+  });
+});
+
+describe("mapBindingsToReplacedRuleIds", () => {
+  it("asks its port about a team binding's check with the team's rule set", () => {
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const teamBinding = createEslintBinding({
+      binding: {
+        ...CLASS_BINDING,
+        ruleSet: acme,
+        settings: { ...ESLINT_CD_14_PIECE.settings, pluginNamespace: "acme" },
+        edition: edition.value,
+      },
+    });
+    assert(teamBinding.outcome === "ok");
+    const readReplacedRuleId = vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined);
+
+    const replaced = mapBindingsToReplacedRuleIds({
+      eslintBindings: [teamBinding.value],
+      readReplacedRuleId,
+    });
+
+    expect({ replaced, asked: readReplacedRuleId.mock.calls }).toEqual({
+      replaced: [],
+      asked: [
+        [
+          {
+            ruleSet: acme,
+            check: "authored-class-or-this#class-keyword",
+            rule: "no-class-authoring",
+          },
+        ],
+      ],
     });
   });
 });

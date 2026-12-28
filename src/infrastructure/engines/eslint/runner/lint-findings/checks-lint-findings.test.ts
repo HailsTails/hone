@@ -38,7 +38,7 @@ const createFindings = (request: {
     selected: [EXPLICIT_ANY],
     testFiles: DEFAULT_TEST_FILES,
     checkRuleIds: [EXPLICIT_ANY.ruleId],
-    versionOneRuleIds: [],
+    replacedRuleIds: [],
   });
 
 const NO_MISNAMED: readonly MisnamedRuleId[] = [];
@@ -101,7 +101,7 @@ describe("createNamedLintedFindings", () => {
       selected: [{ ...EXPLICIT_ANY, reported: ["flagged-name"] }],
       testFiles: DEFAULT_TEST_FILES,
       checkRuleIds: [EXPLICIT_ANY.ruleId],
-      versionOneRuleIds: [],
+      replacedRuleIds: [],
     });
 
     expect(findings).toStrictEqual({
@@ -165,7 +165,7 @@ describe("createNamedLintedFindings", () => {
       selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
       testFiles: DEFAULT_TEST_FILES,
       checkRuleIds: [EXPLICIT_ANY.ruleId],
-      versionOneRuleIds: [],
+      replacedRuleIds: [],
     });
 
     expect(findings).toEqual({
@@ -195,7 +195,7 @@ describe("createNamedLintedFindings", () => {
       ],
       testFiles: DEFAULT_TEST_FILES,
       checkRuleIds: [EXPLICIT_ANY.ruleId],
-      versionOneRuleIds: [],
+      replacedRuleIds: [],
     });
 
     expect(findings).toEqual({
@@ -227,7 +227,7 @@ describe("createNamedLintedFindings", () => {
       selected: [{ ...EXPLICIT_ANY, scope: "tests" }],
       testFiles: DEFAULT_TEST_FILES,
       checkRuleIds: [EXPLICIT_ANY.ruleId],
-      versionOneRuleIds: [],
+      replacedRuleIds: [],
     });
 
     expect(findings).toEqual({
@@ -267,7 +267,7 @@ describe("createNamedLintedFindings", () => {
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
       checkRuleIds: [EXPLICIT_ANY.ruleId],
-      versionOneRuleIds: [],
+      replacedRuleIds: [],
     });
 
     expect(findings).toEqual({
@@ -303,7 +303,7 @@ describe("createNamedLintedFindings", () => {
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
       checkRuleIds: [EXPLICIT_ANY.ruleId],
-      versionOneRuleIds: [],
+      replacedRuleIds: [],
     });
 
     expect(findings).toEqual({
@@ -340,7 +340,7 @@ describe("createNamedLintedFindings", () => {
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
       checkRuleIds: [EXPLICIT_ANY.ruleId],
-      versionOneRuleIds: [],
+      replacedRuleIds: [],
     });
 
     expect(findings).toEqual({
@@ -390,7 +390,7 @@ describe("createNamedLintedFindings", () => {
       selected: [EXPLICIT_ANY],
       testFiles: DEFAULT_TEST_FILES,
       checkRuleIds: [EXPLICIT_ANY.ruleId],
-      versionOneRuleIds: [],
+      replacedRuleIds: [],
     });
 
     expect(findings).toEqual({

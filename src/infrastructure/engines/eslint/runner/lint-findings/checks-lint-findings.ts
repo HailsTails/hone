@@ -13,7 +13,7 @@ import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type {
   MisnamedRuleId,
   SelectedNamedCheck,
-  VersionOneRuleId,
+  ReplacedRuleId,
 } from "../checks-runner/checks-run-types.ts";
 import { mapFileToReachedChecks } from "../checks-runner/checks-selection.ts";
 import type { LintedFile } from "../eslint-port/linted-file.ts";
@@ -30,7 +30,7 @@ type FileRequest = {
   readonly selected: readonly SelectedNamedCheck[];
   readonly testFiles: TestFiles;
   readonly checkRuleIds: readonly string[];
-  readonly versionOneRuleIds: readonly VersionOneRuleId[];
+  readonly replacedRuleIds: readonly ReplacedRuleId[];
 };
 
 const createOutsideFailure = (request: {
@@ -114,7 +114,7 @@ export const createNamedLintedFindings = (
         file,
         messages,
         checkRuleIds: request.checkRuleIds,
-        versionOneRuleIds: request.versionOneRuleIds,
+        replacedRuleIds: request.replacedRuleIds,
       }),
     },
   };

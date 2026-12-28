@@ -1,4 +1,6 @@
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
+import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { RuleSetIdentity } from "../../../domain/rule-set/rule-set-identity-types.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 
 type VersionOnePlugin = {
@@ -83,3 +85,15 @@ export const mapCheckToVersionOneNamespace = (request: {
   readonly check: CheckAddressText;
 }): string | undefined =>
   VERSION_ONE_PLUGINS.find(({ checks }) => checks.includes(request.check))?.namespace;
+
+export const mapCheckRuleToVersionOneRuleId = (request: {
+  readonly ruleSet: RuleSetIdentity;
+  readonly check: CheckAddressText;
+  readonly rule: string;
+}): string | undefined => {
+  const namespace =
+    createRuleSetFacts({ ruleSet: request.ruleSet }).checks === "built-in"
+      ? mapCheckToVersionOneNamespace(request)
+      : undefined;
+  return namespace === undefined ? undefined : `${namespace}/${request.rule}`;
+};
