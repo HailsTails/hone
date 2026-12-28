@@ -199,7 +199,7 @@ const toolChecksOf = (request: {
     ({ symptom }) => createRuleSetFacts(symptom).checks === "built-in",
   );
 
-const mapBindingsToReplacedRuleIds = (request: {
+export const mapBindingsToReplacedRuleIds = (request: {
   readonly eslintBindings: readonly EslintBinding[];
   readonly readReplacedRuleId: ReadReplacedRuleId;
 }): readonly ReplacedRuleId[] => {

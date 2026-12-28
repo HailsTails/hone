@@ -34,6 +34,7 @@ import type { GovernanceInstance } from "../eslint-port/governed-rules.ts";
 import { MISNAMED_DISABLE_RULE_ID } from "../lint-findings/misnamed-disable-rule.ts";
 import type { CheckedFile } from "../native-exceptions/checks-rule-effects.ts";
 import { WHOLE_FILE_LISTENER } from "../native-exceptions/inline-config-rule.ts";
+import { createEslintBinding } from "../pieces/eslint-binding.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
@@ -51,6 +52,7 @@ import type { ChecksRepository } from "./checks-repository.ts";
 import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
+  mapBindingsToReplacedRuleIds,
   runNamedConfiguration,
 } from "./checks-runner.ts";
 
@@ -4772,6 +4774,43 @@ describe("createChecksRunnerPorts", () => {
     });
 
     expect(replaced).toBeUndefined();
+  });
+});
+
+describe("mapBindingsToReplacedRuleIds", () => {
+  it("asks its port about a team binding's check with the team's rule set", () => {
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const teamBinding = createEslintBinding({
+      binding: {
+        ...CLASS_BINDING,
+        ruleSet: acme,
+        settings: { ...ESLINT_CD_14_PIECE.settings, pluginNamespace: "acme" },
+        edition: edition.value,
+      },
+    });
+    assert(teamBinding.outcome === "ok");
+    const readReplacedRuleId = vi.fn<ReadReplacedRuleId>().mockReturnValue(undefined);
+
+    const replaced = mapBindingsToReplacedRuleIds({
+      eslintBindings: [teamBinding.value],
+      readReplacedRuleId,
+    });
+
+    expect({ replaced, asked: readReplacedRuleId.mock.calls }).toEqual({
+      replaced: [],
+      asked: [
+        [
+          {
+            ruleSet: acme,
+            check: "authored-class-or-this#class-keyword",
+            rule: "no-class-authoring",
+          },
+        ],
+      ],
+    });
   });
 });
 
