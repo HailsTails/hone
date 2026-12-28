@@ -1,16 +1,13 @@
-import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
-import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
-import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
-import type { PathPort } from "../application/ports/host/path-port.ts";
-import type { VersionTwoReadFailure } from "../domain/report/upgrade/upgrade-read-failure.ts";
-import type { Result } from "../domain/result.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
-import type { DeclaredRuleSet } from "../domain/settings/settings-file.ts";
-import { mapRuleSetToRoot } from "../infrastructure/hone-config-file/rule-set-root.ts";
-import {
-  type MovedFile,
-  readItemMoves,
-} from "../infrastructure/upgrade/rule-set-items/item-moves.ts";
+import type { RepositoryLocated } from "../../../application/ports/command/repository-located.ts";
+import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { VersionTwoReadFailure } from "../../../domain/report/upgrade/upgrade-read-failure.ts";
+import type { Result } from "../../../domain/result.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
+import type { DeclaredRuleSet } from "../../../domain/settings/settings-file.ts";
+import { mapRuleSetToRoot } from "../../hone-config-file/rule-set-root.ts";
+import { type MovedFile, readItemMoves } from "./item-moves.ts";
 
 type RuleSetItemsPorts = {
   readonly fileText: FileTextPort;

@@ -8,6 +8,7 @@ import {
 import {
   parseAuthoriseArguments,
   parseCheckArguments,
+  parseVersionTwoCheckArguments,
   parseInvocation,
   parseExplainArguments,
   parseProjectArguments,
@@ -145,11 +146,10 @@ describe("parseCheckArguments", () => {
   });
 });
 
-describe("parseCheckArguments over the version 2 report outputs", () => {
+describe("parseVersionTwoCheckArguments", () => {
   it("reads actionable as the output to print", () => {
-    const parsed = parseCheckArguments({
+    const parsed = parseVersionTwoCheckArguments({
       arguments: ["--repo", "/work/repo", "--report-output", "actionable"],
-      reportOutputs: VERSION_TWO_REPORT_OUTPUTS,
     });
 
     expect(parsed).toEqual({
@@ -164,9 +164,8 @@ describe("parseCheckArguments over the version 2 report outputs", () => {
   });
 
   it("refuses a run that is neither this one nor another for the typed checks", () => {
-    const parsed = parseCheckArguments({
+    const parsed = parseVersionTwoCheckArguments({
       arguments: ["--repo", "/work/repo", "--typed-checks", "never"],
-      reportOutputs: VERSION_TWO_REPORT_OUTPUTS,
     });
 
     expect(parsed).toEqual(
@@ -182,9 +181,8 @@ describe("parseCheckArguments over the version 2 report outputs", () => {
   });
 
   it("refuses failures-only, which version 2 does not know", () => {
-    const parsed = parseCheckArguments({
+    const parsed = parseVersionTwoCheckArguments({
       arguments: ["--repo", "/work/repo", "--report-output", "failures-only"],
-      reportOutputs: VERSION_TWO_REPORT_OUTPUTS,
     });
 
     expect(parsed).toEqual(

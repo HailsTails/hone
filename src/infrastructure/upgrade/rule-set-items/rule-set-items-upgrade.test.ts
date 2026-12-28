@@ -1,13 +1,13 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
-import type { DirectoryPort } from "../application/ports/file-system/directory-port.ts";
-import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
-import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
-import { createRepoPath } from "../domain/repository/repo-path.ts";
-import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
-import type { DeclaredRuleSet } from "../domain/settings/settings-file.ts";
-import { createPathPort } from "../infrastructure/node/path-port.ts";
+import type { RepositoryLocated } from "../../../application/ports/command/repository-located.ts";
+import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import type { DeclaredRuleSet } from "../../../domain/settings/settings-file.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import { runRuleSetItemsUpgrade } from "./rule-set-items-upgrade.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });

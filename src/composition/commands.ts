@@ -14,22 +14,16 @@ import type {
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { RecordsSplit } from "../application/ports/upgrade/exception-repository.ts";
 import { mapAuthoriseOutcomeToRecordsChange } from "../application/records/authorise-records-change.ts";
+import { readSettingsAbsentFailure } from "../application/upgrade/command/settings-absent.ts";
 import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
-import {
-  mapPruneOutcomeToRecordsChange,
-  mapRecordedDebtToRecordsChange,
-} from "../domain/records/debt/records-change.ts";
 import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
-import { ownedNameText } from "../domain/rule-set/rule-set-identity.ts";
 import type { ProjectionStep } from "../domain/runner/projection-step.ts";
 import type { ProjectionWrite } from "../domain/runner/runner-result-types.ts";
-import { SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
-import { VERSION_ONE_SETTINGS_FILE_NAME } from "../domain/settings/upgrade/version-one-file-names.ts";
 import { readAuthoriseRequest } from "../infrastructure/command-line/arguments/authorise-options.ts";
 import {
   parseAuthoriseArguments,
@@ -50,8 +44,8 @@ import {
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
 import { mapRecordsSplitToOutcome } from "../infrastructure/command-line/upgrade/records-split-outcome.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
+import { SETTINGS_FILE } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
-import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
 import {
@@ -66,7 +60,11 @@ import {
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
 import { mapRemovedFixtureToLine } from "../infrastructure/printed-report/settings/fixture-lines.ts";
 import { readVersionOneRepoRoot } from "../infrastructure/upgrade/version-one-settings/version-one-repo-root.ts";
-import { projectAfterRecords } from "../operations/project/project-after-records.ts";
+import {
+  projectAfterPrunedDebt,
+  projectAfterRecordedDebt,
+  projectAfterRecords,
+} from "../operations/project/project-after-records.ts";
 import { versionTwoProjectedOf } from "../operations/project/version-two-project-command.ts";
 import {
   type PrunedDebtRun,
@@ -185,8 +183,6 @@ const parseAuthorise = (request: {
       };
 };
 
-const SETTINGS_FILE = repoPathSchema.parse(SETTINGS_FILE_NAME);
-
 export const SPLIT_RECORDS: ToolCommand<
   SplitRecordsArguments,
   RecordsSplit,
@@ -218,22 +214,9 @@ export const VERSION_TWO_NEEDED: ToolCommand<
     if (repoRoot.outcome === "failed") {
       return Promise.resolve(loadFailed({ failure: repoRoot.error }));
     }
-    const versionOnePresent =
-      ports.fileText.exists({
-        path: ports.path.join({ segments: [repoRoot.value, VERSION_ONE_SETTINGS_FILE_NAME] }),
-      }) === "present";
     return Promise.resolve(
       createCommandRunFailure({
-        failure: versionOnePresent
-          ? {
-              context: "settings",
-              failure: {
-                kind: "upgrade-needed",
-                path: VERSION_ONE_SETTINGS_FILE_NAME,
-                outdated: "version-one-file",
-              },
-            }
-          : { context: "settings", failure: { kind: "config-absent", repo: repoRoot.value } },
+        failure: readSettingsAbsentFailure({ ...ports, repoRoot: repoRoot.value }),
       }),
     );
   },
@@ -312,13 +295,13 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
     if (recorded.outcome === "failed") {
       return createCommandRunFailure({ failure: recorded.error });
     }
-    const projection = await projectAfterRecords({
+    const projection = await projectAfterRecordedDebt({
       stages: input.stages,
       fileText: ports.fileText,
       fileRemoval: ports.fileRemoval,
       path: ports.path,
       repoRoot: input.repoRoot,
-      change: mapRecordedDebtToRecordsChange(recorded.value),
+      recorded: recorded.value,
     });
     return {
       outcome: "ok",
@@ -394,13 +377,13 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     if (pruned.outcome === "failed") {
       return createCommandRunFailure({ failure: pruned.error });
     }
-    const projection = await projectAfterRecords({
+    const projection = await projectAfterPrunedDebt({
       stages: input.stages,
       fileText: ports.fileText,
       fileRemoval: ports.fileRemoval,
       path: ports.path,
       repoRoot: input.repoRoot,
-      change: mapPruneOutcomeToRecordsChange(pruned.value),
+      pruned: pruned.value,
     });
     return { outcome: "ok", value: { ...pruned.value, projectCommand, projection } };
   },
@@ -483,7 +466,7 @@ export const AUTHORISE: ToolCommand<
   print: ({ command, ports, parsed, produced, shown }) =>
     mapRecordCommandToOutcome({
       lines: mapAuthoriseOutcomeToLines({
-        address: ownedNameText(parsed.authorising.answers),
+        answers: parsed.authorising.answers,
         file: parsed.authorising.file,
         outcome: produced.authorised,
       }),

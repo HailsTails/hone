@@ -9,7 +9,6 @@ import { createUpgradeBefore } from "../../src/application/upgrade/record-answer
 import type { VersionOneCheckInput } from "../../src/application/upgrade/record-answers/version-one-check-input.ts";
 import { createCatalogueReader } from "../../src/composition/catalogue-readers.ts";
 import { createRunnerEngines } from "../../src/composition/runner-engines.ts";
-import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
 import type {
   Check,
   Symptom,
@@ -49,6 +48,7 @@ import { mapLoadFailureToDetail } from "../../src/infrastructure/printed-report/
 import { exceptionEntryParser } from "../../src/infrastructure/upgrade/discipline-exceptions-folder/exception-records.ts";
 import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/upgrade/version-one-settings/assessment.ts";
+import { createDiskSelectionRepository } from "../../src/infrastructure/upgrade/version-one-settings/disk-selection-repository.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const path = createDefaultPathPort({});

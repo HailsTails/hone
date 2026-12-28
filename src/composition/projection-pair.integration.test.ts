@@ -31,7 +31,7 @@ import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/f
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { mapProjectionStepsToVersionOnePort } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
-import { createDiskSelectionRepository } from "./selection-repository.ts";
+import { createDiskSelectionRepository } from "../infrastructure/upgrade/version-one-settings/disk-selection-repository.ts";
 import { createCatalogueStages } from "./version-two-stages.ts";
 
 const path = createDefaultPathPort({});

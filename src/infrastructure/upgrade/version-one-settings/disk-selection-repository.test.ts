@@ -1,10 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
-import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
-import { createRepoPath } from "../domain/repository/repo-path.ts";
-import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { createDiskSelectionRepository } from "./selection-repository.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createPathPort } from "../../node/path-port.ts";
+import { createDiskSelectionRepository } from "./disk-selection-repository.ts";
 
 describe("createDiskSelectionRepository", () => {
   it("reads the version 1 settings file it is handed and selects its clauses", () => {

@@ -14,6 +14,7 @@ import type { SettingsFileFailure } from "../../domain/settings/settings-file-fa
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { mapNamedPieceToCheckPiece, readNamedPiece } from "../engines/named-piece.ts";
+import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { createRunnerModuleSegments } from "../node/modules/install-layout.ts";
 import { mapRuleSetToRoot } from "./rule-set-root.ts";
 
@@ -97,3 +98,5 @@ export const createCheckPieceSource =
       value: mapNamedPieceToCheckPiece({ engine: request.engine, piece: piece.value }),
     };
   };
+
+export const SETTINGS_FILE = repoPathSchema.parse(SETTINGS_FILE_NAME);

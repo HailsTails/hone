@@ -10,6 +10,10 @@ import { createAbsolutePath } from "../../../domain/repository/create-absolute-p
 import type { FilePresence } from "../../../domain/repository/file-presence.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import {
+  VERSION_ONE_EXCEPTIONS_FILE_NAME,
+  VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
+} from "../../../domain/settings/upgrade/version-one-file-names.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 
 const RECORDS_FILE_EXTENSION = ".json";
@@ -108,4 +112,9 @@ export const readRecordsOnDisk = (
       root: single ? { kind: "repository" } : { kind: "folder", folder: request.exceptionsFolder },
     },
   };
+};
+
+export const VERSION_ONE_EXCEPTIONS = {
+  exceptionsFile: repoPathSchema.parse(VERSION_ONE_EXCEPTIONS_FILE_NAME),
+  exceptionsFolder: repoPathSchema.parse(VERSION_ONE_EXCEPTIONS_FOLDER_NAME),
 };

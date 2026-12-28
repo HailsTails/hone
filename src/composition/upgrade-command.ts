@@ -13,18 +13,17 @@ import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-t
 import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
-import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
-import { SETTINGS_FILE_NAME } from "../domain/settings/settings-file.ts";
-import { VERSION_ONE_PROJECTION_FILE_NAME } from "../domain/settings/upgrade/version-one-file-names.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
-import { readSettingsFileText } from "../infrastructure/hone-config-file/settings-sources.ts";
+import {
+  readSettingsFileText,
+  SETTINGS_FILE,
+} from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
-import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
   mapVersionTwoUpgradeToOutcome,
@@ -32,7 +31,9 @@ import {
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
 import { readRecordsOnDisk } from "../infrastructure/upgrade/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
+import { VERSION_ONE_PROJECTION_FILE } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
 import { createProofRuns } from "../infrastructure/upgrade/proof/proof-runs.ts";
+import { runRuleSetItemsUpgrade } from "../infrastructure/upgrade/rule-set-items/rule-set-items-upgrade.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { createItemFileTexts } from "../infrastructure/upgrade/team-layout/item-file-texts.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
@@ -57,7 +58,6 @@ import {
   loadFailed,
   type ToolCommand,
 } from "./composed-command.ts";
-import { runRuleSetItemsUpgrade } from "./rule-set-items-upgrade.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   createRepositoryLocated,
@@ -264,8 +264,8 @@ export const createUpgradeInput = (
 };
 
 export const UPGRADE_FILES: UpgradeFiles = {
-  settingsFile: repoPathSchema.parse(SETTINGS_FILE_NAME),
-  versionOneProjectionFile: repoPathSchema.parse(VERSION_ONE_PROJECTION_FILE_NAME),
+  settingsFile: SETTINGS_FILE,
+  versionOneProjectionFile: VERSION_ONE_PROJECTION_FILE,
 };
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
@@ -339,9 +339,8 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
       },
       repoRoot,
     });
-    if (upgraded.outcome === "ok") return Promise.resolve(upgraded);
     return Promise.resolve(
-      createCommandRunFailure({ failure: createRunLoadFailure({ source: upgraded.error }) }),
+      upgraded.outcome === "ok" ? upgraded : createCommandRunFailure({ failure: upgraded.error }),
     );
   },
   print: ({ ports, produced }) =>

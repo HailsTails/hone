@@ -6,6 +6,7 @@ import {
   type LayersListUpgrade,
   runLayersListUpgrade,
 } from "../../application/upgrade/settings-format/layers-list-upgrade.ts";
+import { createRunLoadFailure, type RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { VersionTwoReadFailure } from "../../domain/report/upgrade/upgrade-read-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -79,7 +80,7 @@ const upgradeRuleSetItems = (
   return moved.outcome === "failed" ? createStop(moved.error) : moved;
 };
 
-export const runVersionTwoUpgrade = (request: {
+const createVersionTwoUpgrade = (request: {
   readonly ports: VersionTwoUpgradePorts;
   readonly repoRoot: AbsolutePath;
 }): Result<VersionTwoUpgrade, VersionTwoUpgradeStop> => {
@@ -90,4 +91,14 @@ export const runVersionTwoUpgrade = (request: {
   return moved.outcome === "failed"
     ? moved
     : { outcome: "ok", value: { layers: layers.value, moved: moved.value, repoRoot } };
+};
+
+export const runVersionTwoUpgrade = (request: {
+  readonly ports: VersionTwoUpgradePorts;
+  readonly repoRoot: AbsolutePath;
+}): Result<VersionTwoUpgrade, RunLoadFailure> => {
+  const upgraded = createVersionTwoUpgrade(request);
+  return upgraded.outcome === "failed"
+    ? { outcome: "failed", error: createRunLoadFailure({ source: upgraded.error }) }
+    : upgraded;
 };
