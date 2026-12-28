@@ -14,9 +14,13 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/change
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { areRepoPaths } from "../../../../domain/repository/repo-paths.ts";
-import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../../domain/repository/vendored-changes.ts";
+import {
+  VENDORED_CHANGES_WITHOUT_BASE,
+  type VendoredChanges,
+} from "../../../../domain/repository/vendored-changes.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
+import type { CheckHit } from "../../../../domain/runner/check-observations.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { createNamedEnginePort, createRunnerLoader, mapReportToEngineRun } from "./engine-run.ts";
 
@@ -782,6 +786,88 @@ describe("createNamedEnginePort", () => {
     });
   });
 
+  it("takes the walker's hit on a path removed from a vendored folder", async () => {
+    const absolutePaths = { repoRoot: REPO, installRoot: INSTALL };
+    assert(areAbsolutePaths(absolutePaths));
+    const paths = {
+      file: FILE_A,
+      config: CONFIG,
+      folder: "vendor/acme",
+      removed: "vendor/acme/a.ts",
+    };
+    assert(areRepoPaths(paths));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const hit: CheckHit = {
+      check: BINDING.address,
+      file: paths.removed,
+      anchor: { line: 1, column: 0 },
+      snippet: paths.removed,
+    };
+    const run = vi.fn<RunnerCall>().mockResolvedValue({
+      outcome: "ok",
+      value: { ...MEASURED_REPORT, hits: [hit], measured: [], inapplicable: [] },
+    });
+    const engine = await createNamedEnginePort({
+      runnerModuleOf: vi.fn<RunnerModuleOf>().mockResolvedValue({
+        outcome: "ok",
+        value: { namedChecksRunner: { ...namedRunner(), run } },
+      }),
+    }).load({
+      ...LOCATION,
+      installRoot: absolutePaths.installRoot,
+      readVendoredChanges: vi.fn<() => VendoredChanges>().mockReturnValue({
+        measured: "yes",
+        folders: [
+          {
+            folder: paths.folder,
+            outsideParty: "acme",
+            version: "2.1.0",
+            since: "same-version",
+            files: [paths.removed],
+          },
+        ],
+      }),
+    });
+    assert(engine.outcome === "ok");
+
+    const measured = await engine.value.run({
+      ...createRequest({ ...absolutePaths, ...paths }),
+      bindings: [{ ...BINDING, edition: firstEdition.value, conventions: ["vendored"] }],
+    });
+
+    expect(measured).toHaveProperty("value.hits", [{ ...hit, ruleSet: "hone" }]);
+  });
+
+  it("leaves the vendored changes unread when no check of the run reads them", async () => {
+    const absolutePaths = { repoRoot: REPO, installRoot: INSTALL };
+    assert(areAbsolutePaths(absolutePaths));
+    const paths = { file: FILE_A, config: CONFIG };
+    assert(areRepoPaths(paths));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const run = vi.fn<RunnerCall>().mockResolvedValue({
+      outcome: "ok",
+      value: { ...MEASURED_REPORT, measured: [], inapplicable: [] },
+    });
+    const readVendoredChanges = vi.fn<() => VendoredChanges>();
+    const engine = await createNamedEnginePort({
+      runnerModuleOf: vi.fn<RunnerModuleOf>().mockResolvedValue({
+        outcome: "ok",
+        value: { namedChecksRunner: { ...namedRunner(), run } },
+      }),
+    }).load({ ...LOCATION, installRoot: absolutePaths.installRoot, readVendoredChanges });
+    assert(engine.outcome === "ok");
+
+    const measured = await engine.value.run({
+      ...createRequest({ ...absolutePaths, ...paths }),
+      bindings: [{ ...BINDING, edition: firstEdition.value, conventions: ["generated"] }],
+    });
+
+    expect(measured).toHaveProperty("outcome", "ok");
+    expect(readVendoredChanges).not.toHaveBeenCalled();
+  });
+
   it("passes the required projection kind only into the named ESLint runner request", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");
@@ -921,6 +1007,7 @@ describe("mapReportToEngineRun", () => {
         unprojectedFolders: [],
         misnamedRuleIds: [],
       },
+      vendoredPaths: [],
     });
 
     expect(run).toStrictEqual({
@@ -980,6 +1067,7 @@ describe("mapReportToEngineRun", () => {
         misnamedRuleIds: [],
         withoutTypes: [loose],
       },
+      vendoredPaths: [],
     });
 
     expect(run).toHaveProperty("value.withoutTypes", [{ ...loose, ruleSet: "hone" }]);

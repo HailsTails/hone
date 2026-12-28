@@ -5,3 +5,10 @@ export type VendoredFolder = {
   readonly outsideParty: string;
   readonly version: string;
 };
+
+export type VendoredFolderSinceBase = {
+  readonly folder: RepoPath;
+  readonly outsideParty: string;
+  readonly version: string;
+  readonly versionAtBase: string;
+};

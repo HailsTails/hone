@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { readDocumentFields } from "../content-files/document-fields.ts";
-import { mapSettingsTextToVendored, mapVendoredToFaults, vendoredWireSchema } from "./vendored.ts";
+import {
+  mapSettingsTextToVendored,
+  mapVendoredToFaults,
+  vendoredSinceBaseWireSchema,
+  vendoredWireSchema,
+} from "./vendored.ts";
 
 describe("vendoredWireSchema", () => {
   it.each([
@@ -44,6 +49,31 @@ describe("vendoredWireSchema", () => {
     },
   ])("refuses $name", ({ wire, path, refusal }) => {
     const read = readDocumentFields({ schema: vendoredWireSchema, document: wire });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path, refusal }],
+    });
+  });
+});
+
+describe("vendoredSinceBaseWireSchema", () => {
+  it.each([
+    { name: "no entries", wire: [], path: [], refusal: { kind: "list-too-short", minimum: 1 } },
+    {
+      name: "an entry that does not say the version at the base",
+      wire: [{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0" }],
+      path: [0, "versionAtBase"],
+      refusal: { kind: "missing" },
+    },
+    {
+      name: "an entry whose version at the base is empty",
+      wire: [{ folder: "vendor/sdk", outsideParty: "acme", version: "2.1.0", versionAtBase: "" }],
+      path: [0, "versionAtBase"],
+      refusal: { kind: "text-too-short", minimum: 1 },
+    },
+  ])("refuses $name", ({ wire, path, refusal }) => {
+    const read = readDocumentFields({ schema: vendoredSinceBaseWireSchema, document: wire });
 
     expect(read).toEqual({
       outcome: "failed",

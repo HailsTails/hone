@@ -8,7 +8,6 @@ import type { PathPort } from "../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../../../domain/gathered-outcomes.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
-import { VENDORED_CHANGES_WITHOUT_BASE } from "../../../../domain/repository/vendored-changes.ts";
 import type { AlongsideFile, SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
@@ -26,6 +25,7 @@ import type {
   NamedChecksRunReport,
 } from "../../protocol/checks/checks-runner-types.ts";
 import { createRunnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { mapCaseToVendoredChanges } from "./case-vendored-changes.ts";
 import { createHitsInSourceOrder } from "./hit-order.ts";
 import { observeTypedFiles } from "./observe-typed-files.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
@@ -360,7 +360,7 @@ const createCaseConventions = (request: {
     uncheckedFiles: [],
     generated: [],
     fixtures: [{ folders: ["."], names: USUAL_FIXTURE_FOLDERS }],
-    readVendoredChanges: () => VENDORED_CHANGES_WITHOUT_BASE,
+    readVendoredChanges: () => mapCaseToVendoredChanges(request.sourceCase),
   });
 
 const createCaseVerdicts = (request: {

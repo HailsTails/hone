@@ -1,0 +1,4 @@
+{
+  "misses": "An edit made in the same range as a change to that folder's `version`, since the whole folder counts as replaced. A change in a folder `vendored` does not list. A change to a file inside a listed folder that is itself under `exclude`, or in a subfolder that is. A change made while the base's `hone.config.json` cannot be read, since every folder then counts as new and the report does not say so. A change made while the listed folder holds a `hone.config.json` of its own.",
+  "settingsTracedTo": "None."
+}

@@ -1,11 +1,13 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
+import { readDocumentFields } from "../document-fields.ts";
 import {
   anchorKindSchema,
   checkSettingDeclarationsSchema,
   mapDocumentToLayersFaults,
   mapSettingDeclarationsToRefusedFields,
+  sourceCaseSchema,
 } from "./rule-set-documents.ts";
 
 describe("anchorKindSchema", () => {
@@ -17,6 +19,32 @@ describe("anchorKindSchema", () => {
       expect(parsed).toEqual({ success: true, data: anchor });
     },
   );
+});
+
+describe("sourceCaseSchema", () => {
+  it("refuses an example whose vendored folder does not say its version at the base", () => {
+    const read = readDocumentFields({
+      schema: sourceCaseSchema,
+      document: {
+        name: "an edit at the same version",
+        fileName: "vendor/acme/client.ts",
+        source: "export const retries = 5;",
+        expectedLines: [1],
+        vendored: [{ folder: "vendor/acme", outsideParty: "acme", version: "2.1.0" }],
+      },
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["vendored", 0, "versionAtBase"],
+          refusal: { kind: "missing" },
+        },
+      ],
+    });
+  });
 });
 
 describe("mapDocumentToLayersFaults", () => {

@@ -1,7 +1,5 @@
-import {
-  createGeneratedReaders,
-  mapPairToGeneratedScope,
-} from "../../../domain/settings/generated.ts";
+import { createConventionReaders } from "../../../domain/settings/checks-reading-convention.ts";
+import { mapPairToGeneratedScope } from "../../../domain/settings/generated.ts";
 import type { NamedEngineRun, NamedEngineRunRequest } from "../../ports/engine/engine-run.ts";
 
 export const mapRunToGeneratedScope = (request: {
@@ -10,7 +8,10 @@ export const mapRunToGeneratedScope = (request: {
 }): NamedEngineRun => {
   const { run } = request;
   const reading = {
-    readers: createGeneratedReaders({ checks: request.requested.bindings }),
+    readers: createConventionReaders({
+      convention: "generated",
+      checks: request.requested.bindings,
+    }),
     generated: request.requested.generated,
   };
   const measured = Map.groupBy(run.measured, (pair) =>
