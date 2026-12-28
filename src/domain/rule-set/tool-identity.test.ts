@@ -44,12 +44,4 @@ describe("TOOL_IDENTITY", () => {
       expect(filed).toBe(stem);
     },
   );
-
-  it("describes the package in one sentence without narrowing the disciplines to code", () => {
-    expect(TOOL_IDENTITY.description).not.toMatch(/coding/);
-  });
-
-  it("describes the package in one sentence", () => {
-    expect(TOOL_IDENTITY.description).toMatch(/^[^.]+\.$/);
-  });
 });

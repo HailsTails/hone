@@ -1,6 +1,6 @@
 # Adopting Hone
 
-This page takes a TypeScript repository from nothing to a checked, passing run. Do the steps in order. Every command is run from the root of the repository being checked, which this page calls `<repo>`. Nothing here needs AIDLC or any agent harness. A repository that adopted the disciplines through the older standalone copy route follows [MIGRATING.md](MIGRATING.md), which uses these steps.
+This page takes a TypeScript repository from nothing to a checked, passing run. Do the steps in order. Every command is run from the root of the repository being checked, which this page calls `<repo>`. Nothing here needs AIDLC or any agent harness. A repository that adopted Hone's rules through the older standalone copy route follows [MIGRATING.md](MIGRATING.md), which uses these steps.
 
 Hone reads `hone.config.json` in `<repo>`, runs the listed checks over every git-tracked file, answers what they find by the records in `hone-records`, and prints one report ending in `verdict: pass` or `verdict: fail`. A repository that already runs version 1, with `disciplines.json`, runs `hone upgrade` once instead of writing these files by hand, as [MIGRATING.md](MIGRATING.md#20-moving-from-version-1-to-version-2) section 20 says, then follows this page from step 5.
 
@@ -127,13 +127,13 @@ Commit `package.json`, the lockfile and the tarball if it is a file in the repos
 
 [docs/typescript-7.md](docs/typescript-7.md) says how a repository on TypeScript 7 installs TypeScript 6 beside it for Hone.
 
-## 3. Read what each discipline means
+## 3. Read what each check means
 
-[rules/numbers.md](rules/numbers.md#every-numbered-discipline) lists every discipline, and [rules/README.md](rules/README.md) explains how the named pages read. Rules are referred to by name; a number is only a clause address. Each check has its own page under its symptom, `rules/typescript/symptoms/<symptom>/<check>.md`: exactly what it flags, its settings, a violation and its fix. Read the named pages first; [the spirit of the rules](rules/SPIRIT.md) explains the approach for the whole set. Each check is listed in `hone.config.json` by its address, `<symptom>#<check>`, such as `authored-class-or-this#class-keyword`; each one has its page under [its symptom](rules/typescript/symptoms/). A clause whose mechanism is `review` is a judgement clause: it has no check and is applied in review, with the review lens its rule item names (step 9).
+[rules/README.md](rules/README.md) explains how the named pages read. Rules are referred to by name; a repository that knew them by number finds each one in [rules/numbers.md](rules/numbers.md#every-numbered-discipline). Each check has its own page under its symptom, `rules/typescript/symptoms/<symptom>/<check>.md`: exactly what it flags, its settings, a violation and its fix. Read the named pages first; [the spirit of the rules](rules/SPIRIT.md) explains the approach for the whole set. Each check is listed in `hone.config.json` by its address, `<symptom>#<check>`, such as `authored-class-or-this#class-keyword`; each one has its page under [its symptom](rules/typescript/symptoms/). A rule no check covers is a judgement rule: it is applied in review, with the review lens its rule item names (step 9).
 
 A check covers only what its page says it flags. Read the whole rule, not only the check: where a rule asks for more than its check can see, the check page says which part is left to review, and the rule's review lens covers that part.
 
-Where to start: for an API, [No leak across a boundary](rules/principles/no-leak-across-a-boundary.md) with its recipe [Zod at the producer's adapter](rules/typescript/recipes/zod-at-the-producers-adapter.md), [Failures are values](rules/rules/failures-are-values.md) and [Ports declared inside](rules/rules/ports-declared-inside.md) are useful next, most of them applied in review. For React, first select the type and test disciplines that apply to component code; do not apply server ports or process-lifecycle rules to browser code.
+Where to start: for an API, [No leak across a boundary](rules/principles/no-leak-across-a-boundary.md) with its recipe [Zod at the producer's adapter](rules/typescript/recipes/zod-at-the-producers-adapter.md), [Failures are values](rules/rules/failures-are-values.md) and [Ports declared inside](rules/rules/ports-declared-inside.md) are useful next, most of them applied in review. For React, first select the type and test checks that apply to component code; do not apply server ports or process-lifecycle rules to browser code.
 
 ## 4. Write hone.config.json
 
@@ -169,13 +169,13 @@ Create `<repo>/hone.config.json`. List every check you adopt with the engine tha
 - If your file or identifier names follow another convention than the defaults of [`filename-case`](rules/typescript/symptoms/name-off-its-casing/filename-case.md) and [`naming-convention`](rules/typescript/symptoms/name-off-its-casing/naming-convention.md), declare it in `casing`, folder by folder where they differ ([README.md](README.md#honeconfigjson)), rather than leaving the check out.
 - `checkSettings` gives a check the settings its check page lists, keyed by check address. See [README.md](README.md#honeconfigjson).
 - `checkEditions` stays out, or `"pinned"`, unless you want stricter checks as soon as they ship. When Hone tightens a check, the stricter check arrives as a new edition, listed on the check's page, and becomes the default only in a major release. `"latest"` runs the newest edition of every listed check, so a minor upgrade can add findings. To take one check's newer edition only, give it `"edition"` in its `checkSettings` entry.
-- `ruleSets` stays `{}` unless you write disciplines of your own; see [docs/extending.md](docs/extending.md).
+- `ruleSets` stays `{}` unless you write a rule set of your own; see [docs/extending.md](docs/extending.md).
 
-Each check can be selected on any mechanism listed on the checks page.
+Hone refuses a check listed on an engine that can't run it, and names the engines that can.
 
 To ban one package, such as `lodash`, select `outside-import-past-a-boundary#import-or-require` on `walker`, add `lodash` to your team's `confinedOutsideDependencies` list for that check, and give it no authorised location. See the [check settings](rules/typescript/symptoms/outside-import-past-a-boundary/import-or-require.md#settings). To ban `neverthrow`, `ts-pattern`, `fp-ts`, `type-fest` and `lodash` all together, select `outside-dependency-vocabulary-for-basic-logic#vocabulary-imports` on `walker` instead: it takes no setting, so leave it out if you use any of the five.
 
-Starting with a few disciplines and adding more once the run passes is easier than fixing everything at once.
+Starting with a few checks and adding more once the run passes is easier than fixing everything at once.
 
 ### 4a. Set up ESLint for `eslint` checks
 
@@ -289,7 +289,7 @@ Tell any coding agent working in the repository, in its project instructions: "R
 
 ### 5a. Write the assessment
 
-The first run on an existing codebase usually fails, often with many findings. Each finding is a signal about the design: a missing boundary, an earlier choice that forces the workaround, a port wider than its use. Before fixing or recording anything, write down what the signals mean in this codebase, in `<repo>/disciplines.assessment.md`. Whoever later hits a red check then has more to go on than the assumption that the friction is unnecessary: the file says what that clause points at here and where the code is going.
+The first run on an existing codebase usually fails, often with many findings. Each finding is a signal about the design: a missing boundary, an earlier choice that forces the workaround, a port wider than its use. Before fixing or recording anything, write down what the signals mean in this codebase, in `<repo>/disciplines.assessment.md`. Whoever later hits a red check then has more to go on than the assumption that the friction is unnecessary: the file says what that check points at here and where the code is going.
 
 Each [symptom page](rules/typescript/symptoms/) lists the cases it may indicate and where the breach usually sits. The assessment does not repeat them. It says which cause applies here, where, the forward goal in this codebase's terms, and the steps toward it.
 
@@ -414,7 +414,7 @@ Running it again only adds records for symptoms, checks and files that have none
 
 ## 8. Prove one failure and correction
 
-Before relying on the check, prove that it fails on a real violation in your repository and passes once it is fixed. With `date-used-directly#clock-sources` listed, create `src/discipline-probe.ts` (any path the check covers) containing exactly:
+Before relying on the check, prove that it fails on a real violation in your repository and passes once it is fixed. With `date-used-directly#clock-sources` listed, create `src/clock-probe.ts` (any path the check covers) containing exactly:
 
 ```ts
 const probeStartedAt = Date.now();
@@ -423,21 +423,21 @@ const probeStartedAt = Date.now();
 Stage it, since only tracked files are checked, and run the check:
 
 ```bash
-git add src/discipline-probe.ts
+git add src/clock-probe.ts
 npm run --silent hone:check
 ```
 
-It must exit `1` with a `date-used-directly#clock-sources` finding at `src/discipline-probe.ts:1`. Change the same file to `const probeStartedAt = 0;`, stage it, and run the check again: that finding must be gone. Then remove the probe with `git rm -f src/discipline-probe.ts`. A run that never showed the finding proves nothing: check that the file was staged and is not under an `exclude` entry. For another check, take a flagged form from its check page.
+It must exit `1` with a `date-used-directly#clock-sources` finding at `src/clock-probe.ts:1`. Change the same file to `const probeStartedAt = 0;`, stage it, and run the check again: that finding must be gone. Then remove the probe with `git rm -f src/clock-probe.ts`. A run that never showed the finding proves nothing: check that the file was staged and is not under an `exclude` entry. For another check, take a flagged form from its check page.
 
 ## 9. Apply the judgement rules
 
-A judgement clause cannot be listed in `hone.config.json`, and no check reports it. List the judgement rules the repository adopts in the Judgement rules section of `disciplines.assessment.md` (step 5a), so reviewers and agents know to apply them.
+A judgement rule cannot be listed in `hone.config.json`, and no check reports it. List the judgement rules the repository adopts in the Judgement rules section of `disciplines.assessment.md` (step 5a), so reviewers and agents know to apply them.
 
 Each rule item names its review lenses in its `lenses` fact, each a method under [methods/lenses/](methods/README.md) for reading code against that kind of rule. To review a change, by a human reviewer or a coding agent:
 
 1. The reviewer is not the change's author. An agent reviewing a change reads files only; it does not edit them.
 2. Pin the tree under review to a commit and review that.
-3. Run each lens on its own, one concern at a time, without seeing the other lenses' findings. Follow the lens file: load the rule items that name it, inspect the change as it says, and report findings in its output shape, citing the clause address. A lens covers mechanical rules too, beyond what their checks flag.
+3. Run each lens on its own, one concern at a time, without seeing the other lenses' findings. Follow the lens file: load the rule items that name it, inspect the change as it says, and report findings in its output shape, citing the rule by name. A lens covers checked rules too, beyond what their checks flag.
 4. Run [defended-on-intent](methods/lenses/defended-on-intent.md) last, over the rule text and the other lenses' findings, to catch changes that meet a rule's letter but defeat its intent.
 5. Fix each finding. A deliberate departure from a judgement rule stays outside Hone, with the review decision that made it and a `whyChain` in the same shape as step 7. No Hone record holds it, so the next lens run reports it again.
 
@@ -453,4 +453,4 @@ To remove, run `npm uninstall @hailstails/hone`, delete the `hone:` scripts, any
 
 - Each check flags exactly what its page says and no more. Where a rule asks for more than its check can see, the page says which part is left to review.
 - A broken nested `eslint.config.*` in a folder the root config ignores, such as fixtures under `ignores: ["fixtures/**"]`, does not stop the check: those files are reported as `ignore` native exceptions, as the team's own `eslint .` never loads that config. One pattern shape is taken for a folder ignore although it is not one: an ignore matching every entry directly inside the folder, such as `gen/*`, where the team's ESLint still enters `gen` and fails on its broken config.
-- The disciplines' IDs and rule text come from one team's code-discipline set. Selecting a subset is supported; editing a shipped rule is not. Write your own rule set for different rules, following [docs/extending.md](docs/extending.md).
+- The rule text comes from one team's own set of rules. Selecting a subset is supported; editing a shipped rule is not. Write your own rule set for different rules, following [docs/extending.md](docs/extending.md).
