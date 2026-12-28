@@ -206,7 +206,11 @@ const mapBindingsToReplacedRuleIds = (request: {
   const replacementsByRuleId = Map.groupBy(
     request.eslintBindings.flatMap(({ binding, settings }) => {
       const names = mapTextToCheckNames({ text: binding.address });
-      const ruleId = request.readReplacedRuleId({ check: binding.address, rule: settings.rule });
+      const ruleId = request.readReplacedRuleId({
+        ruleSet: binding.ruleSet,
+        check: binding.address,
+        rule: settings.rule,
+      });
       if (names === undefined || ruleId === undefined) return [];
       return [
         {

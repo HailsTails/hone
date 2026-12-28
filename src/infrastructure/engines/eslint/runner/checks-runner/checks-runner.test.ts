@@ -14,7 +14,7 @@ import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
+import { createTeamRuleSet, TOOL_RULE_SET } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import type { TeamRuleSet } from "../../../../../domain/rule-set/rule-set-identity-types.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
@@ -1272,7 +1272,13 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       },
     ]);
     expect(readReplacedRuleId.mock.calls).toEqual([
-      [{ check: "authored-class-or-this#class-keyword", rule: "no-class-authoring" }],
+      [
+        {
+          ruleSet: TOOL_RULE_SET,
+          check: "authored-class-or-this#class-keyword",
+          rule: "no-class-authoring",
+        },
+      ],
     ]);
   });
 
@@ -4746,11 +4752,26 @@ describe("createChecksRunnerPorts", () => {
     const ports = createChecksRunnerPorts(RUNNER_REQUEST.platform);
 
     const replaced = ports.readReplacedRuleId({
+      ruleSet: TOOL_RULE_SET,
       check: "authored-class-or-this#class-keyword",
       rule: "no-class-authoring",
     });
 
     expect(replaced).toBe("hone/no-class-authoring");
+  });
+
+  it("answers none for a team rule set's check that shares a built-in check's address", () => {
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const ports = createChecksRunnerPorts(RUNNER_REQUEST.platform);
+
+    const replaced = ports.readReplacedRuleId({
+      ruleSet: acme,
+      check: "authored-class-or-this#class-keyword",
+      rule: "no-class-authoring",
+    });
+
+    expect(replaced).toBeUndefined();
   });
 });
 
