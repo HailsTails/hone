@@ -144,9 +144,9 @@ describe("testFiles as a list of folder entries", () => {
     expect(read).toEqual({ outcome: "failed", error: { kind: "malformed", faults } });
   });
 
-  it("refuses a fixture folder any entry names a test folder, once", () => {
+  it("refuses a fixture folder that only a later entry names a test folder", () => {
     const testFiles = [
-      { folders: ["web"], testFolders: ["held"] },
+      { folders: ["web"], testFolders: ["suites"] },
       { folders: ["server"], testFolders: ["held"] },
     ];
 

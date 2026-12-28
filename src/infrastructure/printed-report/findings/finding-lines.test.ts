@@ -551,7 +551,7 @@ describe("mapFindingToLine", () => {
             within,
             suffixes: ["check", "proof"],
             folders: ["suites"],
-            integrationSuffixes: [],
+            integrationSuffixes: ["slow", "e2e"],
           },
         },
       },
@@ -559,7 +559,7 @@ describe("mapFindingToLine", () => {
     });
 
     expect(line).toContain(
-      "x_y judged by: testFiles of web, suffixes check or proof, testFolders suites symptom:",
+      "x_y judged by: testFiles of web, suffixes check or proof, testFolders suites, integrationSuffixes slow or e2e symptom:",
     );
   });
 

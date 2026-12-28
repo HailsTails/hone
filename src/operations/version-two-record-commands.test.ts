@@ -1939,6 +1939,8 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
     assert(recordsFolder.outcome === "ok");
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
+    const webFolder = createRepoPath("web");
+    assert(webFolder.outcome === "ok");
     const input = createCheckedTreeInput({
       input: createOutOfDateProjectionInput({
         repoRoot: repoRoot.value,
@@ -1948,7 +1950,7 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
       projectionFile: projectionFile.value,
       checked: {
         unmatchedExcludes: [],
-        unmatchedFixtures: [{ folders: ["."], name: "test-data" }],
+        unmatchedFixtures: [{ folders: [webFolder.value], name: "test-data" }],
         fixtureFiles: [],
       },
     });
@@ -1976,7 +1978,7 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
         debts: { removed: [], recounted: [] },
         records: [],
         excludes: [],
-        fixtures: [{ folders: ["."], name: "test-data" }],
+        fixtures: [{ folders: ["web"], name: "test-data" }],
         base: { measured: "no", base: { state: "not-given" } },
         settingsFile: { written: "written" },
       },
@@ -1985,7 +1987,7 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
       [
         {
           text: "{}",
-          removals: { exclude: [], fixtures: [{ folders: ["."], name: "test-data" }] },
+          removals: { exclude: [], fixtures: [{ folders: ["web"], name: "test-data" }] },
         },
       ],
     ]);

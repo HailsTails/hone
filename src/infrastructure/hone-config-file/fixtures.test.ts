@@ -68,6 +68,17 @@ describe("fixtures in the settings file", () => {
       ],
     },
     {
+      name: "a key an entry doesn't take",
+      fixtures: [{ folders: ["web"], name: ["samples"] }],
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["fixtures", 0, "name"],
+          refusal: { kind: "key-not-allowed" },
+        },
+      ],
+    },
+    {
       name: "one folder in two entries",
       fixtures: [{ folders: ["web"], names: ["samples"] }, { folders: ["server", "web"] }],
       faults: [{ kind: "fixtures-folder-listed-twice", folder: "web" }],

@@ -84,7 +84,7 @@ describe("mapDocumentToConventions", () => {
           casing: [],
         },
         declared: ["generated", "layers", "testFiles", "fixtures"],
-        earlierForms: ["testFiles"],
+        earlierForms: ["testFiles", "fixtures"],
       },
     });
   });
@@ -493,6 +493,20 @@ describe("mapDocumentToConventions", () => {
       outcome: "failed",
       error: { kind: "malformed", faults },
     });
+  });
+});
+
+describe("mapDocumentToConventions, one folder name in two places", () => {
+  it("takes a name as a test folder in one folder and a fixture folder in another", () => {
+    const document = {
+      testFiles: [{ folders: ["web"], testFolders: ["held"] }],
+      fixtures: [{ folders: ["server"], names: ["held"] }],
+    };
+
+    const read = mapDocumentToConventions({ document });
+
+    assert(read.outcome === "ok");
+    expect(read.value.conventions.fixtures).toEqual([{ folders: ["server"], names: ["held"] }]);
   });
 });
 

@@ -291,6 +291,28 @@ describe("createScopePatterns where a folder names its own tests", () => {
     },
   );
 
+  it("reaches every .ts or .tsx file as a test in a folder that is itself a test folder, and only there", () => {
+    const paths = { suites: "web/suites" };
+    assert(areRepoPaths(paths));
+    const testFiles: TestFiles = {
+      ...DEFAULT_TEST_FILES,
+      inFolders: [
+        { within: paths.suites, suffixes: ["check"], folders: ["suites"], integrationSuffixes: [] },
+      ],
+    };
+
+    const patterns = createScopePatterns({ scope: "tests", testFiles, sliceDirectory: undefined });
+
+    expect(patterns).toStrictEqual([
+      {
+        within: ".",
+        files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+        ignores: [...ROOT_IGNORES, "web/suites/**"],
+      },
+      { within: "web/suites", files: ["web/suites/**/*.{ts,tsx}"], ignores: ROOT_IGNORES },
+    ]);
+  });
+
   it("reaches no production file in a folder that is itself a test folder", () => {
     const paths = { suites: "web/suites" };
     assert(areRepoPaths(paths));
@@ -379,6 +401,26 @@ describe("createTestPatterns", () => {
 
     expect(patterns).toStrictEqual([
       { within: ".", files: ["**/__tests__/**", "**/*.test.{ts,tsx,mts,cts}"], ignores: [] },
+    ]);
+  });
+
+  it("names every file in a folder that is itself a test folder, and none beside it", () => {
+    const paths = { suites: "web/suites" };
+    assert(areRepoPaths(paths));
+    const testFiles: TestFiles = {
+      suffixes: ["test"],
+      folders: [],
+      integrationSuffixes: [],
+      inFolders: [
+        { within: paths.suites, suffixes: ["check"], folders: ["suites"], integrationSuffixes: [] },
+      ],
+    };
+
+    const patterns = createTestPatterns({ testFiles, sliceDirectory: undefined });
+
+    expect(patterns).toStrictEqual([
+      { within: ".", files: ["**/*.test.{ts,tsx,mts,cts}"], ignores: ["web/suites/**"] },
+      { within: "web/suites", files: ["web/suites/**/*.{ts,tsx,mts,cts}"], ignores: [] },
     ]);
   });
 

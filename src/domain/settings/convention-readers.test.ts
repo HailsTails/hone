@@ -151,6 +151,20 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     });
   });
 
+  it("accepts a check that reads fixtures when only a later entry names a folder", () => {
+    const fixtures = [
+      { folders: ["."], names: [] },
+      { folders: ["."], names: ["testdata"] },
+    ] as const;
+
+    const notes = mapConventionReadersToSettingsOutcome({
+      reading: { conventions: { ...DEFAULT_CONVENTIONS, fixtures }, declared: ["fixtures"] },
+      readers: [{ address: "fixture-outside-a-test#fixture-imports", conventions: ["fixtures"] }],
+    });
+
+    expect(notes).toEqual({ outcome: "ok", value: [] });
+  });
+
   it("accepts a check that reads fixtures when a folder is declared", () => {
     const readers = [
       { address: "fixture-outside-a-test#fixture-imports", conventions: ["fixtures"] },

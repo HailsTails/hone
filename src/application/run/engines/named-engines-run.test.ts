@@ -544,6 +544,65 @@ describe("runNamedEngines", () => {
     });
   });
 
+  it("names on a hit the test files entry that placed its file", async () => {
+    assert(areAbsolutePaths(ENGINE_ROOTS));
+    const { repo, install } = ENGINE_ROOTS;
+    const paths = { typescript: "web/order.check.ts", web: "web" };
+    assert(areRepoPaths(paths));
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const hit: BoundCheckHit = {
+      check: BINDING.address,
+      file: paths.typescript,
+      anchor: { line: 1, column: 0 },
+      snippet: "x",
+      ruleSet: BINDING.ruleSet,
+    };
+    const names = {
+      suffixes: ["check"],
+      folders: ["suites"],
+      integrationSuffixes: ["slow"],
+    } as const;
+    const run: LoadedEngine["run"] = async () => ({
+      outcome: "ok",
+      value: { ...EMPTY_RUN, hits: [hit] },
+    });
+    const load: NamedEnginePort["load"] = async () => ({
+      outcome: "ok",
+      value: { run, project: async () => ({ outcome: "ok", value: [] }) },
+    });
+
+    const runs = await runNamedEngines({
+      settings: {
+        ...DETECTED_MJS_SETTINGS,
+        selection: {
+          selected: [
+            { binding: { ...BINDING, edition: firstEdition.value, conventions: ["testFiles"] } },
+          ],
+        },
+        conventions: {
+          ...DETECTED_MJS_SETTINGS.conventions,
+          testFiles: { ...TEST_SUFFIX_FILES, inFolders: [{ within: paths.web, ...names }] },
+        },
+      },
+      repoRoot: repo,
+      installRoot: install,
+      ...TYPESCRIPT_RUN_INPUTS,
+      engine: { load },
+      tree: { unchecked: [], tracked: [paths.typescript], declaredConfigRoots: [] },
+    });
+
+    expect(runs).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ...EMPTY_RUN,
+          hits: [{ ...hit, judgedBy: { reach: "test-files", names: { within: "web", ...names } } }],
+        },
+      ],
+    });
+  });
+
   it("returns a failed projection without running any engine", async () => {
     const absolutePaths = ENGINE_ROOTS;
     assert(areAbsolutePaths(absolutePaths));

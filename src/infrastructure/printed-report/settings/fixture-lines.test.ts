@@ -15,6 +15,15 @@ describe("mapUnmatchedFixtureToText", () => {
 
     expect(text).toMatch(/^fixtures of web and server\b.*\btest-data\b/u);
   });
+
+  it("names the repository root among the folders of an entry that lists others too", () => {
+    const paths = { web: "web" };
+    assert(areRepoPaths(paths));
+
+    const text = mapUnmatchedFixtureToText({ folders: [".", paths.web], name: "test-data" });
+
+    expect(text).toMatch(/^fixtures of \. and web\b/u);
+  });
 });
 
 describe("mapRemovedFixtureToLine", () => {

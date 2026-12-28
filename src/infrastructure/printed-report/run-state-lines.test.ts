@@ -5,6 +5,7 @@ import type { EngineNotRun, RunProjectionProblem } from "../../domain/report/run
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
 import type { RecordsBaseAvailability } from "../../domain/repository/records-base-availability.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import {
   createAssessmentLine,
@@ -419,11 +420,14 @@ describe("mapSettingsNoteToText", () => {
   });
 
   it("names the fixtures entry that matches no folder this run checks", () => {
+    const paths = { web: "web" };
+    assert(areRepoPaths(paths));
+
     const written = mapSettingsNoteToText({
-      note: { kind: "unmatched-fixture", folders: ["."], name: "route-brackets" },
+      note: { kind: "unmatched-fixture", folders: [paths.web], name: "route-brackets" },
     });
 
-    expect(written).toEqual(expect.stringMatching(/^fixtures\b.*\broute-brackets\b/u));
+    expect(written).toEqual(expect.stringMatching(/^fixtures of web\b.*\broute-brackets\b/u));
   });
 
   it("names the check and its form with no fix, and the field that takes it", () => {

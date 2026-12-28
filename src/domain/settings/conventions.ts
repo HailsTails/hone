@@ -77,7 +77,14 @@ export type ConventionRefusedWhenEmpty = ConventionsRefusedWhenEmpty[number];
 
 export const CONVENTIONS_REFUSED_WHEN_EMPTY: ConventionsRefusedWhenEmpty = ["layers", "fixtures"];
 
-export type EarlierFormKey = Extract<ConventionKey, "testFiles">;
+type EarlierFormKeys = readonly [
+  Extract<ConventionKey, "testFiles">,
+  Extract<ConventionKey, "fixtures">,
+];
+
+export type EarlierFormKey = EarlierFormKeys[number];
+
+export const EARLIER_FORM_KEYS: EarlierFormKeys = ["testFiles", "fixtures"];
 
 export type RewrittenSetting = Extract<ConventionKey, "layers"> | EarlierFormKey;
 
