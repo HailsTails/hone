@@ -39,7 +39,9 @@ export const findLegacyIntegrationSuffixesOverride = (request: {
 }): readonly string[] | undefined => {
   const suffixes = suffixesSchema.safeParse(request.suffixes);
   if (!suffixes.success) return undefined;
-  const integrationSuffixes = mapTestSuffixesToLegacyIntegrationSuffixes({ suffixes: suffixes.data });
+  const integrationSuffixes = mapTestSuffixesToLegacyIntegrationSuffixes({
+    suffixes: suffixes.data,
+  });
   return integrationSuffixes.length < DEFAULT_TEST_FILES.integrationSuffixes.length
     ? integrationSuffixes
     : undefined;
