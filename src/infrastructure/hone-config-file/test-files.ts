@@ -29,16 +29,30 @@ const testFileSuffixSchema = z.stringFormat<TextForm>("test-file-suffix", NAME_P
 
 const suffixesSchema = z.tuple([testFileSuffixSchema], testFileSuffixSchema);
 
+const mapTestSuffixesToLegacyIntegrationSuffixes = ({
+  suffixes,
+}: Pick<TestFileNames, "suffixes">): readonly string[] =>
+  DEFAULT_TEST_FILES.integrationSuffixes.filter((suffix) => !suffixes.includes(suffix));
+
+export const findLegacyIntegrationSuffixesOverride = (request: {
+  readonly suffixes: unknown;
+}): readonly string[] | undefined => {
+  const suffixes = suffixesSchema.safeParse(request.suffixes);
+  if (!suffixes.success) return undefined;
+  const integrationSuffixes = mapTestSuffixesToLegacyIntegrationSuffixes({ suffixes: suffixes.data });
+  return integrationSuffixes.length < DEFAULT_TEST_FILES.integrationSuffixes.length
+    ? integrationSuffixes
+    : undefined;
+};
+
 const createTestFileNames = (request: {
   readonly suffixes: TestFileNames["suffixes"];
   readonly testFolders: readonly string[];
-  readonly integrationSuffixes: readonly string[] | undefined;
+  readonly integrationSuffixes: readonly string[];
 }): TestFileNames => ({
   suffixes: request.suffixes,
   folders: request.testFolders,
-  integrationSuffixes:
-    request.integrationSuffixes ??
-    DEFAULT_TEST_FILES.integrationSuffixes.filter((suffix) => !request.suffixes.includes(suffix)),
+  integrationSuffixes: request.integrationSuffixes,
 });
 
 const objectFormSchema = z
@@ -50,7 +64,12 @@ const objectFormSchema = z
   .transform(({ suffixes, folders, integrationSuffixes }): readonly TestFilesEntry[] => [
     {
       folders: ["."],
-      names: createTestFileNames({ suffixes, testFolders: folders, integrationSuffixes }),
+      names: createTestFileNames({
+        suffixes,
+        testFolders: folders,
+        integrationSuffixes:
+          integrationSuffixes ?? mapTestSuffixesToLegacyIntegrationSuffixes({ suffixes }),
+      }),
     },
   ]);
 
@@ -68,7 +87,7 @@ const listFormSchema = z
         names: createTestFileNames({
           suffixes: entry.suffixes ?? DEFAULT_TEST_FILES.suffixes,
           testFolders: entry.testFolders ?? DEFAULT_TEST_FILES.folders,
-          integrationSuffixes: entry.integrationSuffixes,
+          integrationSuffixes: entry.integrationSuffixes ?? DEFAULT_TEST_FILES.integrationSuffixes,
         }),
       })),
   )
