@@ -186,35 +186,52 @@ const createPrintedSection = (request: {
   };
 };
 
-const mapSectionToHeading = (request: { readonly section: PrintedSection }): string =>
+type SectionHeading = Pick<PrintedSection, "name" | "count">;
+
+const mapSectionToHeading = (request: { readonly section: SectionHeading }): string =>
   `${request.section.name} (${request.section.count})`;
 
-const countLine = (request: { readonly section: PrintedSection }): string => {
+const countLine = (request: { readonly section: SectionHeading }): string => {
   const role = runSectionRoleOf({ section: request.section.name });
   return role === "failing"
     ? mapSectionToHeading(request)
     : `${mapSectionToHeading(request)} ${role}`;
 };
 
-const printedLines = (request: {
+const selectSectionOutput = (request: {
   readonly output: VersionTwoReportOutput;
-  readonly section: PrintedSection;
-}): readonly string[] => {
-  const headed = [mapSectionToHeading(request), ...request.section.lines];
+  readonly name: RunSectionName;
+}): "detail" | "count" | "omit" => {
   switch (request.output) {
     case "full":
-      return headed;
+      return "detail";
     case "actionable":
-      return runSectionRoleOf({ section: request.section.name }) === "informational" ? [] : headed;
+      return runSectionRoleOf({ section: request.name }) === "informational" ? "omit" : "detail";
     case "actionable-with-counts":
-      return runSectionRoleOf({ section: request.section.name }) === "informational"
-        ? [countLine(request)]
-        : headed;
+      return runSectionRoleOf({ section: request.name }) === "informational" ? "count" : "detail";
     case "counts":
-      return [countLine(request)];
+      return "count";
     case "verdict-only":
-      return [];
+      return "omit";
   }
+};
+
+const mapSectionToPrintedLines = (request: {
+  readonly name: RunSectionName;
+  readonly run: RunReportRequest;
+}): readonly string[] => {
+  const { name, run } = request;
+  const output = selectSectionOutput({ name, output: run.output });
+  if (output === "omit") return [];
+  if (output === "count" && (name === "findings" || name === "answered")) {
+    const count = run.report[name].length;
+    return count === 0 ? [] : [countLine({ section: { name, count } })];
+  }
+  const section = createPrintedSection(request);
+  if (section.lines.length === 0) return [];
+  return output === "count"
+    ? [countLine({ section })]
+    : [mapSectionToHeading({ section }), ...section.lines];
 };
 
 export type AssessmentScope = "" | " (partial assessment)";
@@ -234,9 +251,7 @@ const createReportTailLines = (request: { readonly report: RunReport }): readonl
 ];
 
 export const renderRunSectionsText = (request: RunReportRequest): string =>
-  RUN_SECTION_NAMES.map((name) => createPrintedSection({ name, run: request }))
-    .filter((section) => section.lines.length > 0)
-    .flatMap((section) => printedLines({ output: request.output, section }))
+  RUN_SECTION_NAMES.flatMap((name) => mapSectionToPrintedLines({ name, run: request }))
     .map((line) => `${line}\n`)
     .join("") + renderDebtComparison(request);
 
