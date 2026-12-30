@@ -2,6 +2,7 @@ import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import { mapFileToDeepestFolder, type RepositoryFolder } from "../repository/repository-folder.ts";
 import {
+  type CasingReach,
   type FileCasing,
   type FolderCasing,
   type IdentifierCasingChoices,
@@ -20,13 +21,18 @@ export type JudgingCasing =
       readonly casings: IdentifierCasingChoices;
     };
 
-const mapEntryToJudgingCasing = (request: {
-  readonly check: CheckAddressText;
+type JudgingCasingEntry = {
   readonly folder: RepositoryFolder;
   readonly entry: FolderCasing;
-}): JudgingCasing | undefined => {
+};
+
+const mapEntryToJudgingCasing = (
+  request: JudgingCasingEntry & {
+    readonly reach: CasingReach;
+  },
+): JudgingCasing | undefined => {
   const { folder, entry } = request;
-  switch (mapCheckToCasingReach(request.check)) {
+  switch (request.reach) {
     case "files":
       return entry.files === undefined
         ? undefined
@@ -35,23 +41,39 @@ const mapEntryToJudgingCasing = (request: {
       return entry.identifiers === undefined || Object.keys(entry.identifiers).length === 0
         ? undefined
         : { reach: "identifiers", folder, casings: entry.identifiers };
-    case undefined:
-      return undefined;
   }
 };
 
-export const findJudgingCasing = (request: {
-  readonly check: CheckAddressText;
+const findJudgingCasingEntry = (request: {
   readonly file: RepoPath;
   readonly casing: readonly FolderCasing[];
-}): JudgingCasing | undefined => {
-  const { check, file, casing } = request;
+}): JudgingCasingEntry | undefined => {
+  const { file, casing } = request;
   const folder = mapFileToDeepestFolder({
     folders: casing.flatMap(({ folders }) => folders),
     file,
   });
-  const entry = casing.find(({ folders }) => folders.some((listed) => listed === folder));
-  return folder === undefined || entry === undefined
-    ? undefined
-    : mapEntryToJudgingCasing({ check, folder, entry });
+  if (folder === undefined) return undefined;
+  const entry = casing.find(({ folders }) => folders.includes(folder));
+  return entry === undefined ? undefined : { folder, entry };
+};
+
+export type FindJudgingCasing = (request: {
+  readonly check: CheckAddressText;
+  readonly file: RepoPath;
+}) => JudgingCasing | undefined;
+
+export const createJudgingCasing = (request: {
+  readonly casing: readonly FolderCasing[];
+}): FindJudgingCasing => {
+  const entries = new Map<RepoPath, JudgingCasingEntry | undefined>();
+  return ({ check, file }) => {
+    const reach = mapCheckToCasingReach(check);
+    if (reach === undefined) return undefined;
+    if (!entries.has(file)) {
+      entries.set(file, findJudgingCasingEntry({ file, casing: request.casing }));
+    }
+    const entry = entries.get(file);
+    return entry === undefined ? undefined : mapEntryToJudgingCasing({ ...entry, reach });
+  };
 };

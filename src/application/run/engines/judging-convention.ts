@@ -6,7 +6,10 @@ import type {
   JudgingConvention,
 } from "../../../domain/runner/check-observations.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
-import { findJudgingCasing } from "../../../domain/settings/judging-casing.ts";
+import {
+  createJudgingCasing,
+  type FindJudgingCasing,
+} from "../../../domain/settings/judging-casing.ts";
 import {
   findJudgingTestFiles,
   mapCheckToTestFilesReading,
@@ -19,40 +22,44 @@ type JudgedCheck = Pick<CheckBinding, "address" | "ruleSet" | "conventions" | "s
 
 const findJudgingConvention = (request: {
   readonly hit: BoundCheckHit;
-  readonly conventions: JudgingConventions;
+  readonly testFiles: JudgingConventions["testFiles"];
+  readonly findCasing: FindJudgingCasing;
   readonly testFilesReaders: ReadonlySet<string>;
 }): JudgingConvention | undefined => {
-  const { hit, conventions } = request;
+  const { hit } = request;
   const casing =
     createRuleSetFacts(hit).checks === "pieces"
       ? undefined
-      : findJudgingCasing({ check: hit.check, file: hit.file, casing: conventions.casing });
+      : request.findCasing({ check: hit.check, file: hit.file });
   if (casing !== undefined) return casing;
   const reader = qualifiedAddressOf({ ruleSet: hit.ruleSet, address: hit.check });
   return request.testFilesReaders.has(reader)
-    ? findJudgingTestFiles({ file: hit.file, testFiles: conventions.testFiles })
+    ? findJudgingTestFiles({ file: hit.file, testFiles: request.testFiles })
     : undefined;
 };
 
-export const mapRunToJudgedRun = (request: {
-  readonly run: NamedEngineRun;
+export const mapRunsToJudgedRuns = (request: {
+  readonly runs: readonly NamedEngineRun[];
   readonly checks: readonly JudgedCheck[];
   readonly conventions: JudgingConventions;
-}): NamedEngineRun => {
+}): readonly NamedEngineRun[] => {
+  const { casing, testFiles } = request.conventions;
+  const findCasing = createJudgingCasing({ casing });
   const testFilesReaders = new Set(
     request.checks
       .filter((check) => mapCheckToTestFilesReading(check) === "read")
       .map(({ ruleSet, address }) => qualifiedAddressOf({ ruleSet, address })),
   );
-  return {
-    ...request.run,
-    hits: request.run.hits.map((hit) => {
+  return request.runs.map((run) => ({
+    ...run,
+    hits: run.hits.map((hit) => {
       const judgedBy = findJudgingConvention({
         hit,
-        conventions: request.conventions,
+        testFiles,
+        findCasing,
         testFilesReaders,
       });
       return judgedBy === undefined ? hit : { ...hit, judgedBy };
     }),
-  };
+  }));
 };

@@ -1,20 +1,23 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { areRepoPaths } from "../repository/repo-paths.ts";
-import { findJudgingCasing } from "./judging-casing.ts";
+import { createJudgingCasing } from "./judging-casing.ts";
 
-describe("findJudgingCasing", () => {
+describe("createJudgingCasing", () => {
   it("gives a file name check the casings of the file's deepest listed folder", () => {
     const paths = { web: "web", ui: "web/ui", shared: "shared", file: "web/ui/order.ts" };
     assert(areRepoPaths(paths));
 
-    const judging = findJudgingCasing({
-      check: "name-off-its-casing#filename-case",
-      file: paths.file,
+    const findJudgingCasing = createJudgingCasing({
       casing: [
         { folders: [".", paths.web], files: ["kebab-case"] },
         { folders: [paths.shared, paths.ui], files: ["PascalCase", "camelCase"] },
       ],
+    });
+
+    const judging = findJudgingCasing({
+      check: "name-off-its-casing#filename-case",
+      file: paths.file,
     });
 
     expect(judging).toEqual({
@@ -28,12 +31,15 @@ describe("findJudgingCasing", () => {
     const paths = { file: "src/order.ts" };
     assert(areRepoPaths(paths));
 
-    const judging = findJudgingCasing({
-      check: "name-off-its-casing#naming-convention",
-      file: paths.file,
+    const findJudgingCasing = createJudgingCasing({
       casing: [
         { folders: ["."], files: ["kebab-case"], identifiers: { constant: ["snake_case"] } },
       ],
+    });
+
+    const judging = findJudgingCasing({
+      check: "name-off-its-casing#naming-convention",
+      file: paths.file,
     });
 
     expect(judging).toEqual({
@@ -68,11 +74,11 @@ describe("findJudgingCasing", () => {
     const paths = { web: "web", file: "web/order.ts" };
     assert(areRepoPaths(paths));
 
-    const judging = findJudgingCasing({
-      check,
-      file: paths.file,
+    const findJudgingCasing = createJudgingCasing({
       casing: [{ folders: [paths.web], ...entry }],
     });
+
+    const judging = findJudgingCasing({ check, file: paths.file });
 
     expect(judging).toBeUndefined();
   });
@@ -81,10 +87,13 @@ describe("findJudgingCasing", () => {
     const paths = { web: "web", file: "server/order.ts" };
     assert(areRepoPaths(paths));
 
+    const findJudgingCasing = createJudgingCasing({
+      casing: [{ folders: [paths.web], files: ["PascalCase"] }],
+    });
+
     const judging = findJudgingCasing({
       check: "name-off-its-casing#filename-case",
       file: paths.file,
-      casing: [{ folders: [paths.web], files: ["PascalCase"] }],
     });
 
     expect(judging).toBeUndefined();

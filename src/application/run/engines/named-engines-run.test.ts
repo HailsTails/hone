@@ -494,7 +494,7 @@ describe("runNamedEngines", () => {
     expect(run.mock.calls).toEqual([[{ ...judged, uncheckedPaths: [added] }], [judged]]);
   });
 
-  it("names on a hit the casing entry that judged it", async () => {
+  it("names the casing entry on an ESLint finding", async () => {
     assert(areAbsolutePaths(ENGINE_ROOTS));
     const { repo, install } = ENGINE_ROOTS;
     const paths = { typescript: TYPESCRIPT };
@@ -510,7 +510,7 @@ describe("runNamedEngines", () => {
     };
     const run: LoadedEngine["run"] = async () => ({
       outcome: "ok",
-      value: { ...EMPTY_RUN, hits: [hit] },
+      value: { ...EMPTY_RUN, engine: "eslint", hits: [hit] },
     });
     const load: NamedEnginePort["load"] = async () => ({
       outcome: "ok",
@@ -520,7 +520,7 @@ describe("runNamedEngines", () => {
     const runs = await runNamedEngines({
       settings: {
         ...DETECTED_MJS_SETTINGS,
-        selection: { selected: [{ binding: { ...BINDING, edition: firstEdition.value } }] },
+        selection: { selected: [{ binding: { ...ESLINT_BINDING, edition: firstEdition.value } }] },
         conventions: {
           ...DETECTED_MJS_SETTINGS.conventions,
           casing: [{ folders: ["."], files: ["snake_case"] }],
@@ -538,6 +538,7 @@ describe("runNamedEngines", () => {
       value: [
         {
           ...EMPTY_RUN,
+          engine: "eslint",
           hits: [{ ...hit, judgedBy: { reach: "files", folder: ".", casings: ["snake_case"] } }],
         },
       ],
