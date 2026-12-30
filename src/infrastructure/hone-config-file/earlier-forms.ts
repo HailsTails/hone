@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { EarlierFormsRewrite } from "../../application/ports/settings/settings-file-format.ts";
 import { EARLIER_FORM_KEYS, type EarlierFormKey } from "../../domain/settings/conventions.ts";
+import { findLegacyIntegrationSuffixesOverride } from "./test-files.ts";
 
 const objectSchema = z.record(z.string(), z.unknown());
 
@@ -11,17 +12,20 @@ type RootEntry = Readonly<Record<string, unknown>>;
 
 const findTestFilesEntry = (given: unknown): RootEntry | undefined => {
   const form = objectSchema.safeParse(given);
-  return form.success
-    ? {
-        folders: ["."],
-        ...Object.fromEntries(
-          Object.entries(form.data).map(([key, written]) => [
-            key === "folders" ? "testFolders" : key,
-            written,
-          ]),
-        ),
-      }
-    : undefined;
+  if (!form.success) return undefined;
+  const integrationSuffixes = Object.hasOwn(form.data, "integrationSuffixes")
+    ? undefined
+    : findLegacyIntegrationSuffixesOverride({ suffixes: form.data["suffixes"] });
+  return {
+    folders: ["."],
+    ...Object.fromEntries(
+      Object.entries(form.data).map(([key, written]) => [
+        key === "folders" ? "testFolders" : key,
+        written,
+      ]),
+    ),
+    ...(integrationSuffixes === undefined ? {} : { integrationSuffixes }),
+  };
 };
 
 const findFixturesEntry = (given: unknown): RootEntry | undefined => {

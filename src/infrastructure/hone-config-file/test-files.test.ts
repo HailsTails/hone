@@ -123,9 +123,14 @@ describe("testFiles as a list of folder entries", () => {
       name: "a suffix in two roles in one entry",
       testFiles: [
         { folders: ["."], suffixes: ["it"] },
-        { folders: ["web"], suffixes: ["e2e"], integrationSuffixes: ["e2e"] },
+        { folders: ["web"], suffixes: ["integration"], integrationSuffixes: ["integration"] },
       ],
-      faults: [{ kind: "suffix-in-two-roles", suffix: "e2e" }],
+      faults: [{ kind: "suffix-in-two-roles", suffix: "integration" }],
+    },
+    {
+      name: "a suffix in the default integration role",
+      testFiles: [{ folders: ["web"], suffixes: ["integration"] }],
+      faults: [{ kind: "suffix-in-two-roles", suffix: "integration" }],
     },
     {
       name: "neither a list nor the earlier object",

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { findEarlierForms, mapEarlierFormsToDocument } from "./earlier-forms.ts";
+import { mapDocumentToSettingsFile } from "./settings-file.ts";
 
 describe("findEarlierForms", () => {
   it("names testFiles declared as one object", () => {
@@ -59,7 +60,7 @@ describe("mapEarlierFormsToDocument", () => {
     });
   });
 
-  it("leaves out the integration suffixes the object left out", () => {
+  it("leaves out the integration suffixes when the default stays the same", () => {
     const document = { testFiles: { suffixes: ["spec"], folders: [] } };
 
     const rewrite = mapEarlierFormsToDocument({ document });
@@ -68,6 +69,36 @@ describe("mapEarlierFormsToDocument", () => {
       document: { testFiles: [{ folders: ["."], suffixes: ["spec"], testFolders: [] }] },
       rewritten: ["testFiles"],
     });
+  });
+
+  it("keeps omitted integration suffixes filtered when the earlier form used one as a test suffix", () => {
+    const document = {
+      version: 2,
+      ruleSets: {},
+      checks: {},
+      testFiles: { suffixes: ["integration"], folders: [] },
+    };
+
+    const before = mapDocumentToSettingsFile({ document });
+    const rewrite = mapEarlierFormsToDocument({ document });
+    const reopened = mapDocumentToSettingsFile({ document: rewrite.document });
+
+    expect(rewrite).toEqual({
+      document: {
+        version: 2,
+        ruleSets: {},
+        checks: {},
+        testFiles: [
+          { folders: ["."], suffixes: ["integration"], testFolders: [], integrationSuffixes: [] },
+        ],
+      },
+      rewritten: ["testFiles"],
+    });
+    assert(before.outcome === "ok");
+    assert(reopened.outcome === "ok");
+    expect(reopened.value.conventions.conventions.testFiles).toEqual(
+      before.value.conventions.conventions.testFiles,
+    );
   });
 
   it("writes the list of fixture names as the repository root's entry", () => {
