@@ -25,7 +25,7 @@ import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
 import type { ProjectionKind } from "../../ports/settings/settings-file-format.ts";
 import { mapRunToGeneratedScope } from "./generated-scope.ts";
 import { mapRequestToJudgedRequest } from "./judged-request.ts";
-import { mapRunToJudgedRun } from "./judging-convention.ts";
+import { mapRunsToJudgedRuns } from "./judging-convention.ts";
 
 export type EngineSettings = {
   readonly selection: { readonly selected: readonly { readonly binding: CheckBinding }[] };
@@ -225,13 +225,11 @@ export const runNamedEngines = async (
     ? measured
     : {
         outcome: "ok",
-        value: measured.value.map(({ report }) =>
-          mapRunToJudgedRun({
-            run: report,
-            checks: request.settings.selection.selected.map(({ binding }) => binding),
-            conventions: request.settings.conventions,
-          }),
-        ),
+        value: mapRunsToJudgedRuns({
+          runs: measured.value.map(({ report }) => report),
+          checks: request.settings.selection.selected.map(({ binding }) => binding),
+          conventions: request.settings.conventions,
+        }),
       };
 };
 
