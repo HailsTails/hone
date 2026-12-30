@@ -8,6 +8,7 @@ import type {
 } from "../../../application/ports/file-system/directory-tree-port.ts";
 import type { EntryKindPort } from "../../../application/ports/file-system/entry-kind-port.ts";
 import type { FileRemovalPort } from "../../../application/ports/file-system/file-removal-port.ts";
+import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { absolutePathSchema } from "../../content-files/absolute-path.ts";
@@ -31,13 +32,6 @@ type Removal = Result<void, DirectoryTreeRemovalFailure>;
 
 const childOf = (request: { readonly folder: AbsolutePath; readonly name: string }): AbsolutePath =>
   absolutePathSchema.parse(`${request.folder}/${request.name}`);
-
-const textOrder = (request: { readonly left: string; readonly right: string }): number => {
-  if (request.left === request.right) {
-    return 0;
-  }
-  return request.left < request.right ? -1 : 1;
-};
 
 const listedWithin = (
   request: TreePorts & { readonly folder: AbsolutePath; readonly within: string },
@@ -127,7 +121,7 @@ export const createDirectoryTreePort = (options: TreePorts): DirectoryTreePort =
       ? {
           outcome: "ok",
           value: listed.value.toSorted((left, right) =>
-            textOrder({ left: left.path, right: right.path }),
+            compareCodeUnits({ left: left.path, right: right.path }),
           ),
         }
       : listed;
